@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+
+# Dependencies and build output
+node_modules/
+dist/
+
+# Local environment and secrets
+.env
+.env.*
+
+# Claude Code personal settings and instance details
+.claude/settings.local.json
+CLAUDE.local.md

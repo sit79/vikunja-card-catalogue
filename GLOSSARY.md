@@ -1,0 +1,85 @@
+# Vikunja Card Catalogue
+
+A second frontend for a Vikunja instance that shows a user's tasks as typewritten library index cards in an oak cabinet, one card at a time. Catalogue words are the official terms; each definition names the Vikunja thing it stands for.
+
+## The furniture
+
+**Catalogue**:
+The whole app as one user sees it: all of their cabinets.
+
+**Cabinet**:
+A Vikunja project, shown as a piece of furniture with a brass name plate. A user has as many cabinets as Vikunja holds projects for them.
+_Avoid_: board (as a common noun), project
+
+**Withdrawal cabinet**:
+The one cabinet, if a user has one, where withdrawn cards are kept. It has a single drawer.
+
+**Board**:
+The name of your main cabinet. A proper name, never a kind of thing.
+
+**Dropped**:
+The name of your withdrawal cabinet.
+
+**Drawer**:
+A Vikunja kanban bucket, shown as a drawer front with its name and card count.
+_Avoid_: column, bucket
+
+## The card
+
+**Card**:
+A Vikunja task, shown as a ruled cream index card.
+_Avoid_: task, ticket
+
+**Card number**:
+The number a card is known by, written `#12`: Vikunja's per-project task number. It changes when a card moves to the other cabinet.
+_Avoid_: ID, task ID
+
+**Call number**:
+The classmark in the top left corner, made of the short form of the card's label, the card number and a cutter from the title (e.g. `AFU 12 S58`). Decoration that also repeats the card number.
+
+**Short form**:
+The up-to-six-letter form of a label used in call numbers, e.g. AFU for Amateurfunk. Either set by the label's owner or derived automatically.
+_Avoid_: abbreviation, prefix
+
+**Tracings**:
+The card's labels, listed numbered at the bottom of the front.
+_Avoid_: tags
+
+**Continuation card**:
+A further card stapled behind a card's back to hold more pencil notes; you flip through them like pages.
+_Avoid_: page
+
+**Pencil note**:
+A Vikunja comment, shown handwritten with its date. The newest one also appears on the front.
+_Avoid_: comment, note
+
+**Stamp**:
+The ink stamp on the front showing which drawer the card is in and since when, e.g. Shelved, Completed, or the red WITHDRAWN.
+
+**Date stamps**:
+The dates a card can actually account for, listed on the back: received, last changed, completed. Not a full history.
+_Avoid_: history, activity log
+
+**Signal clip**:
+The coloured clip on a card's top edge that marks High, Urgent or DO NOW priority.
+
+## Actions
+
+**Refile**:
+Move a card to another drawer, in the same cabinet or another one.
+_Avoid_: move
+
+**Withdraw**:
+Refile a card into the withdrawal cabinet. The catalogue's only way to get rid of a card; nothing is ever deleted.
+_Avoid_: delete, drop, archive
+
+**Restore**:
+Refile a withdrawn card out of the withdrawal cabinet into any other cabinet's drawer.
+
+**Cross out**:
+Strike a whole pencil note through, the catalogue's way of taking a note back. Uncross removes the line.
+_Avoid_: delete, erase
+
+**Retype**:
+Edit a card's title and description.
+_Avoid_: edit

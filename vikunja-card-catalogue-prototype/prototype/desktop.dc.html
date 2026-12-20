@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Card catalogue – desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&amp;family=Courier+Prime:wght@400;700&amp;family=Reenie+Beanie&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#f0c75e}a:hover{color:#ffe29a}
+.wood{background-color:#3a281b;background-image:repeating-linear-gradient(92deg,rgba(0,0,0,0.10) 0 2px,transparent 2px 9px,rgba(255,255,255,0.025) 9px 11px,transparent 11px 23px)}
+.btn{min-height:44px;padding:0 16px;background:#e9dcb8;color:#2b2620;border:1px solid #8a6d2c;border-radius:6px;font-family:'Courier Prime','Courier New',monospace;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 2px 0 #8a6d2c;-webkit-tap-highlight-color:transparent}
+.btn:hover{background:#f6eed8}
+.btn:active{transform:translateY(2px);box-shadow:none}
+.btn-red{background:#f4e2d9;color:#8c2a20;border-color:#8c2a20;box-shadow:0 2px 0 #8c2a20}
+.btn-red:hover{background:#fbeee8}
+.btn-cur{background:#cbbd98;color:#3d362c;border-style:dashed;box-shadow:none;cursor:default}
+.btn:focus-visible,.tab:focus-visible,.drw:focus-visible,.seg:focus-visible,.field:focus-visible,.shade:focus-visible{outline:3px solid #f0c75e;outline-offset:2px}
+.seg{min-height:44px;padding:0 14px;border:1px solid #7d6228;font-family:'Courier Prime','Courier New',monospace;font-size:15px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.drw{min-height:52px;flex:1 1 0;min-width:0;padding:6px 4px;border:1px solid #1e140d;border-radius:4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;-webkit-tap-highlight-color:transparent}
+.tab{flex:0 0 auto;width:104px;min-height:52px;padding:6px 8px;border:1px solid #9c8a62;border-bottom:none;border-radius:6px 6px 0 0;font-family:'Special Elite','Courier New',monospace;font-size:12px;line-height:15px;text-align:left;color:#2b2620;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.strip{scrollbar-width:none}.strip::-webkit-scrollbar{display:none}
+.ruled{background-color:#f4ecd6;background-image:linear-gradient(#c8604f,#c8604f),repeating-linear-gradient(to bottom,transparent 0 21px,rgba(96,140,176,0.32) 21px 22px);background-size:100% 2px,100% 100%;background-position:0 39px,0 18px;background-repeat:no-repeat,repeat;background-attachment:local,local}
+.field{width:100%;box-sizing:border-box;min-height:44px;padding:10px 8px;background:rgba(255,255,255,0.55);border:1px solid #a8977a;border-radius:3px;font-family:'Special Elite','Courier New',monospace;font-size:16px;line-height:22px;color:#2b2620}
+textarea.field{resize:vertical}
+.psel{min-height:44px;padding:0 6px;background:rgba(255,255,255,0.45);border:1px dashed #8a6d2c;border-radius:3px;font-family:'Special Elite','Courier New',monospace;font-size:15px;color:#2b2620;cursor:pointer}
+.psel:focus-visible,.tick:focus-visible{outline:3px solid #f0c75e;outline-offset:2px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tick{appearance:none;-webkit-appearance:none;flex:0 0 auto;width:22px;height:22px;margin:0 0 0 2em;border:1.5px solid #2b2620;border-radius:2px;background:rgba(255,255,255,0.5);display:grid;place-content:center;cursor:pointer}
+.tick:checked::after{content:'X';font-family:'Special Elite','Courier New',monospace;font-size:20px;line-height:20px;color:#2b2620}
+.tick:checked+.chk-text{text-decoration:line-through;text-decoration-thickness:1.5px;color:#5d5850}
+.shade{border:0;padding:0;margin:0;cursor:pointer}
+@keyframes nextA{from{transform:translateX(115%) rotate(7deg);opacity:.4}to{transform:none;opacity:1}}
+@keyframes nextB{from{transform:translateX(115%) rotate(7deg);opacity:.4}to{transform:none;opacity:1}}
+@keyframes prevA{from{transform:translateX(-115%) rotate(-7deg);opacity:.4}to{transform:none;opacity:1}}
+@keyframes prevB{from{transform:translateX(-115%) rotate(-7deg);opacity:.4}to{transform:none;opacity:1}}
+@keyframes flipA{from{transform:perspective(900px) rotateY(88deg)}to{transform:perspective(900px) rotateY(0)}}
+@keyframes flipB{from{transform:perspective(900px) rotateY(88deg)}to{transform:perspective(900px) rotateY(0)}}
+@keyframes slipIn{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+@keyframes sheetIn{from{transform:translateY(100%)}to{transform:none}}
+.anim-nextA{animation:nextA .34s cubic-bezier(.2,.8,.2,1)}
+.anim-nextB{animation:nextB .34s cubic-bezier(.2,.8,.2,1)}
+.anim-prevA{animation:prevA .34s cubic-bezier(.2,.8,.2,1)}
+.anim-prevB{animation:prevB .34s cubic-bezier(.2,.8,.2,1)}
+.anim-flipA{animation:flipA .28s ease-out}
+.anim-flipB{animation:flipB .28s ease-out}
+.slip{animation:slipIn .25s ease-out}
+.sheet{animation:sheetIn .28s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion: reduce){.anim-nextA,.anim-nextB,.anim-prevA,.anim-prevB,.anim-flipA,.anim-flipB,.slip,.sheet{animation:none}}
+</style>
+</helmet>
+<div class="wood" style="position: relative; width: 100%; min-height: 900px; box-sizing: border-box; padding: 40px 24px 48px; font-family: 'Courier Prime', 'Courier New', monospace; color: #efe4cc">
+<div style="max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<div style="background: #c9a85a; border: 2px solid #7d6228; border-radius: 4px; padding: 8px 12px; box-shadow: inset 0 1px 0 #ead08a, 0 3px 6px rgba(0,0,0,0.4); display: inline-flex">
+<h1 style="margin: 0; background: #f4ecd6; padding: 6px 18px; font-family: 'Special Elite', 'Courier New', monospace; font-weight: 400; font-size: 26px; letter-spacing: 0.14em; color: #2b2620">{{cabinetName}}</h1>
+</div>
+<p style="margin: 0; font-size: 15px; color: #d9cbb0">{{drawerName}} drawer · {{counter}}</p>
+</div>
+<div role="group" aria-label="Choose board" style="display: flex; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.4)">
+<sc-for list="{{ boardTabs }}" as="b" hint-placeholder-count="2">
+<sc-if value="{{ b.selected }}" hint-placeholder-val="{{ false }}">
+<button type="button" class="seg" aria-pressed="true" onClick="{{ b.pick }}" style="background: #c9a85a; color: #2b2620; padding: 0 22px">{{b.name}}</button>
+</sc-if>
+<sc-if value="{{ b.other }}" hint-placeholder-val="{{ true }}">
+<button type="button" class="seg" aria-pressed="false" onClick="{{ b.pick }}" style="background: #2a1d14; color: #e8dcc4; padding: 0 22px">{{b.name}}</button>
+</sc-if>
+</sc-for>
+</div>
+</header>
+
+<nav aria-label="Drawers" style="display: flex; gap: 10px">
+<sc-for list="{{ drawers }}" as="d" hint-placeholder-count="4">
+<sc-if value="{{ d.selected }}" hint-placeholder-val="{{ false }}">
+<button type="button" class="drw" aria-current="true" onClick="{{ d.pick }}" style="min-height: 64px; background: #8a6340; box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 10px rgba(0,0,0,0.5); transform: translateY(3px)">
+<span style="background: #f4ecd6; color: #2b2620; border: 2px solid #c9a85a; padding: 2px 12px; font-family: 'Special Elite', 'Courier New', monospace; font-size: 15px; line-height: 20px">{{d.name}}</span>
+<span style="font-size: 13px; font-weight: 700; color: #f4ecd6">{{d.count}} cards</span>
+</button>
+</sc-if>
+<sc-if value="{{ d.other }}" hint-placeholder-val="{{ true }}">
+<button type="button" class="drw" onClick="{{ d.pick }}" style="min-height: 64px; background: #5a3e29; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08)">
+<span style="background: #ddd0ae; color: #2b2620; border: 2px solid #8a6d2c; padding: 2px 12px; font-family: 'Special Elite', 'Courier New', monospace; font-size: 15px; line-height: 20px">{{d.name}}</span>
+<span style="font-size: 13px; color: #e8dcc4">{{d.count}} cards</span>
+</button>
+</sc-if>
+</sc-for>
+</nav>
+
+<div aria-label="Cards in this drawer" class="strip" style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; padding-top: 6px; border-bottom: 6px solid #241810; min-height: 62px; box-sizing: border-box">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="4">
+<sc-if value="{{ t.selected }}" hint-placeholder-val="{{ false }}">
+<button type="button" class="tab" aria-current="true" onClick="{{ t.pick }}" style="width: 120px; background: #f4ecd6; min-height: 58px; box-shadow: 0 -3px 8px rgba(0,0,0,0.35)"><sc-if value="{{ t.hasClip }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="float: right; width: 14px; height: 10px; margin-top: 1px; background: {{t.clip}}; border-radius: 2px"></span></sc-if>{{t.num}}<br>{{t.short}}</button>
+</sc-if>
+<sc-if value="{{ t.other }}" hint-placeholder-val="{{ true }}">
+<button type="button" class="tab" onClick="{{ t.pick }}" style="width: 120px; background: #cbbd98"><sc-if value="{{ t.hasClip }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="float: right; width: 14px; height: 10px; margin-top: 1px; background: {{t.clip}}; border-radius: 2px"></span></sc-if>{{t.num}}<br>{{t.short}}</button>
+</sc-if>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 28px">
+<div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<div style="position: relative; padding-top: 14px; display: flex; flex-direction: column">
+<div aria-hidden="true" style="position: absolute; left: 10px; right: 10px; top: 0; bottom: 12px; background: #ddd0ae; border-radius: 8px; transform: rotate(-1.6deg); box-shadow: 0 8px 18px rgba(0,0,0,0.4)"></div>
+<div aria-hidden="true" style="position: absolute; left: 4px; right: 4px; top: 6px; bottom: 6px; background: #e8ddbf; border-radius: 8px; transform: rotate(1deg); box-shadow: 0 8px 18px rgba(0,0,0,0.35)"></div>
+
+<sc-if value="{{ noCard }}" hint-placeholder-val="{{ false }}">
+<div class="ruled {{anim}}" style="min-height: 440px; position: relative; box-sizing: border-box; padding: 18px 20px; border-radius: 8px; color: #2b2620; font-family: 'Special Elite', 'Courier New', monospace; font-size: 15px; line-height: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; box-shadow: 0 2px 0 #cdbf98, 0 16px 32px rgba(0,0,0,0.5)">
+<p style="margin: 0; letter-spacing: 0.12em">{{drawerName}}</p>
+<p style="margin: 0">This drawer is empty.</p>
+<p style="margin: 0; font-family: 'Reenie Beanie', cursive; font-size: 28px; color: #55524c; transform: rotate(-3deg)">nothing filed here yet</p>
+</div>
+</sc-if>
+
+<sc-if value="{{ showFront }}" hint-placeholder-val="{{ true }}">
+<article class="ruled {{anim}}" aria-label="Catalogue card, front. Swipe to browse, tap to turn over." onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ cancel }}" style="transform: translateX({{dragX}}px) rotate({{dragRot}}deg); transition: {{dragTransition}}; min-height: 440px; position: relative; box-sizing: border-box; padding: 18px 18px 88px; border-radius: 8px; overflow-y: auto; color: #2b2620; font-family: 'Special Elite', 'Courier New', monospace; font-size: 15px; line-height: 22px; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; box-shadow: 0 2px 0 #cdbf98, 0 16px 32px rgba(0,0,0,0.5)">
+<sc-if value="{{ card.hasClip }}" hint-placeholder-val="{{ false }}">
+<div aria-hidden="true" style="position: absolute; top: 0; right: 64px; width: 30px; height: 16px; background: {{card.clip}}; border-radius: 0 0 3px 3px; box-shadow: 0 2px 3px rgba(0,0,0,0.35)"></div>
+</sc-if>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin: -11px 0 0">
+<p style="margin: 0; letter-spacing: 0.06em">{{card.callInline}}</p>
+<div style="display: flex; align-items: center; gap: 6px">
+<label for="prio-select" style="font-size: 12px; letter-spacing: 0.06em">PRIORITY</label>
+<select id="prio-select" class="psel" value="{{card.prioValue}}" onChange="{{ setPrio }}">
+<sc-for list="{{ prioOptions }}" as="o" hint-placeholder-count="6">
+<option value="{{o.value}}">{{o.label}}</option>
+</sc-for>
+</select>
+</div>
+</div>
+<p style="margin: 0">{{card.title}}</p>
+<p style="margin: 0; text-indent: 2em">{{card.imprint}}</p>
+<div style="margin-top: 22px; display: flex; flex-direction: column">
+<sc-for list="{{ descBlocks }}" as="bl" hint-placeholder-count="2">
+<sc-if value="{{ bl.isPara }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; text-indent: 2em; white-space: pre-line">{{bl.text}}</p>
+</sc-if>
+<sc-if value="{{ bl.isCheck }}" hint-placeholder-val="{{ false }}">
+<label for="{{bl.id}}" class="chk">
+<input id="{{bl.id}}" type="checkbox" class="tick" checked="{{bl.checked}}" onChange="{{ bl.toggle }}">
+<span class="chk-text">{{bl.text}}</span>
+</label>
+</sc-if>
+</sc-for>
+</div>
+<p style="margin: 22px 0 0; text-indent: 2em">{{card.tracings}}</p>
+<sc-if value="{{ card.doNow }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 50%; top: 96px; margin-left: -70px; width: 140px; border: 4px solid #c0392b; color: #c0392b; padding: 2px 0; font-size: 24px; line-height: 30px; letter-spacing: 0.14em; text-align: center; transform: rotate(-9deg); opacity: 0.8; mix-blend-mode: multiply; pointer-events: none">DO NOW</div>
+</sc-if>
+<sc-if value="{{ card.note }}" hint-placeholder-val="{{ true }}">
+<p style="position: absolute; left: 18px; bottom: 44px; max-width: 180px; margin: 0; font-family: 'Reenie Beanie', cursive; font-size: 25px; line-height: 24px; color: #55524c; transform: rotate(-3deg)">{{card.note}}</p>
+</sc-if>
+<sc-if value="{{ card.normalStamp }}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; right: 18px; bottom: 34px; border: 3px double {{stampInk}}; color: {{stampInk}}; padding: 3px 10px; font-size: 13px; line-height: 17px; letter-spacing: 0.08em; text-transform: uppercase; text-align: center; white-space: pre-line; transform: rotate(-7deg); opacity: 0.85; mix-blend-mode: multiply">{{card.stampText}}</div>
+</sc-if>
+<sc-if value="{{ card.withdrawn }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; right: 16px; bottom: 30px; border: 4px double #a3352b; color: #a3352b; padding: 4px 14px; font-size: 20px; line-height: 24px; letter-spacing: 0.12em; text-transform: uppercase; text-align: center; white-space: pre-line; transform: rotate(-11deg); opacity: 0.82; mix-blend-mode: multiply">{{card.stampText}}</div>
+</sc-if>
+<div aria-hidden="true" style="position: absolute; left: 50%; bottom: 10px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #2a1d14; box-shadow: inset 0 2px 3px rgba(0,0,0,0.7)"></div>
+</article>
+</sc-if>
+
+<sc-if value="{{ showBack }}" hint-placeholder-val="{{ false }}">
+<article class="ruled {{anim}}" aria-label="Catalogue card, back" onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ cancel }}" style="transform: translateX({{dragX}}px) rotate({{dragRot}}deg); transition: {{dragTransition}}; min-height: 440px; position: relative; box-sizing: border-box; padding: 18px 18px 40px; border-radius: 8px; overflow-y: auto; color: #2b2620; font-family: 'Special Elite', 'Courier New', monospace; font-size: 15px; line-height: 22px; touch-action: pan-y; box-shadow: 0 2px 0 #cdbf98, 0 16px 32px rgba(0,0,0,0.5)">
+<p style="margin: 0; letter-spacing: 0.08em">HISTORY OF TASK #{{card.id}}</p>
+<div style="margin-top: 22px; display: flex; flex-direction: column">
+<sc-for list="{{ history }}" as="h" hint-placeholder-count="3">
+<div style="display: flex; gap: 10px">
+<span style="flex: 0 0 116px; color: {{stampInk}}; letter-spacing: 0.04em; transform: rotate(-2deg); opacity: 0.85">{{h.date}}</span>
+<span style="min-width: 0">{{h.what}}</span>
+</div>
+</sc-for>
+</div>
+<p style="margin: 22px 0 0; letter-spacing: 0.08em">PENCIL NOTES</p>
+<sc-if value="{{ noNotes }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-family: 'Reenie Beanie', cursive; font-size: 24px; line-height: 22px; color: #6b665d">no notes yet</p>
+</sc-if>
+<sc-for list="{{ notes }}" as="nt" hint-placeholder-count="1">
+<p style="margin: 0; font-family: 'Reenie Beanie', cursive; font-size: 24px; line-height: 22px; color: #48453f">{{nt.text}} <span style="font-family: 'Special Elite', 'Courier New', monospace; font-size: 12px; color: #5d5850">({{nt.date}})</span></p>
+</sc-for>
+<form onSubmit="{{ addNote }}" style="margin-top: 22px; display: flex; flex-direction: column; gap: 8px">
+<label for="note-input" style="font-size: 13px; letter-spacing: 0.08em">ADD A PENCIL NOTE</label>
+<div style="display: flex; gap: 8px">
+<input id="note-input" class="field" type="text" autocomplete="off" value="{{noteDraft}}" onChange="{{ onNote }}" placeholder="e.g. ask the neighbours first" style="flex: 1 1 auto; min-width: 0; font-family: 'Reenie Beanie', cursive; font-size: 24px">
+<button type="submit" class="btn" style="flex: 0 0 auto">Add</button>
+</div>
+</form>
+</article>
+</sc-if>
+
+<sc-if value="{{ showEdit }}" hint-placeholder-val="{{ false }}">
+<article class="ruled {{anim}}" aria-label="Retyping catalogue card" style="min-height: 440px; position: relative; box-sizing: border-box; padding: 18px; border-radius: 8px; overflow-y: auto; color: #2b2620; font-family: 'Special Elite', 'Courier New', monospace; font-size: 15px; line-height: 22px; display: flex; flex-direction: column; box-shadow: 0 2px 0 #cdbf98, 0 16px 32px rgba(0,0,0,0.5)">
+<p style="margin: 0; letter-spacing: 0.08em">RETYPING CARD #{{card.id}}</p>
+<form onSubmit="{{ saveEdit }}" style="margin-top: 14px; flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px">
+<label for="title-input" style="font-size: 13px; letter-spacing: 0.08em">TITLE</label>
+<input id="title-input" class="field" type="text" autocomplete="off" value="{{draftTitle}}" onChange="{{ onTitle }}">
+<label for="desc-input" style="margin-top: 6px; font-size: 13px; letter-spacing: 0.08em">DESCRIPTION</label>
+<textarea id="desc-input" class="field" rows="6" value="{{draftDesc}}" onChange="{{ onDesc }}" aria-describedby="desc-hint" style="flex: 1 1 auto; min-height: 132px"></textarea>
+<p id="desc-hint" style="margin: 0; font-size: 12px; line-height: 16px; color: #5d5850">A line starting with “- [ ] ” becomes a checkbox.</p>
+<div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px">
+<button type="button" class="btn" onClick="{{ cancelEdit }}">Cancel</button>
+<button type="submit" class="btn" style="background: #2b2620; color: #f4ecd6; border-color: #2b2620; box-shadow: 0 2px 0 #000">Save card</button>
+</div>
+</form>
+</article>
+</sc-if>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px">
+<button type="button" class="btn" onClick="{{ prev }}">‹ Previous</button>
+<button type="button" class="btn" onClick="{{ flip }}">{{flipLabel}}</button>
+<button type="button" class="btn" onClick="{{ next }}">Next ›</button>
+</div>
+</div>
+
+<aside aria-labelledby="desk-title" style="flex: 1 1 240px; max-width: 100%; box-sizing: border-box; padding: 18px; background: #efe4cc; color: #2b2620; border-radius: 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.45); display: flex; flex-direction: column; gap: 12px; font-family: 'Special Elite', 'Courier New', monospace; font-size: 15px; line-height: 22px">
+<h2 id="desk-title" style="margin: 0; font-size: 15px; font-weight: 400; letter-spacing: 0.1em">FILE THIS CARD</h2>
+<p style="margin: 0; font-size: 13px; letter-spacing: 0.06em">{{moveHeading}}</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ moveTargets }}" as="m" hint-placeholder-count="4">
+<sc-if value="{{ m.isCurrent }}" hint-placeholder-val="{{ false }}">
+<button type="button" class="btn btn-cur" aria-disabled="true" style="padding: 0 8px">{{m.name}} · here</button>
+</sc-if>
+<sc-if value="{{ m.notCurrent }}" hint-placeholder-val="{{ true }}">
+<button type="button" class="btn" onClick="{{ m.pick }}" style="padding: 0 8px">{{m.name}}</button>
+</sc-if>
+</sc-for>
+</div>
+<sc-if value="{{ onBoard }}" hint-placeholder-val="{{ true }}">
+<button type="button" class="btn btn-red" onClick="{{ withdraw }}">Withdraw to “Dropped”</button>
+</sc-if>
+<div style="height: 1px; background: #c9b994; margin: 4px 0"></div>
+<button type="button" class="btn" onClick="{{ startEdit }}">Retype title &amp; description</button>
+<button type="button" class="btn" onClick="{{ showNotes }}">Pencil notes</button>
+</aside>
+</div>
+
+</div>
+
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; right: 0; bottom: 24px; display: flex; justify-content: center; padding: 0 24px; pointer-events: none">
+<p role="status" class="slip" style="margin: 0; padding: 12px 18px; background: #f4ecd6; color: #2b2620; border: 1px solid #8a6d2c; border-radius: 4px; box-shadow: 0 8px 20px rgba(0,0,0,0.5); font-family: 'Special Elite', 'Courier New', monospace; font-size: 15px; line-height: 20px">{{toast}}</p>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"stampInk":{"editor":"color","default":"#5e3a86","options":["#5e3a86","#2f4f8f","#a3352b"]},"$preview":{"width":1280,"height":900}}'>
+var MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+function fmt(d) {
+  var p = d.split('-');
+  return p[2] + ' ' + MONTHS[parseInt(p[1], 10) - 1] + ' ' + p[0];
+}
+function pad(x) { return x < 10 ? '0' + x : '' + x; }
+function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+var BOARDS = [
+  { id: 'board', name: 'Board', buckets: [ { id: 'inbox', name: 'Inbox' }, { id: 'open', name: 'Open' }, { id: 'doing', name: 'Doing' }, { id: 'done', name: 'Done' } ] },
+  { id: 'dropped', name: 'Dropped', buckets: [ { id: 'dropped', name: 'Dropped' } ] }
+];
+var BUCKET_NAMES = { inbox: 'Inbox', open: 'Open', doing: 'Doing', done: 'Done', dropped: 'Dropped' };
+var PRIOS = ['Unset', 'Low', 'Medium', 'High', 'Urgent', 'DO NOW'];
+var CLIPS = { 3: '#d9822b', 4: '#c0392b', 5: '#c0392b' };
+function parseDesc(text) {
+  var blocks = [], para = [];
+  function flush() { if (para.length) { blocks.push({ isPara: true, isCheck: false, text: para.join('\n') }); para = []; } }
+  (text || '').split('\n').forEach(function (line, i) {
+    var m = line.match(/^\s*[-*] \[( |x|X)\] (.*)$/);
+    if (m) { flush(); blocks.push({ isPara: false, isCheck: true, text: m[2], checked: m[1] !== ' ', line: i }); }
+    else if (line.trim() === '') { flush(); }
+    else { para.push(line); }
+  });
+  flush();
+  return blocks;
+}
+var STAMPS = { inbox: 'Received', open: 'Shelved', doing: 'On loan', done: 'Completed', dropped: 'Withdrawn' };
+function boardOf(bucket) { return bucket === 'dropped' ? 'dropped' : 'board'; }
+var SEED = [
+  { id: 221, bucket: 'inbox', title: 'Find a replacement for the broken balcony lamp.', created: '2026-11-28', est: '1 h', priority: 3, labels: ['Household', 'Balcony'], description: 'The solar one gave up in October. Something warm-white, weatherproof, ideally with a timer.', comments: [], history: [['2026-11-28', 'Created.']] },
+  { id: 226, bucket: 'inbox', title: 'Back up the old laptop before selling it.', created: '2026-12-02', est: '2 h', priority: 2, labels: ['Tech'], description: 'Before it goes on the classifieds:\n- [x] Copy the home folder to the NAS\n- [ ] Export the browser bookmarks\n- [ ] Wipe the disk properly', comments: [['2026-12-03', 'check the photos folder twice']], history: [['2026-12-02', 'Created.']] },
+  { id: 230, bucket: 'inbox', title: 'Look into a better bike lock.', created: '2026-12-09', est: '30 min', priority: 1, labels: ['Bike'], description: 'Folding lock or a heavy chain? Compare weight and how it mounts on the frame.', comments: [], history: [['2026-12-09', 'Created.']] },
+  { id: 142, bucket: 'open', title: 'Replace the silicone seal around the bathtub.', created: '2026-03-14', est: '2 h', priority: 1, labels: ['Household', 'Bathroom', 'Repairs'], description: 'Old seal is greying at the corners.\n- [x] Buy mould-resistant white silicone\n- [ ] Scraper and masking tape\n- [ ] Remove the old bead completely', comments: [['2026-09-02', 'wait for the DIY store sale']], history: [['2026-03-14', 'Created.'], ['2026-03-20', 'Refiled to Open.'], ['2026-09-02', 'Retyped.']] },
+  { id: 171, bucket: 'open', title: 'Oil the wooden cutting boards.', created: '2026-05-08', est: '30 min', priority: 1, labels: ['Kitchen', 'Maintenance'], description: 'Two thin coats of food-safe mineral oil, dry overnight. Sand the big board lightly first.', comments: [], history: [['2026-05-08', 'Created.'], ['2026-05-09', 'Refiled to Open.']] },
+  { id: 188, bucket: 'open', title: 'Sort the drawer of old cables.', created: '2026-06-21', est: '1 h', priority: 1, labels: ['Household', 'Decluttering'], description: 'Keep one of each kind and label the chargers. The rest goes to the recycling centre.', comments: [['2026-07-30', 'who still owns Mini-USB?']], history: [['2026-06-21', 'Created.'], ['2026-07-30', 'Refiled to Open.']] },
+  { id: 215, bucket: 'open', title: 'Repot the big monstera.', created: '2026-10-03', est: '45 min', priority: 1, labels: ['Plants'], description: 'Next pot size up, about 30 cm, with fresh chunky soil mix. Best done in spring; until then just leave it be.', comments: [['2026-10-04', 'not before March!']], history: [['2026-10-03', 'Created.'], ['2026-10-04', 'Refiled to Open.']] },
+  { id: 167, bucket: 'doing', title: 'Rip the remaining CDs to FLAC.', created: '2026-04-02', est: '6 h', priority: 4, labels: ['Music', 'Archive'], description: 'About forty discs left on the lower shelf. Tag them before copying to the server.\n- [x] Jazz shelf\n- [ ] Classical\n- [ ] Everything else', comments: [['2026-08-11', 'jazz shelf done, classical next']], history: [['2026-04-02', 'Created.'], ['2026-05-19', 'Refiled to Doing.']] },
+  { id: 203, bucket: 'doing', title: 'Try a recipe for rye crackers.', created: '2026-08-15', est: '1.5 h', priority: 0, labels: ['Kitchen', 'Baking'], description: 'Thin, seeded, baked until crisp. Could use up the leftover rye flour from the pantry.', comments: [], history: [['2026-08-15', 'Created.'], ['2026-12-06', 'Refiled to Doing.']] },
+  { id: 119, bucket: 'done', title: 'Descale the kettle.', created: '2026-02-11', est: '20 min', priority: 1, labels: ['Kitchen'], description: 'Citric acid, let it sit, boil twice with fresh water afterwards.', comments: [], history: [['2026-02-11', 'Created.'], ['2026-11-30', 'Refiled to Done.']] },
+  { id: 131, bucket: 'done', title: 'Replace the hallway light bulb.', created: '2026-03-02', est: '10 min', priority: 1, labels: ['Household'], description: 'E27, warm white, not brighter than the old one.', comments: [['2026-12-01', 'finally']], history: [['2026-03-02', 'Created.'], ['2026-12-01', 'Refiled to Done.']] },
+  { id: 98, bucket: 'dropped', title: 'Build a shelf for the record player from scrap wood.', created: '2025-11-20', est: '1 day', priority: 1, labels: ['Household', 'DIY'], description: 'Two boards, four legs, something solid enough to stop the needle from skipping.', comments: [['2026-04-12', 'bought one instead']], history: [['2025-11-20', 'Created.'], ['2026-04-12', 'Withdrawn to Dropped.']] },
+  { id: 105, bucket: 'dropped', title: 'Learn to juggle three balls.', created: '2026-01-05', est: '???', priority: 0, labels: ['Fun'], description: 'Start with two, then the cascade. Ten minutes a day.', comments: [['2026-06-30', 'maybe never']], history: [['2026-01-05', 'Created.'], ['2026-06-30', 'Withdrawn to Dropped.']] }
+];
+var START = JSON.parse(JSON.stringify(SEED));
+function callNumber(t) {
+  var pre = (t.labels[0] || 'GEN').slice(0, 3).toUpperCase();
+  var cut = (t.title.charAt(0) || 'X').toUpperCase() + (10 + (t.id % 89));
+  return { stacked: pre + '\n' + t.id + '\n' + cut, inline: pre + ' ' + t.id + ' ' + cut };
+}
+class Component extends DCLogic {
+  renderVals() {
+    var s = this.state || {};
+    var self = this;
+    var tasks = s.tasks || START;
+    var boardId = s.board || 'board';
+    var board = BOARDS[boardId === 'dropped' ? 1 : 0];
+    var bucket = s.bucket || board.buckets[0].id;
+    var list = tasks.filter(function (t) { return t.bucket === bucket; });
+    var n = list.length;
+    var pos = Math.min(s.pos || 0, Math.max(n - 1, 0));
+    var t = n ? list[pos] : null;
+    var flipped = !!s.flipped;
+    var editing = !!s.editing;
+    var tick = (s.tick || 0) + 1;
+    var ab = tick % 2 ? 'A' : 'B';
+    var dragX = s.dx || 0;
+    var base = { flipped: false, editing: false, sheet: false, dx: 0, dragging: false, tick: tick };
+    function set(extra) { var o = {}; var k; for (k in base) o[k] = base[k]; for (k in extra) o[k] = extra[k]; self._x = null; self.setState(o); }
+    function go(k, dir) { if (!n) return; set({ pos: (k + n) % n, anim: 'anim-' + dir + ab }); }
+    function turn() { if (!t) return; set({ flipped: !flipped, anim: 'anim-flip' + ab }); }
+    function showToast(msg) {
+      var id = (self._toastId || 0) + 1; self._toastId = id;
+      setTimeout(function () { if (self._toastId === id) self.setState({ toast: '' }); }, 2800);
+      return msg;
+    }
+    function update(fn) { return tasks.map(function (x) { return x.id === t.id ? fn(JSON.parse(JSON.stringify(x))) : x; }); }
+    function moveTo(target) {
+      if (!t || target === t.bucket) return;
+      var verb = target === 'dropped' ? 'Withdrawn to Dropped.' : (t.bucket === 'dropped' ? 'Restored to ' + BUCKET_NAMES[target] + '.' : 'Refiled to ' + BUCKET_NAMES[target] + '.');
+      var next = update(function (x) { x.bucket = target; x.history.push([today(), verb]); return x; });
+      var msg = target === 'dropped' ? 'Card #' + t.id + ' withdrawn to Dropped.' : 'Card #' + t.id + (t.bucket === 'dropped' ? ' restored to Board › ' : ' refiled to ') + BUCKET_NAMES[target] + '.';
+      set({ tasks: next, pos: Math.min(pos, Math.max(n - 2, 0)), anim: 'anim-next' + ab, toast: showToast(msg) });
+    }
+    var card = null;
+    if (t) {
+      var cn = callNumber(t);
+      var blocks = parseDesc(t.description);
+      var checks = blocks.filter(function (b) { return b.isCheck; });
+      var last = t.history[t.history.length - 1];
+      var note = t.comments.length ? t.comments[t.comments.length - 1][1] : '';
+      card = {
+        id: t.id, title: t.title, description: t.description, priority: PRIOS[t.priority], prioValue: String(t.priority),
+        hasClip: !!CLIPS[t.priority], clip: CLIPS[t.priority] || 'transparent', doNow: t.priority === 5,
+        call: cn.stacked, callInline: cn.inline, note: note,
+        imprint: board.name + ' › ' + BUCKET_NAMES[t.bucket] + ', ' + t.created.slice(0, 4) + '. — est. ' + t.est + '.' + (checks.length ? ' Checklist ' + checks.filter(function (b) { return b.checked; }).length + '/' + checks.length + '.' : ''),
+        tracings: t.labels.map(function (l, k) { return (k + 1) + '. ' + l + '.'; }).join(' ') + ' I. Title.',
+        stampText: STAMPS[t.bucket] + '\n' + fmt(t.bucket === 'inbox' ? t.created : last[0]),
+        withdrawn: t.bucket === 'dropped', normalStamp: t.bucket !== 'dropped'
+      };
+    }
+    var onBoard = boardId === 'board';
+    return {
+      stampInk: this.props.stampInk ?? '#5e3a86',
+      cabinetName: board.name.toUpperCase(),
+      drawerName: BUCKET_NAMES[bucket],
+      counter: n ? 'Card ' + (pos + 1) + ' of ' + n : 'Empty drawer',
+      boardTabs: BOARDS.map(function (b) {
+        return { name: b.name, selected: b.id === boardId, other: b.id !== boardId, pick: function () { if (b.id !== boardId) set({ board: b.id, bucket: b.buckets[0].id, pos: 0, anim: 'anim-next' + ab }); } };
+      }),
+      drawers: board.buckets.map(function (bk) {
+        var c = tasks.filter(function (x) { return x.bucket === bk.id; }).length;
+        return { name: bk.name, count: c, selected: bk.id === bucket, other: bk.id !== bucket, pick: function () { if (bk.id !== bucket) set({ bucket: bk.id, pos: 0, anim: 'anim-next' + ab }); } };
+      }),
+      tabs: list.map(function (x, k) {
+        return { hasClip: !!CLIPS[x.priority], clip: CLIPS[x.priority] || 'transparent', num: '#' + x.id, short: x.title.length > 22 ? x.title.slice(0, 20) + '…' : x.title, selected: k === pos, other: k !== pos, pick: function () { if (k !== pos) go(k, k > pos ? 'next' : 'prev'); } };
+      }),
+      hasCard: !!t, noCard: !t,
+      card: card || {},
+      showFront: !!t && !flipped && !editing,
+      showBack: !!t && flipped && !editing,
+      showEdit: !!t && editing,
+      anim: s.anim || '',
+      dragX: dragX,
+      dragRot: Math.round(dragX / 2.5) / 10,
+      dragTransition: s.dragging ? 'none' : 'transform 220ms cubic-bezier(.2,.8,.2,1)',
+      flipLabel: flipped ? 'Front' : 'Turn over',
+      prev: function () { go(pos - 1, 'prev'); },
+      next: function () { go(pos + 1, 'next'); },
+      flip: turn,
+      down: function (e) {
+        if (e.target && e.target.closest && e.target.closest('input,textarea,button,label,select,option')) return;
+        self._x = e.clientX; self._y = e.clientY;
+        if (e.currentTarget && e.currentTarget.setPointerCapture) { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {} }
+        self.setState({ dragging: true, dx: 0 });
+      },
+      move: function (e) {
+        if (self._x == null) return;
+        var dx = e.clientX - self._x, dy = e.clientY - self._y;
+        if (Math.abs(dx) > Math.abs(dy)) self.setState({ dx: dx });
+      },
+      up: function (e) {
+        if (self._x == null) return;
+        var dx = e.clientX - self._x, dy = e.clientY - self._y;
+        self._x = null;
+        if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)) { if (dx < 0) go(pos + 1, 'next'); else go(pos - 1, 'prev'); }
+        else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) { turn(); }
+        else { self.setState({ dx: 0, dragging: false }); }
+      },
+      cancel: function () { self._x = null; self.setState({ dx: 0, dragging: false }); },
+      history: t ? t.history.slice(-5).map(function (h) { return { date: fmt(h[0]), what: h[1] }; }) : [],
+      notes: t ? t.comments.map(function (c) { return { date: fmt(c[0]), text: c[1] }; }) : [],
+      hasNotes: !!t && t.comments.length > 0,
+      noNotes: !t || t.comments.length === 0,
+      noteDraft: s.noteDraft || '',
+      onNote: function (e) { self.setState({ noteDraft: e.target.value }); },
+      addNote: function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        var txt = (s.noteDraft || '').trim();
+        if (!t || !txt) return;
+        var next = update(function (x) { x.comments.push([today(), txt]); return x; });
+        self.setState({ tasks: next, noteDraft: '', toast: showToast('Pencil note added to card #' + t.id + '.') });
+      },
+      showNotes: function () { if (t) set({ flipped: true, anim: 'anim-flip' + ab }); },
+      moveHeading: onBoard ? 'Move to a drawer in “Board”' : 'Restore to a drawer in “Board”',
+      sheet: !!s.sheet,
+      openSheet: function () { if (t) self.setState({ sheet: true, dx: 0, dragging: false }); },
+      closeSheet: function () { self.setState({ sheet: false }); },
+      onBoard: onBoard, onDropped: !onBoard,
+      moveTargets: BOARDS[0].buckets.map(function (bk) {
+        var cur = !!t && t.bucket === bk.id;
+        return { name: bk.name, label: onBoard ? bk.name : 'Restore to ' + bk.name, isCurrent: cur, notCurrent: !cur, pick: function () { moveTo(bk.id); } };
+      }),
+      withdraw: function () { moveTo('dropped'); },
+      startEdit: function () { if (t) set({ editing: true, draftTitle: t.title, draftDesc: t.description, anim: 'anim-flip' + ab }); },
+      draftTitle: s.draftTitle ?? '',
+      draftDesc: s.draftDesc ?? '',
+      onTitle: function (e) { self.setState({ draftTitle: e.target.value }); },
+      onDesc: function (e) { self.setState({ draftDesc: e.target.value }); },
+      cancelEdit: function () { set({ anim: 'anim-flip' + ab }); },
+      saveEdit: function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        var title = (s.draftTitle || '').trim();
+        if (!t || !title) return;
+        var desc = (s.draftDesc || '').trim();
+        var next = update(function (x) { x.title = title; x.description = desc; x.history.push([today(), 'Retyped.']); return x; });
+        set({ tasks: next, anim: 'anim-flip' + ab, toast: showToast('Card #' + t.id + ' retyped.') });
+      },
+      prioOptions: PRIOS.map(function (p, k) { return { value: String(k), label: p }; }),
+      setPrio: function (e) {
+        var v = parseInt(e.target.value, 10);
+        if (!t || isNaN(v) || v === t.priority) return;
+        var next = update(function (x) { x.priority = v; x.history.push([today(), 'Priority set to ' + PRIOS[v] + '.']); return x; });
+        self.setState({ tasks: next, toast: showToast('Card #' + t.id + ': priority ' + PRIOS[v] + '.') });
+      },
+      descBlocks: t ? parseDesc(t.description).map(function (b, k) {
+        b.id = 'chk-' + t.id + '-' + k;
+        b.toggle = function () {
+          var next = update(function (x) {
+            var lines = x.description.split('\n');
+            lines[b.line] = lines[b.line].replace(/\[( |x|X)\]/, b.checked ? '[ ]' : '[x]');
+            x.description = lines.join('\n');
+            return x;
+          });
+          self.setState({ tasks: next });
+        };
+        return b;
+      }) : [],
+      toast: s.toast || '',
+      hasToast: !!s.toast
+    };
+  }
+}
+</script>
+</body>
+</html>

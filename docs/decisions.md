@@ -1,0 +1,97 @@
+# Decisions and open questions
+
+Decisions for the Vikunja Card Catalogue that go beyond the design spec (`Vikunja Card Catalogue – design spec.md`). Newest decisions are added at the end of their section. API details are in [vikunja-api.md](vikunja-api.md).
+
+## Decided
+
+### Setup (2026-12-11)
+
+- **Vikunja:** a self-hosted v2.8.0 instance (single container, SQLite). There is no reverse proxy yet.
+- **Hosting:** the app is served from the same origin as Vikunja. That needs a reverse proxy in front of Vikunja that serves both; it is decided in the hosting ticket.
+- **Board and Dropped** are two separate Vikunja projects, each with a kanban view.
+- **Development token:** a separate, read-only Vikunja API token for this project, stored on the server outside the repo. Claude reads it inside each command and never prints it.
+
+### No deletions (2026-12-11)
+
+- Nothing is ever deleted: not tasks, comments or labels. A card that is no longer wanted is withdrawn to Dropped. The app offers no delete action.
+- **The only exception is test cards.** Cards created for tests are removed once the tests are done.
+
+### Dropped has one drawer (2026-12-11)
+
+- Dropped is where dropped cards go, so its kanban view has a single bucket. Today it has three (To-Do, Doing, Done); you reduce it to one in Vikunja.
+- Withdrawing a card puts it in that single bucket.
+
+### Card tabs scroll sideways (2026-12-11)
+
+- On desktop and on the iPhone, the tab row is a single row that scrolls horizontally instead of wrapping. Real drawers hold many cards (Open has 38).
+- Scrolling stops at the first card on the left and at the last card on the right; the tab row does not wrap around. Browsing with Previous/Next still wraps around, as in the spec.
+- The current card's tab is scrolled into view when the card changes.
+
+### Call numbers and card numbers (2026-12-11)
+
+- **The call number's prefix comes from the label:** either the full label or a fixed short form per label, so it reads like a library classmark. The mapping lives in one place in the code and has a fallback, because labels may be added, renamed or removed:
+  - a label with a short form uses it;
+  - a label without one uses the full label in capitals;
+  - a card with no label uses a neutral prefix (e.g. `GEN`).
+- **Every card shows its Vikunja card number**, as Vikunja's own frontend shows it, so a card can be named in a conversation with a Claude Code session.
+
+### The card number is the kanban number (2026-12-11)
+
+- The card shows `#` plus the task's per-project `index`: the number Vikunja's kanban view shows. It is the user's main reference, because Vikunja doesn't show the global `id`.
+- Internally, the app identifies tasks by `id`, because that is stable and the API uses it.
+- Consequence: when a card is withdrawn to Dropped or restored to Board, Vikunja gives it a new number in the target project, and the card shows that new number, as Vikunja does.
+- A number alone is ambiguous across Board and Dropped. To look up a card by number, use the project as well: `GET /projects/{p}/tasks/by-index/{index}`.
+
+### Comments (2026-12-11)
+
+- The front of the card shows only the beginning of the newest comment as the pencil note, e.g. its first line.
+- **Every comment must be readable in full from the card.** How the back handles many or long comments is still open (see below).
+
+### From the API check (2026-12-11)
+
+- **Login:** the app logs in with your Vikunja username and password (and TOTP code if 2FA is on) via `POST /login`. It keeps the short-lived token in memory and renews it with the refresh cookie. No API token is stored in the frontend.
+- **Checklists:** ticking a box changes `data-checked` in the stored HTML and leaves everything else untouched. (Retype no longer writes Markdown; see 2026-12-13.)
+
+### From the first grilling session (2026-12-13)
+
+Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
+
+- **Words:** the catalogue's words (cabinet, drawer, card, pencil note, refile, withdraw, restore, retype) are the official terms. Code that talks to the API keeps Vikunja's words.
+- **Cabinet:** the two Vikunja projects are cabinets. "Board" and "Dropped" are names of cabinets, never a kind of thing.
+- **Other users:** the app is meant for every account on this Vikunja instance, not only yours; the first version is for you. Each user logs in with their own Vikunja account. Other Vikunja servers are out of scope, so the app keeps the same origin as the instance.
+- **Call number:** short form of the card's label + card number (`index`, not `id`) + a title cutter derived from `id`, e.g. `AFU 12 S58`. It changes with the card number when a card is withdrawn or restored.
+- **Label short forms:** at most 6 letters.
+  - A short form set by the label's owner wins. It is a line `Call number: XXX` in the label's description in Vikunja; the app only reads it.
+  - Otherwise a label of up to 6 letters is used whole in capitals; a longer one keeps its first letter, drops the vowels after it and is cut to 6 (Amateurfunk → AMTRFN). A label of several words, or in CamelCase, uses the first letter of each word.
+  - A card with no label uses `GEN`. Two labels with the same short form are allowed; the tracings show the full names.
+  - Your labels get: Amateurfunk AFU, Career CAREER, CoderDojo DOJO, Finances FIN, Home HOME, Homelab HOMLAB, Personal PERS. These are set in the label descriptions, not in the code.
+- **Date stamps instead of history:** the back shows only what Vikunja stores: received (`created`), last changed (`updated`) and completed (`done_at`, when set). No history is stored anywhere else.
+- **No estimated time.** The imprint line is cabinet › drawer, year received and checklist progress.
+- **Pencil notes on the back:** pages you flip through, like a card with more cards stapled to it, instead of scrolling. Newest first, each with its date; long notes collapse with "read more".
+- **Related tasks:** not in the first version.
+- **Retype keeps all formatting:** Vikunja stores descriptions as the HTML its TipTap editor produces, and the API accepts HTML as is. Retype therefore edits the HTML with a TipTap editor that offers Vikunja's own formatting, and nothing is written as Markdown. Only fields that changed are sent. This replaces the Markdown rule under "From the API check".
+- **Retype view:** the typewriter page gets one row of typewriter-key buttons with Vikunja's formatting (bold, italic, underline, strikethrough, heading, bullet, numbered and check lists, link, quote, code). Typing shortcuts such as `- [ ] ` still work. Images in a description are shown; uploading images is not in the first version.
+- **Pencil notes are never deleted.** Each note has a one-click button that strikes the whole note through; striking through is how a note is taken back.
+- **Replies:** Vikunja has no comment threads, so a reply is a new note that starts with a short quote of the note it answers. It sits in the normal newest-first order.
+- **Editing notes:** only notes you wrote show Edit; notes by others (e.g. `bot-claude`) show Reply. Notes are edited with the same rich editor as Retype.
+- **Continuation cards:** the back is a card with continuation cards stapled behind it. Each holds as many notes as fit. The first holds the date stamps and the "Add a pencil note" field. "Card 2 of 3" with ‹ › (swipe on the iPhone) turns them.
+- **Stamp words** follow a rule that works for any drawer: the default drawer → Received, the done drawer → Completed, a drawer named Open → Shelved, Doing → On loan, any other → its own name in capitals. Cards that are withdrawn get Withdrawn.
+- **Any number of cabinets:** the first version is built for you (Board and Dropped), but the app must not assume two. Another user may have one cabinet or several; the app offers whatever projects Vikunja holds for them. Supporting that is not needed in the first version, only designed for.
+- **Which projects are cabinets:** every project that isn't archived and has a kanban view, including projects shared with the user and sub-projects (each its own cabinet).
+- **Withdrawal cabinet:** each user has at most one; yours is Dropped (set for your account in the first version, chosen in the app later and saved in the user's Vikunja settings). Without one there is no Withdraw button. Restore offers the drawers of all other cabinets.
+- **Refile across cabinets:** Refile can move a card to any drawer in any cabinet; the File panel lists the current cabinet's drawers first. Withdraw and Restore are the special cases into and out of the withdrawal cabinet. A card that changes cabinet gets a new card number.
+- **Cabinet switcher:** the brass name plate in the header lists the user's cabinets; with two it still looks like today's toggle. Not needed in the first version.
+- **Cross out:** one button per note, Cross out / Uncross, which strikes the whole note through or removes the line. Crossed-out notes stay visible in place.
+- **HTTPS through Tailscale Serve,** reachable only within the tailnet (needed for the iPhone home-screen app). Other services on the server keep their current addresses.
+- **Stamp dates:** Received uses `created`, Completed uses `done_at`, every other stamp (Withdrawn, Shelved, On loan, other drawers) uses `updated`. That any small edit moves those dates forward is accepted; Vikunja does not record when a card was refiled.
+- **Type a new card:** in the first version. It opens a blank Retype view; saving files the card into the default drawer of the cabinet on view. Priority and the other fields keep Vikunja's defaults; an empty title is not saved. Desktop: in the "File this card" panel. iPhone: in the File sheet. Labels can be set on new and existing cards (see below).
+- **One label per card (first version):** a card has at most one label, and it gives the call number. In the Retype view (and so also for new cards), a Tracings line shows the label with × to take it off, or a field with suggestions to set one. Changes are saved with "Save card"; Cancel discards them. The front stays read-only. A card that already has several labels (set in Vikunja) shows all of them in the tracings, and its call number uses the first label Vikunja returns; the Retype view shows them without × or field, with the note "This card has several labels; edit them in Vikunja." The catalogue never takes labels off on its own. Editing several labels, with a primary label that can be reordered, is postponed to a later version (see open questions).
+- **Taking a label off a card is not a deletion:** the label stays in Vikunja and on other cards. The catalogue never deletes a label.
+- **New labels:** typing a name that doesn't exist offers "New label: …", which creates the label in Vikunja (no colour, automatic short form). Typos are cleaned up in Vikunja's own frontend.
+- **Hosting:** the app runs as its own Docker container next to Vikunja, behind a Caddy reverse proxy that serves the app and passes `/api/v2` to Vikunja. Remote access is through Tailscale, as for the other services.
+
+## Open questions
+
+- **Done cards:** Done holds 16 cards, all with `done = true`. Check that withdrawing a done card and restoring it to Open behaves as expected.
+- **HTTPS setup (postponed, 2026-12-13):** a separate step-by-step guide with a test page, done before the app exists. The steps are specific to the server and kept outside the repo.
+- **Several labels per card (later version):** a primary label gives the call number and labels can be reordered. Vikunja stores no order for a card's labels: either rely on the order they were added (test on a test card) or keep the order in the user's Vikunja settings. Reorder with ↑/↓ buttons in the Retype view was suggested.

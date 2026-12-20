@@ -1,0 +1,42 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted Vikunja that shows one task at a time as a typewritten library index card in an oak drawer. There is no application code yet; the tech stack and build commands are not decided. Update this file when they are.
+
+## Where things are
+
+- `Vikunja Card Catalogue – design spec.md`: the design. It covers the mapping from Vikunja to the catalogue, both layouts (desktop and iPhone home-screen app), card anatomy, interactions and the visual style.
+- `GLOSSARY.md`: the project's vocabulary. Use its terms (cabinet, drawer, card, pencil note, refile, withdraw, …) when talking about the app.
+- `docs/decisions.md`: decisions that go beyond or override the spec, and open questions. Read it before designing or building anything. Where it disagrees with the spec, it wins.
+- `docs/vikunja-api.md`: the Vikunja 2.8 API as checked against a real instance: example board and bucket IDs, which call each card action needs, rich-text handling, login, token permissions.
+- `vikunja-card-catalogue-prototype/`: the clickable prototype from a design canvas. It is a **reference to port from, not code to ship**; it won't run outside the canvas. `extracted/styles.css` and `extracted/logic.js` hold its CSS and all logic; its README explains the `.dc.html` template format.
+
+## Rules that are easy to get wrong
+
+- **No deletions.** The app never deletes tasks, comments or labels; unwanted cards are withdrawn to the user's withdrawal cabinet (Dropped, for the user), and unwanted pencil notes are crossed out. Taking a label off a card is not a deletion. The only exception is test cards, which are removed once the tests are done.
+- **The card number is Vikunja's per-project `index`**, shown as `#index` like Vikunja's kanban view; it is how the user refers to tasks. Internally, identify tasks by the global `id`. The index changes when a task moves to another project (cabinet), e.g. when it is withdrawn or restored.
+- **Vikunja descriptions and comments are HTML** (TipTap). Tick checklist items by changing `data-checked` in the HTML. Retype edits the HTML too, with a TipTap editor. Never write Markdown (`X-Vikunja-Format: markdown`): it loses formatting.
+- **The API is `/api/v2`**, not v1.
+
+## Working with the real Vikunja
+
+- How to reach the user's instance, the development token and the hosting setup are in `CLAUDE.local.md` (gitignored, not in the repo).
+- The user's Vikunja holds their real tasks. Don't write to it unless the user has agreed to that step; test writes go on test cards.
+- **This repo is public.** Keep server names, addresses, account names, file paths and other homelab details out of tracked files, issues and commit messages; they go in `CLAUDE.local.md`.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are GitHub Issues on `sit79/vikunja-card-catalogue`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage roles as GitHub labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the root, decisions in `docs/decisions.md` (no `docs/adr/`). See `docs/agents/domain.md`.

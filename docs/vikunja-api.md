@@ -1,0 +1,98 @@
+# Vikunja API notes
+
+Checked on 2026-12-11 against a self-hosted Vikunja **v2.8.0**, with GET requests only and the public OpenAPI spec at `/api/v2/openapi.json`. Interactive docs: `/api/v2/docs`.
+
+## Basics
+
+- Base path is **`/api/v2`**. v2 follows REST: `POST` creates, `PATCH` updates partly, `PUT` replaces.
+- `GET /api/v2/info` is public and reports the version and enabled features.
+- Lists are paginated with `page` and `per_page`; the instance maximum is 50 per page. The kanban endpoint below is not paginated.
+- Auth schemes: API token, JWT (`Authorization: Bearer …`), basic.
+
+## Projects and views (as of 2026-12-11)
+
+These IDs are from the instance the API was checked against; they are examples, and other instances will differ. The app must read them from Vikunja, not hard-code them. They may also change (Dropped is about to lose two buckets).
+
+| Project | Kanban view | Buckets |
+| --- | --- | --- |
+| Board, id 1 | view 4 (`bucket_configuration_mode: manual`) | Inbox 1 (default bucket), Open 7, Doing 2, Done 3 (done bucket) |
+| Dropped, id 2 | view 12 (`manual`) | To-Do 8 (default bucket), Doing 9, Done 10 (done bucket) |
+
+- Projects have no `identifier`, so tasks have no textual identifier like `PROJ-12`.
+- Each project also has List, Gantt and Table views; the app uses only the kanban view.
+- A view's `default_bucket_id` is where tasks without a bucket land; `done_bucket_id` is the done bucket.
+
+## Reading
+
+| Need | Call |
+| --- | --- |
+| Projects with their views | `GET /projects` |
+| All drawers with their cards | `GET /projects/{p}/views/{v}/buckets/tasks`, not paginated. Useful options: `expand=comment_count`, `expand=comments` (first 50), `format=markdown` |
+| One task | `GET /tasks/{id}`, includes `labels` and `related_tasks` (grouped by kind, e.g. `blocking`) |
+| A task by its per-project number | `GET /projects/{p}/tasks/by-index/{index}` |
+| Comments | `GET /tasks/{id}/comments` |
+
+Task fields of interest: `id` (global), `index` (per project, shown in Vikunja as `#index`), `title`, `description`, `priority`, `done`, `done_at`, `created`, `updated`, `labels`, `bucket_id`, `project_id`, `related_tasks`.
+
+Reading a task does not mark it as read; that is a separate `PUT /tasks/{id}/read`.
+
+## Writing (not tried yet)
+
+| Card action | Call | Notes |
+| --- | --- | --- |
+| Refile to another drawer on the same board | `PUT /projects/{p}/views/{v}/buckets/{bucket}/tasks`, body `{"task_id": …}` | Idempotent. Moving into the done bucket sets `done = true`; moving out sets it back. A full bucket returns 412 |
+| Withdraw to Dropped | `PATCH /tasks/{id}`, body `{"project_id": 2}` | Expected to land in Dropped's default bucket; check |
+| Restore from Dropped | `PATCH /tasks/{id}` with `{"project_id": 1}`, then a bucket move if the target isn't Inbox | Two calls |
+| Priority | `PATCH /tasks/{id}`, body `{"priority": n}` | |
+| Retype | `PATCH /tasks/{id}` with header `X-Vikunja-Format: markdown`, body `{"title": …, "description": …}` | Query parameters are dropped on merge-patch, hence the header |
+| Tick a checklist item | `PATCH /tasks/{id}`, body `{"description": <HTML with the item's data-checked changed>}` | Keeps all other formatting |
+| Add a comment | `POST /tasks/{id}/comments?format=markdown`, body `{"comment": …}` | Author is the logged-in user |
+| Relate two tasks (later) | `POST /tasks/{id}/relations`, body `{"other_task_id": …, "relation_kind": …}` | The inverse relation is created automatically |
+
+`PATCH` accepts JSON Merge Patch (`application/merge-patch+json`) and JSON Patch (`application/json-patch+json`).
+
+## Rich text
+
+- Task descriptions and comments are stored as **HTML** from Vikunja's TipTap editor.
+- `?format=markdown` (or the header `X-Vikunja-Format: markdown` on `PATCH`) reads and writes them as GitHub-flavoured Markdown. Writing Markdown is lossy: formatting Markdown can't express is dropped.
+- A checklist in HTML:
+
+  ```html
+  <ul data-type="taskList">
+    <li data-checked="true" data-type="taskItem">
+      <label><input type="checkbox" checked="checked"><span></span></label>
+      <div><p>Item text</p></div>
+    </li>
+  </ul>
+  ```
+
+  The same checklist in Markdown: `- [x] Item text`.
+- Comments can be long and contain lists (e.g. comments from `bot-claude`).
+
+## Priority
+
+An integer. The schema documents no range; the values observed are 0–3. The spec's mapping is 0 Unset, 1 Low, 2 Medium, 3 High, 4 Urgent, 5 DO NOW.
+
+## History
+
+There is no task-history or activity endpoint, and no schema for one. Only `created`, `updated` and `done_at` are stored.
+
+## Auth for the app
+
+- `POST /login` with `{"username", "password", "totp_passcode"?, "long_token"?}` returns a short-lived JWT. A long-lived refresh token is set as an HttpOnly cookie scoped to the refresh endpoint.
+- `POST /user/token/refresh` exchanges that cookie for a new JWT and rotates the refresh token.
+- Bot users (`/user/bots`, usernames start with `bot-`) can own API tokens.
+
+## API token permissions
+
+`GET /routes` lists the permissions a token can be scoped to, grouped by resource. The ones the app would need:
+
+| Group | Permissions |
+| --- | --- |
+| `projects` | `read_all`, `read_one`, `views_buckets`, `views_buckets_tasks`, `views_buckets_tasks_update`, `update` (only if moving a task between projects needs it; check) |
+| `projects_views` | `read_all`, `read_one` |
+| `projects_views_tasks` | `read_all` |
+| `tasks` | `read_all`, `read_one`, `update` |
+| `tasks_comments` | `read_all`, `read_one`, `create` |
+| `labels` | `read_all`, `read_one` |
+| `tasks_relations` | `create` (later, for related tasks) |
