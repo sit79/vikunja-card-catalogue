@@ -1,0 +1,76 @@
+/* The oak card cabinet. Values from the design spec; ported from the prototype's styles. */
+:root {
+  --wood: #3a281b;
+  --drawer: #5a3e29;
+  --drawer-open: #8a6340;
+  --brass: #c9a85a;
+  --brass-edge: #7d6228;
+  --card: #f4ecd6;
+  --card-behind-1: #e8ddbf;
+  --card-behind-2: #ddd0ae;
+  --text: #2b2620;
+  --rule-red: #c8604f;
+  --stamp-ink: #5e3a86;
+  --typewriter: 'Special Elite', 'Courier New', monospace;
+  --interface: 'Courier Prime', 'Courier New', monospace;
+  --pencil: 'Reenie Beanie', cursive;
+}
+
+body { margin: 0; min-height: 100vh; font-family: var(--interface); color: #efe4cc; }
+a { color: #f0c75e; } a:hover { color: #ffe29a; }
+
+.wood {
+  background-color: var(--wood);
+  background-image: repeating-linear-gradient(92deg, rgba(0,0,0,0.10) 0 2px, transparent 2px 9px, rgba(255,255,255,0.025) 9px 11px, transparent 11px 23px);
+}
+
+.page { max-width: 1040px; margin: 0 auto; padding: 40px 24px 48px; display: flex; flex-direction: column; gap: 22px; }
+.status { margin: 0; padding: 40px 24px; text-align: center; font-size: 15px; color: #d9cbb0; }
+
+.btn { min-height: 44px; padding: 0 16px; background: #e9dcb8; color: var(--text); border: 1px solid #8a6d2c; border-radius: 6px; font-family: var(--interface); font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 0 #8a6d2c; -webkit-tap-highlight-color: transparent; }
+.btn:hover { background: #f6eed8; }
+.btn:active { transform: translateY(2px); box-shadow: none; }
+.btn:disabled { opacity: 0.6; cursor: default; }
+.btn-quiet { background: #2a1d14; color: #e8dcc4; border-color: var(--brass-edge); box-shadow: 0 2px 0 #1e140d; }
+.btn-quiet:hover { background: #3a2a1d; }
+.btn:focus-visible, .drw:focus-visible, .field:focus-visible { outline: 3px solid #f0c75e; outline-offset: 2px; }
+
+/* Header and brass name plate */
+.cabinet-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.name-plate { background: var(--brass); border: 2px solid var(--brass-edge); border-radius: 4px; padding: 8px 12px; box-shadow: inset 0 1px 0 #ead08a, 0 3px 6px rgba(0,0,0,0.4); display: inline-flex; }
+.name-plate h1 { margin: 0; background: var(--card); padding: 6px 18px; font-family: var(--typewriter); font-weight: 400; font-size: 26px; letter-spacing: 0.14em; color: var(--text); }
+
+/* Drawer fronts */
+.drawers { display: flex; gap: 10px; }
+.drw { min-height: 64px; flex: 1 1 0; min-width: 0; padding: 6px 4px; background: var(--drawer); border: 1px solid #1e140d; border-radius: 4px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; -webkit-tap-highlight-color: transparent; }
+.drw-label { background: var(--card-behind-2); color: var(--text); border: 2px solid #8a6d2c; padding: 2px 12px; font-family: var(--typewriter); font-size: 15px; line-height: 20px; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drw-count { font-size: 13px; color: #e8dcc4; }
+.drw-open { background: var(--drawer-open); box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 10px rgba(0,0,0,0.5); transform: translateY(3px); }
+.drw-open .drw-label { background: var(--card); border-color: var(--brass); }
+.drw-open .drw-count { font-weight: 700; color: var(--card); }
+
+/* Card stock */
+.card { background-color: var(--card); color: var(--text); border-radius: 3px; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
+.ruled {
+  background-image: linear-gradient(var(--rule-red), var(--rule-red)), repeating-linear-gradient(to bottom, transparent 0 21px, rgba(96,140,176,0.32) 21px 22px);
+  background-size: 100% 2px, 100% 100%;
+  background-position: 0 39px, 0 18px;
+  background-repeat: no-repeat, repeat;
+  background-attachment: local, local;
+}
+.typed { font-family: var(--typewriter); font-size: 15px; line-height: 22px; margin: 0; }
+.pencil { font-family: var(--pencil); font-size: 24px; line-height: 22px; color: #4a4038; margin: 0; }
+.card-heading { margin: 0 0 16px; font-family: var(--typewriter); font-weight: 400; font-size: 20px; line-height: 22px; letter-spacing: 0.08em; }
+.field { width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 8px; background: rgba(255,255,255,0.55); border: 1px solid #a8977a; border-radius: 3px; font-family: var(--typewriter); font-size: 16px; line-height: 22px; color: var(--text); }
+
+/* Login card */
+.login { min-height: 100vh; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
+.login-card { width: min(420px, 100%); box-sizing: border-box; padding: 18px 28px 28px; display: flex; flex-direction: column; gap: 8px; }
+.login-card .btn { margin-top: 14px; align-self: flex-start; }
+.login-message { color: #8c2a20; margin-top: 6px; }
+
+@media (max-width: 600px) {
+  .page { padding: 16px 12px 24px; gap: 14px; }
+  .drawers { gap: 6px; }
+  .drw { min-height: 52px; }
+}

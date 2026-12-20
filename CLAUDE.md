@@ -4,7 +4,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted Vikunja that shows one task at a time as a typewritten library index card in an oak drawer. There is no application code yet; the tech stack and build commands are not decided. Update this file when they are.
+The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted Vikunja that shows one task at a time as a typewritten library index card in an oak drawer. The stack is React + Vite + TypeScript (TipTap to come), tested with Vitest, Testing Library and MSW (see `docs/decisions.md`); the first version is specified in GitHub issue 1 and split into its sub-issues.
+
+## Commands
+
+- `npm test`: run all tests once (`npm run test:watch` to keep them running; `npx vitest run <file>` for one file).
+- `npm run typecheck`: TypeScript, no output files.
+- `npm run build`: typecheck and build the static app into `dist/`.
+- `npm run dev`: dev server. With `VIKUNJA_URL=http://host:port npm run dev` it passes `/api/v2` to that Vikunja, so login works on the same origin.
+
+## How the code is laid out
+
+- `src/vikunja/`: the thin Vikunja client (Vikunja's words, no catalogue logic). The access token lives only in memory.
+- `src/catalogue/mapping.ts`: pure rules from `docs/decisions.md` (input → output), tested with tables in `mapping.test.ts`.
+- `src/catalogue/store.ts`: app state and actions on top of the client and the mapping.
+- `src/ui/`: React components.
+- `src/test/fakeVikunja.ts`: the in-memory fake Vikunja (MSW) that the app tests run against. It fails any test that deletes a task, comment or label, or writes Markdown; taking a label off a task is allowed. When the app needs a new endpoint, add it here, behaving as Vikunja 2.8 does.
 
 ## Where things are
 
