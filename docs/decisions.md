@@ -90,6 +90,12 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **New labels:** typing a name that doesn't exist offers "New label: …", which creates the label in Vikunja (no colour, automatic short form). Typos are cleaned up in Vikunja's own frontend.
 - **Hosting:** the app runs as its own Docker container next to Vikunja, behind a Caddy reverse proxy that serves the app and passes `/api/v2` to Vikunja. Remote access is through Tailscale, as for the other services.
 
+### Stack and test seams (2026-12-20)
+
+- **Stack:** React + Vite + TypeScript, built as a static single-page app; TipTap (official React bindings) for Retype and note editing; Vitest + Testing Library + MSW for tests.
+- **Test seams:** the main seam is the whole app against an in-memory fake Vikunja that speaks `/api/v2` (via MSW) and rejects any DELETE or Markdown write. The second seam is a pure catalogue-mapping module (call numbers, short forms, stamp words and dates, checklist HTML ticking), tested with input/output tables. Tests never touch the real instance.
+- The first version is specified in issue #1.
+
 ## Open questions
 
 - **Done cards:** Done holds 16 cards, all with `done = true`. Check that withdrawing a done card and restoring it to Open behaves as expected.

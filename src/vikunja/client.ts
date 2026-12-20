@@ -1,0 +1,146 @@
+/**
+ * A thin, typed wrapper around Vikunja's `/api/v2`. It speaks Vikunja's words and knows
+ * nothing about the catalogue. The access token lives only in memory; the refresh token is
+ * an HttpOnly cookie that Vikunja sets and the browser sends to the refresh endpoint.
+ */
+import type { Bucket, Paginated, Project, User } from './types'
+
+/** Vikunja's error codes the app reacts to (https://vikunja.io/docs/errors/). */
+export const ErrorCode = {
+  WrongUsernameOrPassword: 1011,
+  InvalidTotpPasscode: 1017,
+  AccountDisabled: 1020,
+} as const
+
+export class VikunjaError extends Error {
+  readonly status: number
+  readonly code: number | undefined
+  constructor(status: number, code: number | undefined, message: string) {
+    super(message)
+    this.name = 'VikunjaError'
+    this.status = status
+    this.code = code
+  }
+}
+
+/** The session ended and could not be renewed; the user has to log in again. */
+export class SessionEndedError extends Error {
+  constructor() {
+    super('The session has ended.')
+    this.name = 'SessionEndedError'
+  }
+}
+
+export interface LoginCredentials {
+  username: string
+  password: string
+  totpPasscode?: string
+}
+
+export interface VikunjaClient {
+  login(credentials: LoginCredentials): Promise<void>
+  /** Renews the access token from the refresh cookie. Resolves to false if there is no session. */
+  refresh(): Promise<boolean>
+  logout(): Promise<void>
+  currentUser(): Promise<User>
+  listProjects(): Promise<Project[]>
+  bucketsWithTasks(projectId: number, viewId: number): Promise<Bucket[]>
+}
+
+export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
+  let token: string | null = null
+  let refreshing: Promise<boolean> | null = null
+
+  const url = (path: string) => new URL(base + path, window.location.origin).toString()
+
+  async function fail(response: Response): Promise<never> {
+    let code: number | undefined
+    let message = response.statusText || `HTTP ${response.status}`
+    try {
+      const body = (await response.json()) as { code?: number; detail?: string; message?: string }
+      code = body.code
+      message = body.detail ?? body.message ?? message
+    } catch {
+      // not JSON; keep the status text
+    }
+    throw new VikunjaError(response.status, code, message)
+  }
+
+  async function send(method: string, path: string, body?: unknown): Promise<Response> {
+    const headers: Record<string, string> = {}
+    if (token) headers.Authorization = `Bearer ${token}`
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    return fetch(url(path), {
+      method,
+      headers,
+      credentials: 'same-origin',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  }
+
+  /** An authenticated call. A 401 renews the token once and retries. */
+  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    let response = await send(method, path, body)
+    if (response.status === 401) {
+      if (!(await refresh())) throw new SessionEndedError()
+      response = await send(method, path, body)
+      if (response.status === 401) throw new SessionEndedError()
+    }
+    if (!response.ok) return fail(response)
+    return (await response.json()) as T
+  }
+
+  function refresh(): Promise<boolean> {
+    refreshing ??= (async () => {
+      try {
+        const response = await fetch(url('/user/token/refresh'), { method: 'POST', credentials: 'same-origin' })
+        if (!response.ok) {
+          token = null
+          return false
+        }
+        token = ((await response.json()) as { token: string }).token
+        return true
+      } finally {
+        refreshing = null
+      }
+    })()
+    return refreshing
+  }
+
+  async function paginate<T>(path: string): Promise<T[]> {
+    const all: T[] = []
+    const sep = path.includes('?') ? '&' : '?'
+    for (let page = 1; ; page++) {
+      const result = await call<Paginated<T>>('GET', `${path}${sep}page=${page}&per_page=50`)
+      all.push(...(result.items ?? []))
+      if (page >= result.total_pages) return all
+    }
+  }
+
+  return {
+    async login({ username, password, totpPasscode }) {
+      const response = await send('POST', '/login', {
+        username,
+        password,
+        long_token: true,
+        ...(totpPasscode ? { totp_passcode: totpPasscode } : {}),
+      })
+      if (!response.ok) return fail(response)
+      token = ((await response.json()) as { token: string }).token
+    },
+    refresh,
+    async logout() {
+      try {
+        if (token) await call('POST', '/logout')
+      } finally {
+        token = null
+      }
+    },
+    currentUser: () => call<User>('GET', '/user'),
+    listProjects: () => paginate<Project>('/projects'),
+    async bucketsWithTasks(projectId, viewId) {
+      const result = await call<{ items: Bucket[] | null }>('GET', `/projects/${projectId}/views/${viewId}/buckets/tasks?expand=comment_count`)
+      return result.items ?? []
+    },
+  }
+}
