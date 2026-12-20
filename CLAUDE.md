@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted Vikunja that shows one task at a time as a typewritten library index card in an oak drawer. There is no application code yet; the tech stack and build commands are not decided. Update this file when they are.
+The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted Vikunja that shows one task at a time as a typewritten library index card in an oak drawer. There is no application code yet. The stack is React + Vite + TypeScript with TipTap, tested with Vitest, Testing Library and MSW (see `docs/decisions.md`); the first version is specified in GitHub issue 1. Build commands are not set yet; add them here when they are.
 
 ## Where things are
 
