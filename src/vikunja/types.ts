@@ -19,12 +19,24 @@ export interface Project {
   views: ProjectView[] | null
 }
 
+export interface Label {
+  id: number
+  title: string
+  /** HTML from Vikunja's editor. */
+  description: string
+}
+
 export interface Task {
   id: number
   index: number
   title: string
   project_id: number
   bucket_id: number
+  created: string
+  updated: string
+  /** `0001-01-01T00:00:00Z` when the task was never completed. */
+  done_at: string
+  labels: Label[] | null
 }
 
 export interface Bucket {

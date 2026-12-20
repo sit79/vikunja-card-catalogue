@@ -7,8 +7,8 @@ import { createVikunjaClient, SessionEndedError, type LoginCredentials, type Vik
 type Session = 'starting' | 'loggedOut' | 'loggedIn'
 
 function Catalogue({ client, onSessionEnded, onLogout }: { client: VikunjaClient; onSessionEnded(error: unknown): boolean; onLogout(): void }) {
-  const state = useCatalogue(client, onSessionEnded)
-  return <CabinetView state={state} onLogout={onLogout} />
+  const catalogue = useCatalogue(client, onSessionEnded)
+  return <CabinetView catalogue={catalogue} onLogout={onLogout} />
 }
 
 export function App() {

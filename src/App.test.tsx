@@ -1,17 +1,9 @@
 import { render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, test } from 'vitest'
 import { App } from './App'
 import { http } from 'msw'
 import { fake, server } from './test/fakeVikunja'
-
-async function logIn(username = 'ada', password = 'correct horse') {
-  const user = userEvent.setup()
-  await user.type(await screen.findByLabelText('Username'), username)
-  await user.type(screen.getByLabelText('Password'), password)
-  await user.click(screen.getByRole('button', { name: 'Log in' }))
-  return user
-}
+import { logIn } from './test/logIn'
 
 describe('logging in', () => {
   test('after logging in, the first cabinet shows its name plate and drawers with card counts', async () => {
@@ -128,7 +120,7 @@ describe('cabinets', () => {
     fake.clearProjects()
     fake.addProject({ title: 'Old stuff', archived: true })
     fake.addProject({ title: 'Reading list', kanban: false })
-    fake.addProject({ title: 'Workshop', drawers: [{ title: 'Bench', cards: ['Sharpen the chisels.'] }] })
+    fake.addProject({ title: 'Workshop', buckets: [{ title: 'Bench', tasks: ['Sharpen the chisels.'] }] })
     render(<App />)
     await logIn()
 

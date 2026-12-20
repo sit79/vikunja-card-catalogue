@@ -3,6 +3,9 @@ import { afterAll, afterEach, beforeAll } from 'vitest'
 import { cleanup } from '@testing-library/react'
 import { fake, server } from './fakeVikunja'
 
+// jsdom has no layout, so no scrollIntoView; tests spy on this stub.
+Element.prototype.scrollIntoView ??= function scrollIntoView() {}
+
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
