@@ -9,7 +9,7 @@ Decisions for the Vikunja Card Catalogue that go beyond the design spec (`Vikunj
 - **Vikunja:** a self-hosted v2.8.0 instance (single container, SQLite). There is no reverse proxy yet.
 - **Hosting:** the app is served from the same origin as Vikunja. That needs a reverse proxy in front of Vikunja that serves both; it is decided in the hosting ticket.
 - **Board and Dropped** are two separate Vikunja projects, each with a kanban view.
-- **Development token:** a separate, read-only Vikunja API token for this project, stored on the server outside the repo. Claude reads it inside each command and never prints it.
+- **Development token:** a separate Vikunja API token for this project, stored on the server outside the repo. Claude reads it inside each command and never prints it. (Corrected 2026-12-20: the token is not read-only; it has broad permissions. Nothing is written to the real Vikunja without the user's agreement for that step.)
 
 ### No deletions (2026-12-11)
 
