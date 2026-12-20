@@ -54,9 +54,9 @@ function htmlToText(html: string): string {
 
 /**
  * The up-to-six-letter form of a label used in call numbers. A `Call number: XXX` line in the
- * label's description wins. Otherwise a label of several words or in CamelCase uses the first
- * letter of each word, a label of up to six letters is used whole, and a longer one keeps its
- * first letter and drops the vowels after it. Always in capitals, never more than six letters.
+ * label's description wins. Otherwise a label of up to six letters is used whole; a longer label
+ * of several words or in CamelCase uses the first letter of each word; any other longer label
+ * keeps its first letter and drops the vowels after it. Always in capitals, never more than six.
  */
 export function shortForm(label: Pick<Label, 'title' | 'description'>): string {
   const set = htmlToText(label.description ?? '').match(/^\s*call number:\s*(\S+)/im)
@@ -66,11 +66,10 @@ export function shortForm(label: Pick<Label, 'title' | 'description'>): string {
     .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean)
+  const whole = words.join('').toUpperCase()
+  if (whole.length <= MAX_SHORT_FORM) return whole
   if (words.length > 1) return words.map((w) => w[0]).join('').toUpperCase().slice(0, MAX_SHORT_FORM)
-
-  const word = (words[0] ?? '').toUpperCase()
-  if (word.length <= MAX_SHORT_FORM) return word
-  return (word[0] + word.slice(1).replace(/[AEIOUÄÖÜ]/g, '')).slice(0, MAX_SHORT_FORM)
+  return (whole[0] + whole.slice(1).replace(/[AEIOUÄÖÜ]/g, '')).slice(0, MAX_SHORT_FORM)
 }
 
 /** The cutter from the title: its first letter or digit and 10 + (id mod 89), e.g. S58. */

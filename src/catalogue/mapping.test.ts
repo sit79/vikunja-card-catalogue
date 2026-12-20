@@ -68,6 +68,9 @@ describe('shortForm', () => {
     ['a hyphenated label counts as several words', label('Do-it-yourself'), 'DIY'],
     ['umlauts are letters too', label('Küche'), 'KÜCHE'],
     ['an all-capitals label is not CamelCase', label('DIY'), 'DIY'],
+    ['a label of several words with up to 6 letters is used whole', label('Hi Fi'), 'HIFI'],
+    ['a CamelCase label with up to 6 letters is used whole', label('MyPC'), 'MYPC'],
+    ['a label of several words with more than 6 letters uses the first letters', label('Mein Rad'), 'MR'],
   ])('%s', (_name, l, expected) => {
     expect(shortForm(l)).toBe(expected)
   })

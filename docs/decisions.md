@@ -98,7 +98,7 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 
 ### Call number details (2026-12-20)
 
-- **Order of the short-form rules:** a `Call number:` line in the label's description wins; then a label of several words or in CamelCase uses the first letter of each word (CoderDojo → CD, Bathroom repairs → BR); then a label of up to 6 letters is used whole; a longer one keeps its first letter and drops the vowels after it (Amateurfunk → AMTRFN). The `Call number:` line may be written in any case and its value is cut to 6 letters.
+- **Order of the short-form rules:** a `Call number:` line in the label's description wins; then a label of up to 6 letters is used whole, even with several words or in CamelCase (Hi Fi → HIFI, MyPC → MYPC); then a longer label of several words or in CamelCase uses the first letter of each word (CoderDojo → CD, Bathroom repairs → BR); any other longer label keeps its first letter and drops the vowels after it (Amateurfunk → AMTRFN). The `Call number:` line may be written in any case and its value is cut to 6 letters.
 - **Title cutter:** the first letter or digit of the title in capitals, then 10 + (`id` mod 89), as in the prototype (e.g. `S58`); `X` for a title without letters or digits.
 - **Stamp dates** print as `14 MAR 2026`, in the user's time zone. Vikunja's zero time (`0001-01-01…`) means a date was never set; a Completed card without `done_at` falls back to `updated`.
 - **Card tabs** show `#index` and the title, cut to 20 characters plus "…" when it is longer than 22.
