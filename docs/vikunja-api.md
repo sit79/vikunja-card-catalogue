@@ -49,7 +49,7 @@ Reading a task does not mark it as read; that is a separate `PUT /tasks/{id}/rea
 | Add a comment | `POST /tasks/{id}/comments?format=markdown`, body `{"comment": …}` | Author is the logged-in user |
 | Relate two tasks (later) | `POST /tasks/{id}/relations`, body `{"other_task_id": …, "relation_kind": …}` | The inverse relation is created automatically |
 
-`PATCH` accepts JSON Merge Patch (`application/merge-patch+json`) and JSON Patch (`application/json-patch+json`). Checked on a test card (2026-12-21): a merge-patch of `{"priority": n}` returns 200 with the whole task, description still HTML, but **without `comments`** (no field at all) and with **`bucket_id: 0`**; take a card's drawer from where it was read, not from the reply. `POST /projects/{id}/tasks` creates a task (its reply also has `bucket_id: 0`); `POST /tasks/{id}/comments` without a format stores HTML.
+`PATCH` accepts JSON Merge Patch (`application/merge-patch+json`) and JSON Patch (`application/json-patch+json`). Checked on a test card (2026-12-21): a merge-patch of `{"priority": n}` returns 200 with the whole task, description still HTML, but **without `comments`** (no field at all) and with **`bucket_id: 0`**; take a card's drawer from where it was read, not from the reply. The reply does carry the task's `labels`, each with its `description` (so the call number survives a save). `POST /tasks/{id}/labels` with `{"label_id": n}` puts a label on a task (201). `POST /projects/{id}/tasks` creates a task (its reply also has `bucket_id: 0`); `POST /tasks/{id}/comments` without a format stores HTML.
 
 ## Rich text
 
