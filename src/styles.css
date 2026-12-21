@@ -132,6 +132,18 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .empty-card .empty-note { font-size: 28px; color: #55524c; transform: rotate(-3deg); }
 .card-nav { display: flex; justify-content: space-between; gap: 12px; }
 
+/* The desk: the card with its buttons, and the File this card panel beside it (below on narrow screens) */
+.desk { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 22px; }
+.card-column { flex: 999 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+.file-panel { margin-top: 14px; flex: 1 1 240px; max-width: 100%; box-sizing: border-box; padding: 18px; background: #efe4cc; color: var(--text); border-radius: 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.45); display: flex; flex-direction: column; gap: 12px; font-family: var(--typewriter); font-size: 15px; line-height: 22px; }
+.file-panel h2 { margin: 0; font-size: 15px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; }
+.file-panel-heading { margin: 0; font-size: 13px; letter-spacing: 0.06em; }
+.file-targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.file-targets .btn { padding: 0 8px; overflow-wrap: anywhere; }
+.btn-here { background: #cbbd98; color: #3d362c; border-style: dashed; box-shadow: none; cursor: default; }
+.btn-here:hover { background: #cbbd98; }
+.btn-here:active { transform: none; }
+
 /* Card stock */
 .card { background-color: var(--card); color: var(--text); border-radius: 3px; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
 .ruled {

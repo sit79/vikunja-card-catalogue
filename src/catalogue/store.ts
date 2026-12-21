@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TaskChanges, VikunjaClient } from '../vikunja/client'
 import type { AttachmentRef, Bucket, Task } from '../vikunja/types'
-import { checklist, failureReason, isCabinet, kanbanView, PRIORITY_NAMES, toDrawer, toggleChecklistItem as withItemToggled } from './mapping'
+import { cardAfterRefile, checklist, failureReason, isCabinet, kanbanView, PRIORITY_NAMES, toDrawer, toggleChecklistItem as withItemToggled } from './mapping'
 import type { Cabinet, Card, Drawer } from './types'
 
 export interface CatalogueReady {
@@ -42,6 +42,8 @@ export interface Catalogue {
   next(): void
   previous(): void
   goTo(cardId: number): void
+  /** Refiles the card on view to another drawer of this cabinet; the next card in the drawer comes forward. */
+  refile(drawerId: number): void
   /** Sets the priority of the card on view (0 Unset … 5 DO NOW). */
   setPriority(value: number): void
   /**
@@ -98,6 +100,12 @@ function withTask(buckets: Bucket[], saved: Task): Bucket[] {
     ...b,
     tasks: b.tasks?.map((t) => (t.id === saved.id ? { ...saved, comments: t.comments } : t)) ?? null,
   }))
+}
+
+/** What Vikunja accepted: how to show it, and a slip other than the usual confirmation if need be. */
+interface Accepted {
+  apply(s: CatalogueReady): CatalogueReady
+  slip?: Slip
 }
 
 let slipCount = 0
@@ -194,26 +202,67 @@ export function useCatalogue(
   }, [slipShown, update])
 
   /**
-   * Sends a change of the card on view to Vikunja. The card changes only once Vikunja has accepted
-   * it, and then from the task Vikunja returns; if Vikunja refuses, an error slip shows instead.
+   * Sends a change of the card on view to Vikunja. Nothing on screen changes until Vikunja has
+   * accepted it; then `send`'s result applies Vikunja's answer and a confirmation slip shows. If
+   * Vikunja refuses or can't be reached, an error slip says why and the card stays as it is.
    */
-  const saveCard = useCallback(
-    (changes: TaskChanges, slips: { confirmation: string; failure: string }) => {
+  const changeCard = useCallback(
+    (send: (card: Card) => Promise<Accepted>, slips: { confirmation: string; failure: string }) => {
       if (state.status !== 'ready' || state.saving) return
       const { card } = onView(state)
       if (!card) return
       update((s) => ({ ...s, saving: true }))
-      client.patchTask(card.id, changes).then(
-        (saved) =>
+      send(card).then(
+        (accepted) =>
           live.current &&
-          update((s) => ({ ...(s.buckets ? withBuckets(s, withTask(s.buckets, saved)) : s), saving: false, slip: slip('confirmation', slips.confirmation) })),
+          update((s) => ({ ...accepted.apply(s), saving: false, slip: accepted.slip ?? slip('confirmation', slips.confirmation) })),
         (error: unknown) => {
           if (!live.current || onSessionEnded(error)) return
           update((s) => ({ ...s, saving: false, slip: slip('error', `${slips.failure}: ${failureReason(error)}.`) }))
         },
       )
     },
-    [client, onSessionEnded, state, update],
+    [onSessionEnded, state, update],
+  )
+
+  /** Changes some of the card's fields; the card is rebuilt from the task Vikunja returns. */
+  const saveCard = useCallback(
+    (changes: TaskChanges, slips: { confirmation: string; failure: string }) =>
+      changeCard(async (card) => {
+        const saved = await client.patchTask(card.id, changes)
+        return { apply: (s) => (s.buckets ? withBuckets(s, withTask(s.buckets, saved)) : s) }
+      }, slips),
+    [changeCard, client],
+  )
+
+  const refile = useCallback(
+    (drawerId: number) => {
+      if (state.status !== 'ready' || !state.cabinet) return
+      const { drawer } = onView(state)
+      const target = state.drawers?.find((d) => d.id === drawerId)
+      if (!drawer || !target || target.id === drawer.id) return
+      const cabinet = state.cabinet
+      changeCard(
+        async (card) => {
+          await client.moveToBucket(cabinet.id, cabinet.view.id, target.id, card.id)
+          const next = cardAfterRefile(drawer.cards, card.id)
+          // Read the drawers again so that counts, order and done are Vikunja's.
+          let buckets: Bucket[]
+          try {
+            buckets = await client.bucketsWithTasks(cabinet.id, cabinet.view.id)
+          } catch (error) {
+            if (onSessionEnded(error)) throw error
+            return {
+              apply: (s) => s,
+              slip: slip('error', `Refiled to ${target.name}, but the drawers couldn’t be read again: ${failureReason(error)}.`),
+            }
+          }
+          return { apply: (s) => (s.cabinet?.id === cabinet.id ? { ...withBuckets(s, buckets), cardId: next } : s) }
+        },
+        { confirmation: `Refiled to ${target.name}.`, failure: 'Card not refiled' },
+      )
+    },
+    [changeCard, client, onSessionEnded, state],
   )
 
   const setPriority = useCallback(
@@ -247,5 +296,5 @@ export function useCatalogue(
     [client, onSessionEnded],
   )
 
-  return { state, openCabinet, openDrawer, next, previous, goTo, setPriority, toggleChecklistItem, loadAttachment }
+  return { state, openCabinet, openDrawer, next, previous, goTo, refile, setPriority, toggleChecklistItem, loadAttachment }
 }

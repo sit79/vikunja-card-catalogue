@@ -125,7 +125,7 @@ describe('cabinets', () => {
     await logIn()
 
     expect(await screen.findByRole('heading', { name: 'Workshop' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Bench/ })).toHaveTextContent('1 card')
+    expect(within(screen.getByRole('navigation', { name: 'Drawers' })).getByRole('button', { name: /Bench/ })).toHaveTextContent('1 card')
   })
 
   test('a project shared with the user is a cabinet', async () => {

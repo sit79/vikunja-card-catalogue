@@ -53,6 +53,8 @@ export interface VikunjaClient {
    * Patch and never with `X-Vikunja-Format`, so a description is written as HTML.
    */
   patchTask(id: number, changes: TaskChanges): Promise<Task>
+  /** Moves a task into a bucket of a kanban view. Vikunja sets `done` when it enters the done bucket and clears it when it leaves. */
+  moveToBucket(projectId: number, viewId: number, bucketId: number, taskId: number): Promise<void>
 }
 
 /** The task fields a PATCH may carry (only those sent are changed). */
@@ -158,6 +160,9 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
     async bucketsWithTasks(projectId, viewId) {
       const result = await call<{ items: Bucket[] | null }>('GET', `/projects/${projectId}/views/${viewId}/buckets/tasks?expand=comment_count&expand=comments`)
       return result.items ?? []
+    },
+    async moveToBucket(projectId, viewId, bucketId, taskId) {
+      await call('PUT', `/projects/${projectId}/views/${viewId}/buckets/${bucketId}/tasks`, { task_id: taskId })
     },
     patchTask: (id, changes) => call<Task>('PATCH', `/tasks/${id}`, changes, MERGE_PATCH),
     attachment: async ({ taskId, attachmentId }) => (await authenticated('GET', `/tasks/${taskId}/attachments/${attachmentId}`)).blob(),

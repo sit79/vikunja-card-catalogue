@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason } from './mapping'
+import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile } from './mapping'
 import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -379,5 +379,37 @@ describe('toggleChecklistItem', () => {
     ['an index past the last item changes nothing', `<ul data-type="taskList">${open('a1', 'eggs')}</ul>`, 1, `<ul data-type="taskList">${open('a1', 'eggs')}</ul>`],
   ])('%s', (_name, html, index, expected) => {
     expect(toggleChecklistItem(html, index)).toBe(expected)
+  })
+})
+
+describe('fileTargets', () => {
+  const drawer = (id: number, name: string) => ({ id, name })
+  test.each([
+    [
+      'every drawer of the cabinet, in the cabinet’s order, the current one marked here',
+      [drawer(1, 'Inbox'), drawer(7, 'Open'), drawer(2, 'Doing'), drawer(3, 'Done')],
+      7,
+      [
+        { drawerId: 1, name: 'Inbox', here: false },
+        { drawerId: 7, name: 'Open', here: true },
+        { drawerId: 2, name: 'Doing', here: false },
+        { drawerId: 3, name: 'Done', here: false },
+      ],
+    ],
+    ['a cabinet with a single drawer offers only “here”', [drawer(8, 'Dropped')], 8, [{ drawerId: 8, name: 'Dropped', here: true }]],
+  ])('%s', (_name, drawers, current, expected) => {
+    expect(fileTargets(drawers, current)).toEqual(expected)
+  })
+})
+
+describe('cardAfterRefile', () => {
+  const cards = (...ids: number[]) => ids.map((id) => ({ id }))
+  test.each([
+    ['the card after it comes forward', cards(10, 11, 12), 11, 12],
+    ['the first card: the second comes forward', cards(10, 11, 12), 10, 11],
+    ['the last card: the one before it comes forward', cards(10, 11, 12), 12, 11],
+    ['the only card: the drawer is empty', cards(10), 10, null],
+  ])('%s', (_name, drawerCards, refiled, expected) => {
+    expect(cardAfterRefile(drawerCards, refiled)).toBe(expected)
   })
 })
