@@ -205,3 +205,34 @@ export function failureReason(error: unknown): string {
   if (error instanceof TypeError) return 'Vikunja can’t be reached'
   return 'something went wrong'
 }
+
+/**
+ * The description with one checklist item ticked or unticked (by its position among all items, in
+ * document order, as `checklist` counts them). Only that item's `data-checked` and its box's
+ * `checked` change; the HTML is edited as text so every other byte stays as Vikunja stored it.
+ */
+export function toggleChecklistItem(html: string, index: number): string {
+  const items = [...html.matchAll(/<li\b[^>]*\bdata-type="taskItem"[^>]*>/g)]
+  const item = items[index]
+  if (!item) return html
+  const tag = item[0]
+  const ticked = /\bdata-checked="true"/.test(tag)
+  const newTag = /\bdata-checked="[^"]*"/.test(tag)
+    ? tag.replace(/\bdata-checked="[^"]*"/, `data-checked="${!ticked}"`)
+    : tag.replace(/^<li\b/, `<li data-checked="${!ticked}"`)
+  const tagEnd = item.index + tag.length
+  const before = html.slice(0, item.index) + newTag
+
+  // The item's own box comes before its text and before any nested item.
+  const rest = html.slice(tagEnd)
+  const nextItem = items[index + 1] ? items[index + 1].index - tagEnd : rest.length
+  const box = rest.match(/<input\b[^>]*>/)
+  if (!box || box.index! > nextItem) return before + rest
+  const boxTag = box[0]
+  const newBox = ticked
+    ? boxTag.replace(/\s+checked(="[^"]*")?/, '')
+    : /\schecked\b/.test(boxTag)
+      ? boxTag
+      : boxTag.replace(/(\s*\/?>)$/, ' checked="checked"$1')
+  return before + rest.slice(0, box.index) + newBox + rest.slice(box.index! + boxTag.length)
+}

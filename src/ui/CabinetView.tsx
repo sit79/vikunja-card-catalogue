@@ -79,6 +79,7 @@ function OpenCabinet({ state, catalogue }: { state: CatalogueReady; catalogue: C
                 card={card}
                 loadAttachment={catalogue.loadAttachment}
                 onSetPriority={catalogue.setPriority}
+                onToggleItem={catalogue.toggleChecklistItem}
                 saving={state.saving}
               /> : <EmptyCard drawerName={drawer.name} />}
           </div>

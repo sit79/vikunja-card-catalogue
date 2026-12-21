@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, tracings, vikunjaAttachment, failureReason } from './mapping'
+import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason } from './mapping'
 import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -269,5 +269,79 @@ describe('vikunjaAttachment', () => {
     ['a data URL', 'data:image/png;base64,iVBORw0KGgo=', null],
   ])('%s', (_name, src, expected) => {
     expect(vikunjaAttachment(src)).toEqual(expected)
+  })
+})
+
+describe('toggleChecklistItem', () => {
+  // Real-looking HTML as Vikunja's editor stores it; the expected output is written out in full,
+  // so any other byte that changed would fail the test.
+  const open = (id: string, text: string) =>
+    `<li data-checked="false" data-task-id="${id}" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>${text}</p></div></li>`
+  const done = (id: string, text: string) =>
+    `<li data-checked="true" data-task-id="${id}" data-type="taskItem"><label><input type="checkbox" checked="checked"><span></span></label><div><p>${text}</p></div></li>`
+
+  test.each([
+    [
+      'ticks an open item',
+      `<p>Before it goes:</p><ul data-type="taskList">${open('a1', 'Copy the home folder')}${open('a2', 'Export bookmarks')}</ul><p></p>`,
+      1,
+      `<p>Before it goes:</p><ul data-type="taskList">${open('a1', 'Copy the home folder')}${done('a2', 'Export bookmarks')}</ul><p></p>`,
+    ],
+    [
+      'unticks a ticked item',
+      `<ul data-type="taskList">${done('a1', 'Jazz shelf')}${open('a2', 'Classical')}</ul>`,
+      0,
+      `<ul data-type="taskList">${open('a1', 'Jazz shelf')}${open('a2', 'Classical')}</ul>`,
+    ],
+    [
+      'counts across several checklists, leaving the text between them alone',
+      `<ul data-type="taskList">${open('a1', 'one')}</ul><p>then <strong>later</strong>:</p><ul data-type="taskList">${open('b1', 'two')}${open('b2', 'three')}</ul>`,
+      2,
+      `<ul data-type="taskList">${open('a1', 'one')}</ul><p>then <strong>later</strong>:</p><ul data-type="taskList">${open('b1', 'two')}${done('b2', 'three')}</ul>`,
+    ],
+    [
+      'keeps mixed formatting inside items untouched',
+      `<ul data-type="taskList">${open('a1', 'Tag <em>before</em> copying &amp; <a href="https://example.org">check</a>')}</ul>`,
+      0,
+      `<ul data-type="taskList">${done('a1', 'Tag <em>before</em> copying &amp; <a href="https://example.org">check</a>')}</ul>`,
+    ],
+    [
+      'a nested item is counted in document order: the parent first, then its children',
+      '<ul data-type="taskList"><li data-checked="false" data-task-id="p" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Ship it</p>' +
+        `<ul data-type="taskList">${open('c1', 'Tests')}${open('c2', 'Docs')}</ul></div></li></ul>`,
+      2,
+      '<ul data-type="taskList"><li data-checked="false" data-task-id="p" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Ship it</p>' +
+        `<ul data-type="taskList">${open('c1', 'Tests')}${done('c2', 'Docs')}</ul></div></li></ul>`,
+    ],
+    [
+      'ticking a parent leaves its nested items alone',
+      '<ul data-type="taskList"><li data-checked="false" data-task-id="p" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Ship it</p>' +
+        `<ul data-type="taskList">${open('c1', 'Tests')}</ul></div></li></ul>`,
+      0,
+      '<ul data-type="taskList"><li data-checked="true" data-task-id="p" data-type="taskItem"><label><input type="checkbox" checked="checked"><span></span></label><div><p>Ship it</p>' +
+        `<ul data-type="taskList">${open('c1', 'Tests')}</ul></div></li></ul>`,
+    ],
+    [
+      'attributes in another order',
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><label><input checked="checked" type="checkbox"><span></span></label><div><p>x</p></div></li></ul>',
+      0,
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><label><input type="checkbox"><span></span></label><div><p>x</p></div></li></ul>',
+    ],
+    [
+      'a box whose checked attribute disagrees follows data-checked',
+      '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox" checked="checked"><span></span></label><div><p>x</p></div></li></ul>',
+      0,
+      '<ul data-type="taskList"><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="checked"><span></span></label><div><p>x</p></div></li></ul>',
+    ],
+    [
+      'a self-closing box',
+      '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox" /><span></span></label><div><p>x</p></div></li></ul>',
+      0,
+      '<ul data-type="taskList"><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="checked" /><span></span></label><div><p>x</p></div></li></ul>',
+    ],
+    ['an ordinary list item is not counted', `<ul><li><p>milk</p></li></ul><ul data-type="taskList">${open('a1', 'eggs')}</ul>`, 0, `<ul><li><p>milk</p></li></ul><ul data-type="taskList">${done('a1', 'eggs')}</ul>`],
+    ['an index past the last item changes nothing', `<ul data-type="taskList">${open('a1', 'eggs')}</ul>`, 1, `<ul data-type="taskList">${open('a1', 'eggs')}</ul>`],
+  ])('%s', (_name, html, index, expected) => {
+    expect(toggleChecklistItem(html, index)).toBe(expected)
   })
 })

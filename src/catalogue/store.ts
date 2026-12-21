@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TaskChanges, VikunjaClient } from '../vikunja/client'
 import type { AttachmentRef, Bucket, Task } from '../vikunja/types'
-import { failureReason, isCabinet, kanbanView, PRIORITY_NAMES, toDrawer } from './mapping'
+import { checklist, failureReason, isCabinet, kanbanView, PRIORITY_NAMES, toDrawer, toggleChecklistItem } from './mapping'
 import type { Cabinet, Card, Drawer } from './types'
 
 export interface CatalogueReady {
@@ -44,6 +44,8 @@ export interface Catalogue {
   goTo(cardId: number): void
   /** Sets the priority of the card on view (0 Unset … 5 DO NOW). */
   setPriority(value: number): void
+  /** Ticks or unticks a checklist item of the card on view, by its position among the card's items. */
+  toggleChecklistItem(index: number): void
   loadAttachment: LoadAttachment
 }
 
@@ -217,6 +219,19 @@ export function useCatalogue(
     [saveCard],
   )
 
+  const toggleItem = useCallback(
+    (index: number) => {
+      const card = state.status === 'ready' ? onView(state).card : null
+      const item = card && checklist(card.description).items[index]
+      if (!card || !item) return
+      saveCard(
+        { description: toggleChecklistItem(card.description, index) },
+        { confirmation: `${item.checked ? 'Unticked' : 'Ticked'} “${item.text}”.`, failure: 'Checklist not changed' },
+      )
+    },
+    [saveCard, state],
+  )
+
   const loadAttachment = useCallback(
     (ref: AttachmentRef) =>
       client.attachment(ref).catch((error: unknown) => {
@@ -226,5 +241,5 @@ export function useCatalogue(
     [client, onSessionEnded],
   )
 
-  return { state, openCabinet, openDrawer, next, previous, goTo, setPriority, loadAttachment }
+  return { state, openCabinet, openDrawer, next, previous, goTo, setPriority, toggleChecklistItem: toggleItem, loadAttachment }
 }
