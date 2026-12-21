@@ -12,5 +12,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Stamp dates print in the user's time zone; pin it so tests read the same everywhere.
+    env: { TZ: 'UTC' },
   },
 })

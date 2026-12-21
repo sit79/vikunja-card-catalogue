@@ -6,10 +6,10 @@
  */
 import { http, HttpResponse, type DefaultBodyType, type PathParams } from 'msw'
 import { setupServer } from 'msw/node'
-import type { ProjectView, ViewKind } from '../vikunja/types'
+import type { Label, ProjectView, ViewKind } from '../vikunja/types'
 
 interface FakeUser { id: number; username: string; password: string; totp?: string }
-interface FakeTask { id: number; index: number; title: string; project_id: number; bucket_id: number }
+interface FakeTask { id: number; index: number; title: string; project_id: number; bucket_id: number; created: string; updated: string; done_at: string; labelIds: number[] }
 interface FakeBucket { id: number; title: string; viewId: number }
 type FakeView = ProjectView
 interface FakeProject { id: number; title: string; is_archived: boolean; parent_project_id: number; ownerId: number; sharedWith: number[] }
@@ -20,10 +20,22 @@ export interface ProjectSpec {
   parent?: number
   owner?: string
   sharedWith?: string[]
-  /** Views besides kanban; a project gets a kanban view unless `kanban: false`. */
+  /** Every project gets list, gantt and table views, and a kanban view unless `kanban: false`. */
   kanban?: boolean
-  drawers?: { title: string; cards?: string[] }[]
+  /** The kanban view's buckets, left to right. The first is the default bucket; one titled Done is the done bucket. */
+  buckets?: { title: string; tasks?: (string | TaskSpec)[] }[]
 }
+
+export interface TaskSpec {
+  title: string
+  /** Label titles; labels are created on first use. */
+  labels?: string[]
+  created?: string
+  updated?: string
+  done_at?: string
+}
+
+const NEVER = '0001-01-01T00:00:00Z'
 
 const BASE = '*/api/v2'
 
@@ -37,6 +49,7 @@ class FakeVikunja {
   views: FakeView[] = []
   buckets: FakeBucket[] = []
   tasks: FakeTask[] = []
+  labels: Label[] = []
   private nextId = 1
   private accessTokens = new Map<string, number>()
   /** The browser's refresh cookie, as the fake would have set it. */
@@ -48,20 +61,20 @@ class FakeVikunja {
   constructor() { this.reset() }
 
   reset() {
-    this.users = []; this.projects = []; this.views = []; this.buckets = []; this.tasks = []
+    this.users = []; this.projects = []; this.views = []; this.buckets = []; this.tasks = []; this.labels = []
     this.nextId = 1; this.accessTokens.clear(); this.refreshCookie = null; this.validRefresh.clear()
     this.violations = []; this.requests = []
     this.addUser({ username: 'ada', password: 'correct horse' })
     this.addProject({
       title: 'Board',
-      drawers: [
-        { title: 'Inbox', cards: ['Find a replacement for the broken balcony lamp.'] },
-        { title: 'Open', cards: ['Replace the silicone seal around the bathtub.', 'Oil the wooden cutting boards.', 'Sort the drawer of old cables.'] },
-        { title: 'Doing', cards: ['Rip the remaining CDs to FLAC.', 'Try a recipe for rye crackers.'] },
-        { title: 'Done', cards: [] },
+      buckets: [
+        { title: 'Inbox', tasks: ['Find a replacement for the broken balcony lamp.'] },
+        { title: 'Open', tasks: ['Replace the silicone seal around the bathtub.', 'Oil the wooden cutting boards.', 'Sort the drawer of old cables.'] },
+        { title: 'Doing', tasks: ['Rip the remaining CDs to FLAC.', 'Try a recipe for rye crackers.'] },
+        { title: 'Done', tasks: [] },
       ],
     })
-    this.addProject({ title: 'Dropped', drawers: [{ title: 'Dropped', cards: ['Learn to juggle three balls.'] }] })
+    this.addProject({ title: 'Dropped', buckets: [{ title: 'Dropped', tasks: ['Learn to juggle three balls.'] }] })
   }
 
   private id() { return this.nextId++ }
@@ -70,6 +83,18 @@ class FakeVikunja {
     const user = { id: this.id(), ...u }
     this.users.push(user)
     return user
+  }
+
+  /** A label by title, created on first use. A description can set its call number. */
+  label(title: string, description = ''): Label {
+    let l = this.labels.find((x) => x.title === title)
+    if (!l) {
+      l = { id: this.id(), title, description }
+      this.labels.push(l)
+    } else if (description) {
+      l.description = description
+    }
+    return l
   }
 
   /** Removes all projects, e.g. to set up a different cabinet layout in a test. */
@@ -88,11 +113,18 @@ class FakeVikunja {
       const view: FakeView = { id: this.id(), project_id: project.id, title: kind, view_kind: kind, default_bucket_id: 0, done_bucket_id: 0 }
       this.views.push(view)
       if (kind !== 'kanban') continue
-      for (const d of spec.drawers ?? [{ title: 'To-Do' }]) {
-        const bucket = { id: this.id(), title: d.title, viewId: view.id }
+      for (const b of spec.buckets ?? [{ title: 'To-Do' }]) {
+        const bucket = { id: this.id(), title: b.title, viewId: view.id }
         this.buckets.push(bucket)
-        for (const title of d.cards ?? []) {
-          this.tasks.push({ id: this.id(), index: index++, title, project_id: project.id, bucket_id: bucket.id })
+        for (const t of b.tasks ?? []) {
+          const task: TaskSpec = typeof t === 'string' ? { title: t } : { ...t }
+          // As in Vikunja, a task in the done bucket is done and has a completion date.
+          if (b.title === 'Done' && !task.done_at) task.done_at = task.updated ?? task.created ?? '2026-01-05T10:00:00Z'
+          this.tasks.push({
+            id: this.id(), index: index++, title: task.title, project_id: project.id, bucket_id: bucket.id,
+            created: task.created ?? '2026-01-05T10:00:00Z', updated: task.updated ?? task.created ?? '2026-01-05T10:00:00Z',
+            done_at: task.done_at ?? NEVER, labelIds: (task.labels ?? []).map((l) => this.label(l).id),
+          })
         }
       }
       const mine = this.buckets.filter((b) => b.viewId === view.id)
@@ -142,7 +174,11 @@ class FakeVikunja {
   }
 
   private taskJson(t: FakeTask) {
-    return { id: t.id, index: t.index, title: t.title, project_id: t.project_id, bucket_id: t.bucket_id, description: '', priority: 0, done: false, labels: null }
+    const labels = t.labelIds.map((id) => this.labels.find((l) => l.id === id)!)
+    return {
+      id: t.id, index: t.index, title: t.title, project_id: t.project_id, bucket_id: t.bucket_id, description: '', priority: 0,
+      done: t.done_at !== NEVER, done_at: t.done_at, created: t.created, updated: t.updated, labels: labels.length ? labels : null,
+    }
   }
 
   handlers() {
