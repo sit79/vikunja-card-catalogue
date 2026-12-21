@@ -74,7 +74,7 @@ function OpenCabinet({ state, catalogue }: { state: CatalogueReady; catalogue: C
           <div className="card-stack">
             <div className="card-behind card-behind-2" aria-hidden="true" />
             <div className="card-behind card-behind-1" aria-hidden="true" />
-            {card ? <CardFront key={card.id} card={card} /> : <EmptyCard drawerName={drawer.name} />}
+            {card ? <CardFront key={card.id} card={card} loadAttachment={catalogue.loadAttachment} /> : <EmptyCard drawerName={drawer.name} />}
           </div>
           {card && (
             <div className="card-nav">

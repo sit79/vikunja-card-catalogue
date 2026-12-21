@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useCatalogue } from './catalogue/store'
+import { noWithdrawalCabinet, useCatalogue, type WithdrawalCabinetSetting } from './catalogue/store'
 import { CabinetView } from './ui/CabinetView'
 import { LoginCard } from './ui/LoginCard'
 import { createVikunjaClient, SessionEndedError, type LoginCredentials, type VikunjaClient } from './vikunja/client'
 
 type Session = 'starting' | 'loggedOut' | 'loggedIn'
 
-function Catalogue({ client, onSessionEnded, onLogout }: { client: VikunjaClient; onSessionEnded(error: unknown): boolean; onLogout(): void }) {
-  const catalogue = useCatalogue(client, onSessionEnded)
+function Catalogue({ client, onSessionEnded, onLogout, withdrawalCabinet }: {
+  client: VikunjaClient
+  onSessionEnded(error: unknown): boolean
+  onLogout(): void
+  withdrawalCabinet: WithdrawalCabinetSetting
+}) {
+  const catalogue = useCatalogue(client, onSessionEnded, withdrawalCabinet)
   return <CabinetView catalogue={catalogue} onLogout={onLogout} />
 }
 
-export function App() {
+export function App({ withdrawalCabinet = noWithdrawalCabinet }: { withdrawalCabinet?: WithdrawalCabinetSetting }) {
   // One client per app instance: a reload starts with no access token in memory.
   const [client] = useState(createVikunjaClient)
   const [session, setSession] = useState<Session>('starting')
@@ -48,5 +53,5 @@ export function App() {
 
   if (session === 'starting') return <p className="status" role="status">Opening the catalogue…</p>
   if (session === 'loggedOut') return <LoginCard onLogin={login} />
-  return <Catalogue client={client} onSessionEnded={onSessionEnded} onLogout={logout} />
+  return <Catalogue client={client} onSessionEnded={onSessionEnded} onLogout={logout} withdrawalCabinet={withdrawalCabinet} />
 }

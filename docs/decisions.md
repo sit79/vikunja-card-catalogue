@@ -103,6 +103,14 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Stamp dates** print as `14 MAR 2026`, in the user's time zone. Vikunja's zero time (`0001-01-01…`) means a date was never set; a Completed card without `done_at` falls back to `updated`.
 - **Card tabs** show `#index` and the title, cut to 20 characters plus "…" when it is longer than 22.
 
+### Front of the card (2026-12-21)
+
+- **Pencil note on the front:** the drawers are read with `expand=comments`, which brings each card's first 50 comments, oldest first. The front shows the first non-empty line of the newest one. A card with more than 50 notes would show the 50th; the back reads all notes with `comments(taskId)`.
+- **Description HTML** is sanitised with DOMPurify before it is shown: no scripts, event handlers, styles or form controls except checklist boxes. A box shows Vikunja's `data-checked` on its item. Links open in a new tab.
+- **Images in a description:** images that are Vikunja attachments (`…/api/v1|v2/tasks/{id}/attachments/{id}`, on any host) need the login, so the app downloads them through the client and shows them from memory; the browser never requests them itself. Other images load as they are.
+- **A long front:** the card is a frame at least 440 px high that grows with its text up to the height of the window (less the header); it holds the signal clip, stamps, pencil note and rod hole; the typed text scrolls inside it.
+- **Withdrawal cabinet (until its config):** the app takes one swappable function, username → project id. It returns nothing by default, so no cabinet is a withdrawal cabinet; tests pass their own.
+
 ## Open questions
 
 - **Done cards:** Done holds 16 cards, all with `done = true`. Check that withdrawing a done card and restoring it to Open behaves as expected.

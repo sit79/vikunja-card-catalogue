@@ -19,6 +19,24 @@ export interface Card {
   /** e.g. `AFU 12 S58` */
   callNumber: string
   stamp: { word: string; date: string }
+  /** e.g. `Board › Open, 2026. Checklist 1/3.` */
+  imprint: string
+  /** Vikunja's description HTML, as stored (sanitised only when shown). */
+  description: string
+  /** e.g. `1. Home. I. Title.` */
+  tracings: string
+  /** First line of the newest pencil note. */
+  pencilNote: string | null
+  priority: Priority
+  /** In the withdrawal cabinet. */
+  withdrawn: boolean
+}
+
+export interface Priority {
+  name: 'Unset' | 'Low' | 'Medium' | 'High' | 'Urgent' | 'DO NOW'
+  /** Signal clip colour, or null for no clip. */
+  clip: string | null
+  doNow: boolean
 }
 
 export interface Drawer {
