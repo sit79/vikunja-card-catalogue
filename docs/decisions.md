@@ -50,7 +50,7 @@ Decisions for the Vikunja Card Catalogue that go beyond the design spec (`Vikunj
 ### From the API check (2026-12-11)
 
 - **Login:** the app logs in with your Vikunja username and password (and TOTP code if 2FA is on) via `POST /login`. It keeps the short-lived token in memory and renews it with the refresh cookie. No API token is stored in the frontend.
-- **Checklists:** ticking a box changes `data-checked` in the stored HTML and leaves everything else untouched. (Retype no longer writes Markdown; see 2026-12-13.)
+- **Checklists:** ticking a box changes `data-checked` in the stored HTML (and the box's `checked`, which Vikunja's editor keeps in step) and leaves everything else untouched. The HTML is edited as text, not parsed and rewritten; the result is accepted only if, read again, exactly that one item flipped. A checklist the catalogue can't tick safely, or whose items on screen don't match the stored ones, is left alone with the error slip "this checklist can't be ticked here; tick it in Vikunja" (2026-12-21). (Retype no longer writes Markdown; see 2026-12-13.)
 
 ### From the first grilling session (2026-12-13)
 

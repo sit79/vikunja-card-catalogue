@@ -84,6 +84,10 @@ _Avoid_: delete, erase
 Edit a card's title and description.
 _Avoid_: edit
 
+**Tick**:
+Mark a checklist item in a card's description as done; untick takes the mark off. The catalogue's word for Vikunja's checked task item.
+_Avoid_: check, complete
+
 ## Feedback
 
 **Slip**:

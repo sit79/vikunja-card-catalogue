@@ -8,7 +8,7 @@ interface Props {
   card: Card
   loadAttachment: LoadAttachment
   onSetPriority(value: number): void
-  onToggleItem(index: number): void
+  onToggleItem(index: number, text: string): void
   /** A change is on its way to Vikunja: the controls wait. */
   saving: boolean
 }

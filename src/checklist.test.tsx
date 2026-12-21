@@ -39,15 +39,12 @@ describe('ticking checklist items', () => {
     await user.click(box('Export the browser bookmarks'))
 
     expect(await screen.findByText('Ticked “Export the browser bookmarks”.')).toBeInTheDocument()
-    expect(fake.task(TITLE).description).toBe(
-      before.replace(
-        '<li data-checked="false" data-task-id="UXwtLhvM" data-type="taskItem"><label><input type="checkbox">',
-        '<li data-checked="true" data-task-id="UXwtLhvM" data-type="taskItem"><label><input type="checkbox" checked="checked">',
-      ),
+    const ticked = before.replace(
+      '<li data-checked="false" data-task-id="UXwtLhvM" data-type="taskItem"><label><input type="checkbox">',
+      '<li data-checked="true" data-task-id="UXwtLhvM" data-type="taskItem"><label><input type="checkbox" checked="checked">',
     )
-    expect(fake.writes).toEqual([
-      expect.objectContaining({ method: 'PATCH', contentType: 'application/merge-patch+json', body: { description: fake.task(TITLE).description } }),
-    ])
+    expect(fake.task(TITLE).description).toBe(ticked)
+    expect(fake.writes).toEqual([expect.objectContaining({ method: 'PATCH', contentType: 'application/merge-patch+json', body: { description: ticked } })])
     expect(box('Export the browser bookmarks')).toBeChecked()
     expect(card()).toHaveTextContent('Board › Inbox, 2026. Checklist 2/3.')
   })
@@ -95,6 +92,61 @@ describe('ticking checklist items', () => {
     expect(box('Export the browser bookmarks')).toBeEnabled()
     expect(box('Copy the home folder to the NAS')).toBeChecked()
     expect(fake.writes).toHaveLength(1)
+  })
+
+  test('clicking a nested item ticks that item, not its parent', async () => {
+    fake.task(TITLE).description =
+      '<ul data-type="taskList"><li data-checked="false" data-task-id="p" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Sell the laptop</p>' +
+      '<ul data-type="taskList"><li data-checked="false" data-task-id="c" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Take photos</p></div></li></ul>' +
+      '</div></li></ul>'
+    render(<App />)
+    const user = await logIn()
+
+    await user.click(within(card()).getByText('Take photos'))
+
+    expect(await screen.findByText('Ticked “Take photos”.')).toBeInTheDocument()
+    expect(box('Take photos')).toBeChecked()
+    expect(box('Sell the laptop')).not.toBeChecked()
+  })
+
+  test('a checklist the catalogue can’t tick safely is left alone, with an error slip', async () => {
+    fake.task(TITLE).description =
+      '<ul data-type="taskList"><li title="a>b" data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Odd one</p></div></li></ul>'
+    render(<App />)
+    const user = await logIn()
+
+    await user.click(box('Odd one'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Checklist not changed: this checklist can’t be ticked here; tick it in Vikunja.')
+    expect(fake.writes).toEqual([])
+  })
+
+  test('a save does not redraw the description: the clicked box stays on screen, disabled', async () => {
+    fake.delay('PATCH', /^\/tasks\/\d+$/)
+    render(<App />)
+    const user = await logIn()
+    const exportBox = box('Export the browser bookmarks')
+
+    await user.click(exportBox)
+
+    expect(exportBox).toBeDisabled()
+    expect(exportBox).toBeInTheDocument()
+    fake.release()
+    await screen.findByText('Ticked “Export the browser bookmarks”.')
+  })
+
+  test('an item the sanitiser hides never gets ticked in place of the one clicked', async () => {
+    // DOMPurify drops an <svg>'s foreignObject with its content, so the card shows one item where the stored HTML has two.
+    fake.task(TITLE).description =
+      '<svg><foreignObject><ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Hidden</p></div></li></ul></foreignObject></svg>' +
+      '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Visible</p></div></li></ul>'
+    render(<App />)
+    const user = await logIn()
+
+    await user.click(box('Visible'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Checklist not changed: this checklist can’t be ticked here; tick it in Vikunja.')
+    expect(fake.writes).toEqual([])
   })
 
   test('a link inside an item opens without ticking it', async () => {

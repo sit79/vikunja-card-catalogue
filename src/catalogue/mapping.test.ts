@@ -339,6 +339,42 @@ describe('toggleChecklistItem', () => {
       0,
       '<ul data-type="taskList"><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="checked" /><span></span></label><div><p>x</p></div></li></ul>',
     ],
+    [
+      'single-quoted attributes, as another client might write them',
+      "<ul data-type='taskList'><li data-checked='false' data-type='taskItem'><label><input type='checkbox'><span></span></label><div><p>x</p></div></li></ul>",
+      0,
+      "<ul data-type='taskList'><li data-checked=\"true\" data-type='taskItem'><label><input type='checkbox' checked=\"checked\"><span></span></label><div><p>x</p></div></li></ul>",
+    ],
+    [
+      'an item without data-checked counts as open and gets it',
+      '<ul data-type="taskList"><li data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>x</p></div></li></ul>',
+      0,
+      '<ul data-type="taskList"><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="checked"><span></span></label><div><p>x</p></div></li></ul>',
+    ],
+    [
+      'HTML whose items can’t be told apart reliably is left alone (here a taskItem tag hides inside a comment)',
+      '<!-- <li data-type="taskItem"> --><ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>x</p></div></li></ul>',
+      0,
+      '<!-- <li data-type="taskItem"> --><ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>x</p></div></li></ul>',
+    ],
+    [
+      'the last item without a box gets data-checked only; an input after the list is not touched',
+      '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><div><p>x</p></div></li></ul><p><input type="checkbox"></p>',
+      0,
+      '<ul data-type="taskList"><li data-checked="true" data-type="taskItem"><div><p>x</p></div></li></ul><p><input type="checkbox"></p>',
+    ],
+    [
+      'an attribute merely ending in data-type="taskItem" is not an item',
+      '<ul data-type="taskList"><li x-data-type="taskItem"><p>no</p></li><li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>x</p></div></li></ul>',
+      0,
+      '<ul data-type="taskList"><li x-data-type="taskItem"><p>no</p></li><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="checked"><span></span></label><div><p>x</p></div></li></ul>',
+    ],
+    [
+      'an attribute value holding ">" makes the text edit unsafe, so nothing changes',
+      '<ul data-type="taskList"><li title="a>b" data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>x</p></div></li></ul>',
+      0,
+      '<ul data-type="taskList"><li title="a>b" data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>x</p></div></li></ul>',
+    ],
     ['an ordinary list item is not counted', `<ul><li><p>milk</p></li></ul><ul data-type="taskList">${open('a1', 'eggs')}</ul>`, 0, `<ul><li><p>milk</p></li></ul><ul data-type="taskList">${done('a1', 'eggs')}</ul>`],
     ['an index past the last item changes nothing', `<ul data-type="taskList">${open('a1', 'eggs')}</ul>`, 1, `<ul data-type="taskList">${open('a1', 'eggs')}</ul>`],
   ])('%s', (_name, html, index, expected) => {

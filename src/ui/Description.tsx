@@ -11,7 +11,7 @@ const purify = DOMPurify(window)
  * open in a new tab, and images that are Vikunja attachments wait for `loadAttachment`
  * (they need the login, so the browser must not fetch them on its own).
  */
-function sanitiseDescription(html: string, saving: boolean): string {
+function sanitiseDescription(html: string): string {
   const fragment = purify.sanitize(html, {
     FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select', 'option'],
     FORBID_ATTR: ['style'],
@@ -25,7 +25,6 @@ function sanitiseDescription(html: string, saving: boolean): string {
     }
     const item = checklistItem(li)
     input.toggleAttribute('checked', item.checked)
-    input.toggleAttribute('disabled', saving)
     input.className = 'tick'
     input.setAttribute('aria-label', item.text)
   }
@@ -48,16 +47,21 @@ function sanitiseDescription(html: string, saving: boolean): string {
 interface Props {
   html: string
   loadAttachment: LoadAttachment
-  /** Ticks or unticks a checklist item, by its position among all items. */
-  onToggleItem(index: number): void
+  /** Ticks or unticks a checklist item, by its position among all items and its text. */
+  onToggleItem(index: number, text: string): void
   /** A change is on its way to Vikunja: the boxes wait. */
   saving: boolean
 }
 
 /** A card's description, with its formatting, checklists and images. */
 export function Description({ html, loadAttachment, onToggleItem, saving }: Props) {
-  const safe = useMemo(() => sanitiseDescription(html, saving), [html, saving])
+  const safe = useMemo(() => sanitiseDescription(html), [html])
   const box = useRef<HTMLDivElement>(null)
+
+  // The boxes wait while a change is saved; they are disabled in place, so the description isn't redrawn.
+  useEffect(() => {
+    box.current?.querySelectorAll('input.tick').forEach((input) => input.toggleAttribute('disabled', saving))
+  }, [safe, saving])
 
   useEffect(() => {
     const urls: string[] = []
@@ -91,7 +95,7 @@ export function Description({ html, loadAttachment, onToggleItem, saving }: Prop
     if (!li || target.closest('a') || !box.current) return
     // The box stays as it is: it changes only when the card comes back from Vikunja (the store ignores clicks while saving).
     event.preventDefault()
-    onToggleItem([...box.current.querySelectorAll(TASK_ITEM)].indexOf(li))
+    onToggleItem([...box.current.querySelectorAll(TASK_ITEM)].indexOf(li), checklistItem(li).text)
   }
 
   if (!safe.trim()) return null
