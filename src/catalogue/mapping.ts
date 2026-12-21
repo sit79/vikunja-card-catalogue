@@ -3,8 +3,8 @@
  * No I/O and no React; every rule from docs/decisions.md that can be stated as
  * input → output lives here.
  */
-import type { Bucket, Label, Project, ProjectView, Task } from '../vikunja/types'
-import type { Drawer } from './types'
+import type { AttachmentRef, Bucket, Comment, Label, Project, ProjectView, Task } from '../vikunja/types'
+import type { Cabinet, Drawer, Priority } from './types'
 
 /** The project's kanban view: the one the catalogue shows as drawers. */
 export function kanbanView(project: Project): ProjectView | undefined {
@@ -19,23 +19,32 @@ export function isCabinet(project: Project): boolean {
   return project.id > 0 && !project.is_archived && kanbanView(project) !== undefined
 }
 
-/** A kanban bucket becomes a drawer; its tasks become cards with card number, call number and stamp. */
+/** A kanban bucket becomes a drawer; its tasks become cards with everything the front shows. */
 export function toDrawer(
   bucket: Bucket,
-  view: Pick<ProjectView, 'default_bucket_id' | 'done_bucket_id'>,
+  cabinet: { name: string; view: Pick<Cabinet['view'], 'default_bucket_id' | 'done_bucket_id'> },
   inWithdrawalCabinet: boolean,
 ): Drawer {
-  const word = stampWord(bucket, view, inWithdrawalCabinet)
+  const word = stampWord(bucket, cabinet.view, inWithdrawalCabinet)
   return {
     id: bucket.id,
     name: bucket.title,
-    cards: (bucket.tasks ?? []).map((t) => ({
+    cards: (bucket.tasks ?? []).map((t) => {
+      const description = t.description ?? ''
+      return {
       id: t.id,
       number: t.index,
       title: t.title,
       callNumber: callNumber(t),
       stamp: { word, date: stampDate(word, t) },
-    })),
+      imprint: imprint(cabinet.name, bucket.title, t.created, description),
+      description,
+      tracings: tracings(t.labels ?? []),
+      pencilNote: pencilNote(t.comments),
+      priority: priorityInfo(t.priority),
+      withdrawn: inWithdrawalCabinet,
+      }
+    }),
   }
 }
 
@@ -43,13 +52,13 @@ const MAX_SHORT_FORM = 6
 /** The call number prefix of a card with no label. */
 const NO_LABEL = 'GEN'
 
+const BLOCKS = 'p, div, li, h1, h2, h3, h4, h5, h6, blockquote, pre, br'
+
 /** Text of an HTML snippet, one line per block element. */
 function htmlToText(html: string): string {
-  return html
-    .replace(/<\/(p|div|li|h[1-6])>|<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  for (const el of doc.body.querySelectorAll(BLOCKS)) el.after('\n')
+  return (doc.body.textContent ?? '').replace(/\u00a0/g, ' ')
 }
 
 /**
@@ -122,4 +131,62 @@ export function stampDate(word: string, task: Pick<Task, 'created' | 'updated' |
 /** A card's title as its tab shows it: cut to 20 characters plus "…" when longer than 22. */
 export function tabTitle(title: string): string {
   return title.length > 22 ? `${title.slice(0, 20)}…` : title
+}
+
+export interface ChecklistItem { text: string; checked: boolean }
+
+/** Vikunja's checklist item element (TipTap's `taskItem`). */
+export const TASK_ITEM = 'li[data-type="taskItem"]'
+
+/** A checklist item element's text and state; `data-checked` is the truth, as in Vikunja's editor. */
+export function checklistItem(li: Element): ChecklistItem {
+  const own = li.querySelector(':scope > div')?.cloneNode(true) as Element | undefined
+  own?.querySelectorAll('ul, ol').forEach((nested) => nested.remove())
+  return { text: (own?.textContent ?? '').trim(), checked: li.getAttribute('data-checked') === 'true' }
+}
+
+/** The checklist items in a description (Vikunja's `taskItem`s, in order) and how many are ticked. */
+export function checklist(html: string): { items: ChecklistItem[]; done: number; total: number } {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const items = [...doc.querySelectorAll(TASK_ITEM)].map(checklistItem)
+  return { items, done: items.filter((i) => i.checked).length, total: items.length }
+}
+
+/** The imprint line: cabinet › drawer, year received and, when there is a checklist, its progress. */
+export function imprint(cabinetName: string, drawerName: string, created: string, description: string): string {
+  const line = `${cabinetName} › ${drawerName}, ${new Date(created).getFullYear()}.`
+  const { done, total } = checklist(description)
+  return total ? `${line} Checklist ${done}/${total}.` : line
+}
+
+/** The tracings: every label numbered, in Vikunja's order, then the title entry. */
+export function tracings(labels: Pick<Label, 'title'>[]): string {
+  const entry = (title: string) => (title.endsWith('.') ? title : `${title}.`)
+  return [...labels.map((l, i) => `${i + 1}. ${entry(l.title)}`), 'I. Title.'].join(' ')
+}
+
+/** The pencil note on the front: the first line of the newest comment. */
+export function pencilNote(comments: Comment[] | null | undefined): string | null {
+  if (!comments?.length) return null
+  const newest = comments.reduce((a, b) => (Date.parse(b.created) > Date.parse(a.created) ? b : a))
+  return htmlToText(newest.comment).split('\n').map((l) => l.trim()).find(Boolean) ?? null
+}
+
+const PRIORITY_NAMES: Priority['name'][] = ['Unset', 'Low', 'Medium', 'High', 'Urgent', 'DO NOW']
+const HIGH = '#d9822b'
+const URGENT = '#c0392b'
+
+/** Vikunja's priority 0–5 as the catalogue shows it; anything else is Unset. */
+export function priorityInfo(n: number): Priority {
+  const p = Number.isInteger(n) && n >= 0 && n <= 5 ? n : 0
+  return { name: PRIORITY_NAMES[p], clip: p === 3 ? HIGH : p >= 4 ? URGENT : null, doNow: p === 5 }
+}
+
+/**
+ * The task and attachment an image in a description points to, when it is one of Vikunja's
+ * attachments. Those need the login to load, so the app downloads them; other images load as they are.
+ */
+export function vikunjaAttachment(src: string): AttachmentRef | null {
+  const m = src.match(/^(?:https?:\/\/[^/]+)?\/api\/v[12]\/tasks\/(\d+)\/attachments\/(\d+)$/)
+  return m ? { taskId: Number(m[1]), attachmentId: Number(m[2]) } : null
 }

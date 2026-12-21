@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, isCabinet, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer } from './mapping'
+import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, tracings, vikunjaAttachment } from './mapping'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
   const kinds: ViewKind[] | null = overrides.kinds === undefined ? ['list', 'kanban'] : overrides.kinds
@@ -28,27 +28,35 @@ describe('isCabinet', () => {
 })
 
 describe('toDrawer', () => {
-  const view = { default_bucket_id: 1, done_bucket_id: 3 }
+  const cabinet = { name: 'Board', view: { default_bucket_id: 1, done_bucket_id: 3 } }
   const task = {
     id: 142, index: 12, title: 'Replace the seal.', project_id: 1, bucket_id: 7,
     created: '2026-03-14T12:00:00Z', updated: '2026-09-02T12:00:00Z', done_at: '0001-01-01T00:00:00Z',
     labels: [{ id: 5, title: 'Home', description: '' }],
+    description: '<p>Old seal is greying.</p>', priority: 3,
+    comments: [{ id: 1, comment: '<p>wait for the sale</p>', created: '2026-09-02T12:00:00Z', author: { username: 'ada', name: '' } }],
   }
 
-  test('a bucket becomes a drawer; its tasks become cards with card number, call number and stamp', () => {
-    expect(toDrawer({ id: 7, title: 'Open', tasks: [task] }, view, false)).toEqual({
+  test('a bucket becomes a drawer; its tasks become cards with everything the front shows', () => {
+    expect(toDrawer({ id: 7, title: 'Open', tasks: [task] }, cabinet, false)).toEqual({
       id: 7,
       name: 'Open',
-      cards: [{ id: 142, number: 12, title: 'Replace the seal.', callNumber: 'HOME 12 R63', stamp: { word: 'Shelved', date: '02 SEP 2026' } }],
+      cards: [{
+        id: 142, number: 12, title: 'Replace the seal.', callNumber: 'HOME 12 R63', stamp: { word: 'Shelved', date: '02 SEP 2026' },
+        imprint: 'Board › Open, 2026.', description: '<p>Old seal is greying.</p>', tracings: '1. Home. I. Title.',
+        pencilNote: 'wait for the sale', priority: { name: 'High', clip: '#d9822b', doNow: false }, withdrawn: false,
+      }],
     })
   })
 
   test('cards in the withdrawal cabinet are stamped Withdrawn', () => {
-    expect(toDrawer({ id: 1, title: 'Dropped', tasks: [task] }, view, true).cards[0].stamp.word).toBe('Withdrawn')
+    const card = toDrawer({ id: 1, title: 'Dropped', tasks: [task] }, cabinet, true).cards[0]
+    expect(card.stamp.word).toBe('Withdrawn')
+    expect(card.withdrawn).toBe(true)
   })
 
   test('a bucket without tasks becomes an empty drawer', () => {
-    expect(toDrawer({ id: 3, title: 'Done', tasks: null }, view, false).cards).toEqual([])
+    expect(toDrawer({ id: 3, title: 'Done', tasks: null }, cabinet, false).cards).toEqual([])
   })
 })
 
@@ -137,5 +145,115 @@ describe('tabTitle', () => {
     ['a longer title is cut to 20 characters plus an ellipsis', 'Replace the silicone seal around the bathtub.', 'Replace the silicone…'],
   ])('%s', (_name, title, expected) => {
     expect(tabTitle(title)).toBe(expected)
+  })
+})
+
+/** A checklist as Vikunja's editor (TipTap) stores it. */
+const taskItem = (text: string, checked: boolean) =>
+  `<li data-checked="${checked}" data-task-id="k2HcR0_y" data-type="taskItem"><label><input type="checkbox"${checked ? ' checked="checked"' : ''}><span></span></label><div><p>${text}</p></div></li>`
+const taskList = (...items: string[]) => `<ul data-type="taskList">${items.join('')}</ul>`
+
+describe('checklist', () => {
+  test.each([
+    ['no checklist', '<p>Two thin coats of oil.</p>', [], '0/0'],
+    ['empty description', '', [], '0/0'],
+    [
+      'one ticked and two open items after a paragraph',
+      `<p>Old seal is greying.</p>${taskList(taskItem('Buy white silicone', true), taskItem('Scraper &amp; tape', false), taskItem('Remove the old bead', false))}<p></p>`,
+      [{ text: 'Buy white silicone', checked: true }, { text: 'Scraper & tape', checked: false }, { text: 'Remove the old bead', checked: false }],
+      '1/3',
+    ],
+    [
+      'two checklists in one description count together',
+      `${taskList(taskItem('Jazz shelf', true))}<p>later:</p>${taskList(taskItem('Classical', true), taskItem('Everything else', false))}`,
+      [{ text: 'Jazz shelf', checked: true }, { text: 'Classical', checked: true }, { text: 'Everything else', checked: false }],
+      '2/3',
+    ],
+    [
+      'formatting inside an item keeps its text',
+      taskList(taskItem('Tag <em>before</em> copying', false)),
+      [{ text: 'Tag before copying', checked: false }],
+      '0/1',
+    ],
+    [
+      'a nested checklist: each item keeps only its own text, and all items count',
+      taskList(taskItem(`Ship it${taskList(taskItem('Tests', true), taskItem('Docs', false))}`, false)),
+      [{ text: 'Ship it', checked: false }, { text: 'Tests', checked: true }, { text: 'Docs', checked: false }],
+      '1/3',
+    ],
+    ['an ordinary bullet list is not a checklist', '<ul><li><p>milk</p></li></ul>', [], '0/0'],
+  ])('%s', (_name, html, items, progress) => {
+    const result = checklist(html)
+    expect(result.items).toEqual(items)
+    expect(`${result.done}/${result.total}`).toBe(progress)
+  })
+})
+
+describe('imprint', () => {
+  test.each([
+    ['cabinet › drawer and the year received', '<p>Plain text.</p>', 'Board › Open, 2026.'],
+    ['with checklist progress when there is a checklist', taskList(taskItem('a', true), taskItem('b', false), taskItem('c', false)), 'Board › Open, 2026. Checklist 1/3.'],
+  ])('%s', (_name, description, expected) => {
+    expect(imprint('Board', 'Open', '2026-03-14T12:00:00Z', description)).toBe(expected)
+  })
+})
+
+describe('tracings', () => {
+  test.each([
+    ['no labels: only the title entry', [], 'I. Title.'],
+    ['one label', [label('Home')], '1. Home. I. Title.'],
+    ['all labels, numbered, in Vikunja’s order', [label('Household'), label('Bathroom'), label('Repairs')], '1. Household. 2. Bathroom. 3. Repairs. I. Title.'],
+    ['a label ending in a full stop gets no second one', [label('Misc.')], '1. Misc. I. Title.'],
+  ])('%s', (_name, labels, expected) => {
+    expect(tracings(labels)).toBe(expected)
+  })
+})
+
+describe('pencilNote', () => {
+  const comment = (id: number, comment: string, created: string) => ({ id, comment, created, author: { username: 'ada', name: '' } })
+  test.each([
+    ['no comments', null, null],
+    ['an empty list', [], null],
+    ['the only comment', [comment(1, '<p>not before March!</p>', '2026-10-04T12:00:00Z')], 'not before March!'],
+    [
+      'the newest comment, whatever the order',
+      [comment(9, '<p>newest</p>', '2026-12-01T12:00:00Z'), comment(3, '<p>older</p>', '2026-08-11T12:00:00Z')],
+      'newest',
+    ],
+    ['only its first line', [comment(1, '<p>Advice from a chat:</p><ul><li><p>a Pi 4 is plenty</p></li></ul>', '2026-11-21T12:00:00Z')], 'Advice from a chat:'],
+    ['empty paragraphs are skipped and entities decoded', [comment(1, '<p></p><p>  fish &amp; chips  </p>', '2026-11-21T12:00:00Z')], 'fish & chips'],
+    ['a line break inside a paragraph ends the first line', [comment(1, '<p>first<br>second</p>', '2026-11-21T12:00:00Z')], 'first'],
+  ])('%s', (_name, comments, expected) => {
+    expect(pencilNote(comments)).toBe(expected)
+  })
+})
+
+describe('priorityInfo', () => {
+  test.each([
+    [0, 'Unset', null, false],
+    [1, 'Low', null, false],
+    [2, 'Medium', null, false],
+    [3, 'High', '#d9822b', false],
+    [4, 'Urgent', '#c0392b', false],
+    [5, 'DO NOW', '#c0392b', true],
+    [-1, 'Unset', null, false],
+    [6, 'Unset', null, false],
+    [2.5, 'Unset', null, false],
+    [Number.NaN, 'Unset', null, false],
+  ])('%s → %s', (n, name, clip, doNow) => {
+    expect(priorityInfo(n)).toEqual({ name, clip, doNow })
+  })
+})
+
+describe('vikunjaAttachment', () => {
+  test.each([
+    ['an attachment on another host (as Vikunja stores it)', 'http://vikunja.example:3456/api/v2/tasks/64/attachments/12', { taskId: 64, attachmentId: 12 }],
+    ['an attachment under the v1 API', 'https://tasks.example/api/v1/tasks/64/attachments/12', { taskId: 64, attachmentId: 12 }],
+    ['a relative attachment address', '/api/v2/tasks/7/attachments/3', { taskId: 7, attachmentId: 3 }],
+    ['an image from the web', 'https://example.org/shelf.png', null],
+    ['a path that only looks similar', 'https://example.org/api/v2/tasks/7/attachments/3/preview', null],
+    ['a data URL', 'data:image/png;base64,iVBORw0KGgo=', null],
+  ])('%s', (_name, src, expected) => {
+    expect(vikunjaAttachment(src)).toEqual(expected)
   })
 })
