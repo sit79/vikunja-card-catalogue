@@ -144,6 +144,19 @@ describe('refiling within a cabinet', () => {
     expect(panel().getByRole('button', { name: 'Doing' })).toBeEnabled()
   })
 
+  test('a refiled card keeps its place in Vikunja’s order, so it can land at the front of its new drawer', async () => {
+    render(<App />)
+    const user = await logIn()
+    await openDrawer(user, 'Open')
+
+    await user.click(panel().getByRole('button', { name: 'Done' }))
+    await screen.findByText('Refiled to Done.')
+    await openDrawer(user, 'Done')
+
+    expect(where()).toHaveTextContent('Done drawer · Card 1 of 2')
+    expect(card()).toHaveTextContent('Replace the silicone seal.')
+  })
+
   test('moving on while the refile is on its way: the card you went to stays on view', async () => {
     fake.delay('PUT', /\/buckets\/\d+\/tasks$/)
     render(<App />)
