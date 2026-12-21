@@ -1,8 +1,8 @@
 import { fileTargets } from '../catalogue/mapping'
-import type { Cabinet, Drawer } from '../catalogue/types'
+import type { Drawer } from '../catalogue/types'
 
 interface Props {
-  cabinet: Cabinet
+  cabinetName: string
   drawers: Drawer[]
   /** The drawer the card on view is in. */
   current: number
@@ -12,11 +12,11 @@ interface Props {
 }
 
 /** The desktop "File this card" panel beside the card: refile to any drawer of this cabinet. */
-export function FilePanel({ cabinet, drawers, current, onRefile, saving }: Props) {
+export function FilePanel({ cabinetName, drawers, current, onRefile, saving }: Props) {
   return (
     <aside className="file-panel" aria-labelledby="file-panel-title">
       <h2 id="file-panel-title">File this card</h2>
-      <p className="file-panel-heading">Refile to a drawer in “{cabinet.name}”</p>
+      <p className="file-panel-heading">Refile to a drawer in “{cabinetName}”</p>
       <div className="file-targets">
         {fileTargets(drawers, current).map((t) =>
           t.here ? (

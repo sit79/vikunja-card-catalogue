@@ -116,10 +116,12 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Every change waits for Vikunja.** While a change is on its way, the card stays as it is and its controls are disabled. When Vikunja accepts, the card is rebuilt from the task Vikunja returns (so its dates, and later its number, are Vikunja's); a change to a card's fields never changes its notes, so the card keeps the notes read with the drawer, whatever the reply holds. When Vikunja refuses or can't be reached, an error slip says why and the card stays as Vikunja has it.
 - **Slips:** a confirmation slip shows for 2.8 seconds ("Priority set to Urgent."). An error slip names what didn't happen and why ("Priority not changed: you don't have permission to change this card.") and stays for 6 seconds, so there is time to read it.
 - **Changes** go as `PATCH /tasks/{id}` with `application/merge-patch+json` and only the changed fields.
-- **Refiling** moves the card with the bucket call and then reads the cabinet's drawers again, so counts, order and `done` are Vikunja's (the catalogue never sends `done`). The next card in the drawer comes forward; after the last card, the one before it. If the drawers can't be read again, the slip says the card was refiled but the drawers couldn't be read.
+- **Refiling** moves the card with the bucket call and then reads the cabinet's drawers again, so counts, order and `done` are Vikunja's (the catalogue never sends `done`). The next card in the drawer comes forward; after the last card, the one before it. If the drawers can't be read again, the slip says the card was refiled but the drawers couldn't be read. If the user moved to another card or drawer while the refile was on its way, they stay where they went.
 - **The signal clip** sits at the middle of the card's top edge, since the priority dropdown takes the top right.
 
 ## Open questions
+
+- **Repeating cards and the done drawer:** Vikunja treats a repeating task refiled into the done drawer differently: it moves its dates on, leaves it not done and puts it back in the default drawer. The catalogue reads the drawers again after a refile, so it shows what Vikunja did, but the slip would still say "Refiled to Done." Decide the slip for that case when it comes up; the fake doesn't model repeating tasks yet.
 
 - **Done cards:** Done holds 16 cards, all with `done = true`. Check that withdrawing a done card and restoring it to Open behaves as expected.
 - **HTTPS setup (postponed, 2026-12-13):** a separate step-by-step guide with a test page, done before the app exists. The steps are specific to the server and kept outside the repo.

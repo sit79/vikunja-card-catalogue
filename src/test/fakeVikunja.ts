@@ -342,7 +342,7 @@ class FakeVikunja {
         if (!task) return problem(404, 2002, 'The task does not exist.')
         if (task.bucket_id === bucket.id) return HttpResponse.json({ task_id, bucket_id: bucket.id, project_view_id: view.id })
         if (bucket.limit && this.tasks.filter((t) => t.bucket_id === bucket.id).length >= bucket.limit) {
-          return problem(412, 10003, 'You cannot add the task to this bucket as it already exceeded the limit of tasks it can hold.')
+          return problem(412, 10004, 'You cannot add the task to this bucket as it already exceeded the limit of tasks it can hold.')
         }
         const now = new Date().toISOString()
         const leavesDone = task.bucket_id === view.done_bucket_id

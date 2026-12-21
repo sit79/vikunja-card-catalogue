@@ -54,7 +54,7 @@ describe('refiling within a cabinet', () => {
     expect(card()).toHaveTextContent('Replace the silicone seal.')
   })
 
-  test('refiling moves the card in Vikunja, says so, brings the next card forward and updates the counts', async () => {
+  test('refiling puts the card in the drawer in Vikunja, says so, brings the next card forward and updates the counts', async () => {
     render(<App />)
     const user = await logIn()
     await openDrawer(user, 'Open')
@@ -109,7 +109,10 @@ describe('refiling within a cabinet', () => {
     await screen.findByText('Refiled to Done.')
 
     expect(fake.task('Replace the silicone seal.').done_at).not.toBe('0001-01-01T00:00:00Z')
-    expect(fake.writes.every((w) => w.method === 'PUT' && !JSON.stringify(w.body).includes('done'))).toBe(true)
+    for (const w of fake.writes) {
+      expect(w.method).toBe('PUT')
+      expect(w.body).not.toHaveProperty('done')
+    }
     await openDrawer(user, 'Done')
     await user.click(within(screen.getByRole('navigation', { name: 'Cards in this drawer' })).getByRole('button', { name: /Replace the silicone/ }))
     expect(screen.getByTestId('stamp')).toHaveTextContent('Completed')
@@ -139,6 +142,38 @@ describe('refiling within a cabinet', () => {
     fake.release()
     expect(await screen.findByText('Refiled to Inbox.')).toBeInTheDocument()
     expect(panel().getByRole('button', { name: 'Doing' })).toBeEnabled()
+  })
+
+  test('moving on while the refile is on its way: the card you went to stays on view', async () => {
+    fake.delay('PUT', /\/buckets\/\d+\/tasks$/)
+    render(<App />)
+    const user = await logIn()
+    await openDrawer(user, 'Open')
+
+    await user.click(panel().getByRole('button', { name: 'Inbox' }))
+    await user.click(screen.getByRole('button', { name: 'Next card' }))
+    await user.click(screen.getByRole('button', { name: 'Next card' }))
+    expect(card()).toHaveTextContent('Sort the old cables.')
+    fake.release()
+
+    await screen.findByText('Refiled to Inbox.')
+    expect(card()).toHaveTextContent('Sort the old cables.')
+    expect(where()).toHaveTextContent('Open drawer · Card 2 of 2')
+  })
+
+  test('opening another drawer while the refile is on its way: that drawer stays open', async () => {
+    fake.delay('PUT', /\/buckets\/\d+\/tasks$/)
+    render(<App />)
+    const user = await logIn()
+    await openDrawer(user, 'Open')
+
+    await user.click(panel().getByRole('button', { name: 'Inbox' }))
+    await openDrawer(user, 'Done')
+    fake.release()
+
+    await screen.findByText('Refiled to Inbox.')
+    expect(where()).toHaveTextContent('Done drawer · Card 1 of 1')
+    expect(card()).toHaveTextContent('Descale the kettle.')
   })
 })
 

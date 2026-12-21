@@ -98,7 +98,7 @@ function OpenCabinet({ state, catalogue }: { state: CatalogueReady; catalogue: C
               )}
             </div>
             {card && (
-              <FilePanel cabinet={state.cabinet!} drawers={state.drawers} current={drawer.id} onRefile={catalogue.refile} saving={state.saving} />
+              <FilePanel cabinetName={state.cabinet?.name ?? ''} drawers={state.drawers} current={drawer.id} onRefile={catalogue.refile} saving={state.saving} />
             )}
           </div>
         </>

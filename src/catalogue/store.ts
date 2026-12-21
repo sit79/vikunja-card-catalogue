@@ -257,7 +257,15 @@ export function useCatalogue(
               slip: slip('error', `Refiled to ${target.name}, but the drawers couldn’t be read again: ${failureReason(error)}.`),
             }
           }
-          return { apply: (s) => (s.cabinet?.id === cabinet.id ? { ...withBuckets(s, buckets), cardId: next } : s) }
+          return {
+            apply: (s) => {
+              if (s.cabinet?.id !== cabinet.id) return s
+              // Bring the next card forward only if the refiled card is still on view; if the user moved
+              // on meanwhile (another card or drawer), they stay where they went.
+              const stillOnIt = s.drawerId === drawer.id && s.cardId === card.id
+              return { ...withBuckets(s, buckets), cardId: stillOnIt ? next : s.cardId }
+            },
+          }
         },
         { confirmation: `Refiled to ${target.name}.`, failure: 'Card not refiled' },
       )

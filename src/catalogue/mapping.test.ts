@@ -249,7 +249,7 @@ describe('priorityInfo', () => {
 describe('failureReason', () => {
   test.each([
     ['no permission', new VikunjaError(403, 4002, 'Forbidden'), 'you don’t have permission to change this card'],
-    ['a full drawer', new VikunjaError(412, 10003, 'The bucket limit was exceeded'), 'the drawer is full'],
+    ['a full drawer', new VikunjaError(412, 10004, 'The bucket limit was exceeded'), 'the drawer is full'],
     ['the card is gone', new VikunjaError(404, 2002, 'The task does not exist.'), 'Vikunja no longer has this card'],
     ['any other refusal gives Vikunja’s own words', new VikunjaError(400, 2001, 'Invalid task data'), 'Vikunja said: Invalid task data'],
     ['the network is down', new TypeError('Failed to fetch'), 'Vikunja can’t be reached'],
