@@ -325,7 +325,8 @@ class FakeVikunja {
         const changes = (await request.json()) as { priority?: number }
         if (changes.priority !== undefined) task.priority = changes.priority
         task.updated = new Date().toISOString()
-        return HttpResponse.json(this.taskJson(task))
+        // Whether Vikunja's reply carries comments isn't checked yet; an empty list is the harder case for the app.
+        return HttpResponse.json({ ...this.taskJson(task), comments: [] })
       })),
 
       http.get(`${BASE}/tasks/:task/attachments/:attachment`, withUser((user, { params }) => {

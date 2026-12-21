@@ -27,7 +27,7 @@ export function CardFront({ card, loadAttachment, onSetPriority, saving }: Props
             <label htmlFor={`priority-${card.id}`}>Priority</label>
             <select
               id={`priority-${card.id}`}
-              className="psel"
+              className="priority-select"
               value={card.priority.value}
               disabled={saving}
               onChange={(e) => onSetPriority(Number(e.target.value))}

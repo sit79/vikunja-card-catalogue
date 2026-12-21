@@ -113,7 +113,7 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 
 ### Writing to Vikunja (2026-12-21)
 
-- **Every change waits for Vikunja.** While a change is on its way, the card stays as it is and its controls are disabled. When Vikunja accepts, the card is rebuilt from the task Vikunja returns (so its dates, and later its number, are Vikunja's); Vikunja's reply carries no comments, so the card keeps the notes read with the drawer. When Vikunja refuses or can't be reached, an error slip says why and the card stays as Vikunja has it.
+- **Every change waits for Vikunja.** While a change is on its way, the card stays as it is and its controls are disabled. When Vikunja accepts, the card is rebuilt from the task Vikunja returns (so its dates, and later its number, are Vikunja's); a change to a card's fields never changes its notes, so the card keeps the notes read with the drawer, whatever the reply holds. When Vikunja refuses or can't be reached, an error slip says why and the card stays as Vikunja has it.
 - **Slips:** a confirmation slip shows for 2.8 seconds ("Priority set to Urgent."). An error slip names what didn't happen and why ("Priority not changed: you don't have permission to change this card.") and stays for 6 seconds, so there is time to read it.
 - **Changes** go as `PATCH /tasks/{id}` with `application/merge-patch+json` and only the changed fields.
 - **The signal clip** sits at the middle of the card's top edge, since the priority dropdown takes the top right.

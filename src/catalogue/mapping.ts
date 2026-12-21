@@ -193,7 +193,7 @@ export function vikunjaAttachment(src: string): AttachmentRef | null {
   return m ? { taskId: Number(m[1]), attachmentId: Number(m[2]) } : null
 }
 
-/** Why a Vikunja call failed, in words for the error slip. */
+/** Why Vikunja refused a change to a card, or couldn't be reached, in words for the error slip. */
 export function failureReason(error: unknown): string {
   if (error instanceof VikunjaError) {
     if (error.status === 403) return 'you don’t have permission to change this card'

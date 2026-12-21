@@ -78,9 +78,9 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 /* The priority dropdown on the front */
 .priority { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .priority label { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
-.psel { min-height: 44px; padding: 0 6px; background: rgba(255,255,255,0.45); border: 1px dashed #8a6d2c; border-radius: 3px; font-family: var(--typewriter); font-size: 15px; color: var(--text); cursor: pointer; }
-.psel:focus-visible, .tick:focus-visible { outline: 3px solid #f0c75e; outline-offset: 2px; }
-.psel:disabled { cursor: progress; opacity: 0.7; }
+.priority-select { min-height: 44px; padding: 0 6px; background: rgba(255,255,255,0.45); border: 1px dashed #8a6d2c; border-radius: 3px; font-family: var(--typewriter); font-size: 15px; color: var(--text); cursor: pointer; }
+.priority-select:focus-visible, .tick:focus-visible { outline: 3px solid #f0c75e; outline-offset: 2px; }
+.priority-select:disabled { cursor: progress; opacity: 0.7; }
 
 /* The paper slip: confirmations and errors, bottom centre */
 .slip-holder { position: fixed; left: 0; right: 0; bottom: 24px; z-index: 10; display: flex; justify-content: center; padding: 0 24px; pointer-events: none; }

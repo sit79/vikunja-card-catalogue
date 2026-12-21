@@ -72,6 +72,12 @@ function atDrawer(drawer: Drawer | undefined) {
   return { drawerId: drawer?.id ?? null, cardId: drawer?.cards[0]?.id ?? null }
 }
 
+/** The state with a freshly read cabinet's buckets, its first drawer open at its first card. */
+function openedAt(s: CatalogueReady, buckets: Bucket[]): CatalogueReady {
+  const ready = withBuckets(s, buckets)
+  return { ...ready, ...atDrawer(ready.drawers![0]) }
+}
+
 /** The state with these buckets and the drawers made from them. */
 function withBuckets(s: CatalogueReady, buckets: Bucket[]): CatalogueReady {
   const cabinet = s.cabinet!
@@ -79,13 +85,13 @@ function withBuckets(s: CatalogueReady, buckets: Bucket[]): CatalogueReady {
 }
 
 /**
- * The buckets with one task replaced by the task Vikunja returned. Vikunja's reply to a change
- * carries no comments, so the task keeps the ones read with the drawers.
+ * The buckets with one task replaced by the task Vikunja returned. A change to a card's fields
+ * never changes its comments, so the task keeps the ones read with the drawers, whatever the reply holds.
  */
 function withTask(buckets: Bucket[], saved: Task): Bucket[] {
   return buckets.map((b) => ({
     ...b,
-    tasks: b.tasks?.map((t) => (t.id === saved.id ? { ...saved, comments: saved.comments ?? t.comments } : t)) ?? null,
+    tasks: b.tasks?.map((t) => (t.id === saved.id ? { ...saved, comments: t.comments } : t)) ?? null,
   }))
 }
 
@@ -122,8 +128,7 @@ export function useCatalogue(
       const empty: CatalogueReady = {
         status: 'ready', cabinets, withdrawalCabinetId, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null, saving: false, slip: null,
       }
-      const ready = withBuckets(empty, buckets)
-      setState({ ...ready, ...atDrawer(ready.drawers![0]) })
+      setState(openedAt(empty, buckets))
     })().catch(fail)
     return () => {
       live.current = false
@@ -144,9 +149,7 @@ export function useCatalogue(
         (buckets) =>
           live.current &&
           update((s) => {
-            if (s.cabinet?.id !== id) return s
-            const ready = withBuckets(s, buckets)
-            return { ...ready, ...atDrawer(ready.drawers![0]) }
+            return s.cabinet?.id === id ? openedAt(s, buckets) : s
           }),
         fail,
       )
@@ -190,7 +193,7 @@ export function useCatalogue(
    * it, and then from the task Vikunja returns; if Vikunja refuses, an error slip shows instead.
    */
   const saveCard = useCallback(
-    (changes: TaskChanges, done: string, failed: string) => {
+    (changes: TaskChanges, slips: { confirmation: string; failure: string }) => {
       if (state.status !== 'ready' || state.saving) return
       const { card } = onView(state)
       if (!card) return
@@ -198,10 +201,10 @@ export function useCatalogue(
       client.patchTask(card.id, changes).then(
         (saved) =>
           live.current &&
-          update((s) => ({ ...(s.buckets ? withBuckets(s, withTask(s.buckets, saved)) : s), saving: false, slip: slip('confirmation', done) })),
+          update((s) => ({ ...(s.buckets ? withBuckets(s, withTask(s.buckets, saved)) : s), saving: false, slip: slip('confirmation', slips.confirmation) })),
         (error: unknown) => {
           if (!live.current || onSessionEnded(error)) return
-          update((s) => ({ ...s, saving: false, slip: slip('error', `${failed}: ${failureReason(error)}.`) }))
+          update((s) => ({ ...s, saving: false, slip: slip('error', `${slips.failure}: ${failureReason(error)}.`) }))
         },
       )
     },
@@ -209,7 +212,8 @@ export function useCatalogue(
   )
 
   const setPriority = useCallback(
-    (value: number) => saveCard({ priority: value }, `Priority set to ${PRIORITY_NAMES[value]}.`, 'Priority not changed'),
+    (value: number) =>
+      saveCard({ priority: value }, { confirmation: `Priority set to ${PRIORITY_NAMES[value]}.`, failure: 'Priority not changed' }),
     [saveCard],
   )
 

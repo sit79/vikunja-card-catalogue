@@ -55,7 +55,7 @@ export interface VikunjaClient {
   patchTask(id: number, changes: TaskChanges): Promise<Task>
 }
 
-/** The task fields the catalogue changes. */
+/** The task fields a PATCH may carry (only those sent are changed). */
 export type TaskChanges = Partial<Pick<Task, 'priority'>>
 
 const MERGE_PATCH = 'application/merge-patch+json'
@@ -79,10 +79,10 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
     throw new VikunjaError(response.status, code, message)
   }
 
-  async function send(method: string, path: string, body?: unknown): Promise<Response> {
+  async function send(method: string, path: string, body?: unknown, contentType = 'application/json'): Promise<Response> {
     const headers: Record<string, string> = {}
     if (token) headers.Authorization = `Bearer ${token}`
-    if (body !== undefined) headers['Content-Type'] = method === 'PATCH' ? MERGE_PATCH : 'application/json'
+    if (body !== undefined) headers['Content-Type'] = contentType
     return fetch(url(path), {
       method,
       headers,
@@ -92,15 +92,15 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
   }
 
   /** An authenticated call. A 401 renews the token once and retries. */
-  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-    return (await (await authenticated(method, path, body)).json()) as T
+  async function call<T>(method: string, path: string, body?: unknown, contentType?: string): Promise<T> {
+    return (await (await authenticated(method, path, body, contentType)).json()) as T
   }
 
-  async function authenticated(method: string, path: string, body?: unknown): Promise<Response> {
-    let response = await send(method, path, body)
+  async function authenticated(method: string, path: string, body?: unknown, contentType?: string): Promise<Response> {
+    let response = await send(method, path, body, contentType)
     if (response.status === 401) {
       if (!(await refresh())) throw new SessionEndedError()
-      response = await send(method, path, body)
+      response = await send(method, path, body, contentType)
       if (response.status === 401) throw new SessionEndedError()
     }
     if (!response.ok) return fail(response)
@@ -159,7 +159,7 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
       const result = await call<{ items: Bucket[] | null }>('GET', `/projects/${projectId}/views/${viewId}/buckets/tasks?expand=comment_count&expand=comments`)
       return result.items ?? []
     },
-    patchTask: (id, changes) => call<Task>('PATCH', `/tasks/${id}`, changes),
+    patchTask: (id, changes) => call<Task>('PATCH', `/tasks/${id}`, changes, MERGE_PATCH),
     attachment: async ({ taskId, attachmentId }) => (await authenticated('GET', `/tasks/${taskId}/attachments/${attachmentId}`)).blob(),
   }
 }

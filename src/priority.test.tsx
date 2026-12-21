@@ -48,7 +48,7 @@ describe('setting the priority', () => {
     expect(within(priority()).getAllByRole('option').map((o) => o.textContent)).toEqual(['Unset', 'Low', 'Medium', 'High', 'Urgent', 'DO NOW'])
   })
 
-  test('choosing a priority saves it to Vikunja as a merge-patch, then updates clip, tab and slip', async () => {
+  test('choosing a priority saves it to Vikunja, then updates clip, tab and slip', async () => {
     render(<App />)
     const user = await logIn()
 
@@ -108,7 +108,7 @@ describe('setting the priority', () => {
     expect(screen.queryByText('Priority set to Medium.')).not.toBeInTheDocument()
   })
 
-  test('choosing a priority keeps the card on view, front up', async () => {
+  test('choosing a priority keeps the card on view (turning comes later; that ticket extends this test)', async () => {
     render(<App />)
     const user = await logIn()
 
