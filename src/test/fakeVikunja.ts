@@ -68,13 +68,17 @@ class FakeVikunja {
   private validRefresh = new Set<string>()
   private violations: string[] = []
   requests: { method: string; path: string }[] = []
+  /** Every write except logging in and out, with its content type and JSON body. */
+  writes: { method: string; path: string; contentType: string | null; body: unknown }[] = []
+  private failures: { method: string; path: RegExp; how: number | 'network' }[] = []
+  private held: { method: string; path: RegExp; gate: Promise<void>; open(): void } | null = null
 
   constructor() { this.reset() }
 
   reset() {
     this.users = []; this.projects = []; this.views = []; this.buckets = []; this.tasks = []; this.labels = []; this.attachments = []
     this.nextId = 1; this.accessTokens.clear(); this.refreshCookie = null; this.validRefresh.clear()
-    this.violations = []; this.requests = []
+    this.violations = []; this.requests = []; this.writes = []; this.failures = []; this.held?.open(); this.held = null
     this.addUser({ username: 'ada', password: 'correct horse' })
     this.addProject({
       title: 'Board',
@@ -161,6 +165,21 @@ class FakeVikunja {
     return a.id
   }
 
+  /**
+   * Makes every matching call fail from now on: with that HTTP status, or as if the network were down.
+   * `path` is matched against the API path, e.g. `/tasks/12`.
+   */
+  fail(method: string, path: RegExp, how: number | 'network') { this.failures.push({ method, path, how }) }
+
+  /** Holds every matching call until `release()`, to look at the app while it waits for Vikunja. */
+  delay(method: string, path: RegExp) {
+    let open = () => {}
+    const gate = new Promise<void>((resolve) => { open = resolve })
+    this.held = { method, path, gate, open }
+  }
+
+  release() { this.held?.open(); this.held = null }
+
   /** Makes every access token handed out so far invalid, as if it had expired. */
   expireAccessTokens() { this.accessTokens.clear() }
 
@@ -228,7 +247,7 @@ class FakeVikunja {
 
     return [
       // The guard: records forbidden calls and falls through for everything else.
-      http.all(`${BASE}/*`, ({ request }) => {
+      http.all(`${BASE}/*`, async ({ request }) => {
         const url = new URL(request.url)
         this.requests.push({ method: request.method, path: url.pathname })
         const isWrite = request.method !== 'GET'
@@ -240,6 +259,15 @@ class FakeVikunja {
         if (deletion) this.violations.push(`DELETE ${url.pathname} (the catalogue never deletes)`)
         if (isWrite && markdown) this.violations.push(`${request.method} ${url.pathname} as Markdown (write HTML only)`)
         if (deletion || (isWrite && markdown)) return problem(500, 0, 'forbidden by the fake Vikunja')
+        if (isWrite && !/^\/(login|logout|user\/token\/refresh)$/.test(apiPath)) {
+          const text = await request.clone().text()
+          this.writes.push({ method: request.method, path: url.pathname, contentType: request.headers.get('Content-Type'), body: text ? JSON.parse(text) : null })
+        }
+        const matches = (rule: { method: string; path: RegExp }) => rule.method === request.method && rule.path.test(apiPath)
+        if (this.held && matches(this.held)) await this.held.gate
+        const failure = this.failures.find(matches)
+        if (failure?.how === 'network') return HttpResponse.error()
+        if (failure) return problem(failure.how, 0, `failed by the fake Vikunja (${failure.how})`)
         return undefined
       }),
 
@@ -286,6 +314,19 @@ class FakeVikunja {
           return { id: b.id, title: b.title, project_view_id: view.id, count: tasks.length, tasks }
         })
         return HttpResponse.json({ items, total: items.length })
+      })),
+
+      http.patch(`${BASE}/tasks/:task`, withUser(async (user, { request, params }) => {
+        const task = this.tasks.find((t) => t.id === Number(params.task))
+        const project = this.projects.find((p) => p.id === task?.project_id)
+        if (!task || !project || !this.canSee(user, project)) return problem(404, 2002, 'The task does not exist.')
+        if (request.headers.get('Content-Type') !== 'application/merge-patch+json') return problem(415, 0, 'PATCH takes application/merge-patch+json or application/json-patch+json.')
+        // JSON Merge Patch: fields that are sent replace, fields left out stay.
+        const changes = (await request.json()) as { priority?: number }
+        if (changes.priority !== undefined) task.priority = changes.priority
+        task.updated = new Date().toISOString()
+        // As Vikunja 2.8 does (checked on a test card): the whole task, without comments and with bucket_id 0.
+        return HttpResponse.json({ ...this.taskJson(task), bucket_id: 0 })
       })),
 
       http.get(`${BASE}/tasks/:task/attachments/:attachment`, withUser((user, { params }) => {

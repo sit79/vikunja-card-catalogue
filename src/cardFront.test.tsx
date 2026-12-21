@@ -124,7 +124,7 @@ describe('the full front of a card', () => {
     expect(within(card()).getByRole('img', { name: 'Signal clip: Urgent' })).toHaveStyle({ background: '#c0392b' })
     const tab = tabs().getByRole('button', { name: /Rip the remaining/ })
     expect(within(tab).getByRole('img', { name: 'Signal clip: Urgent' })).toHaveStyle({ background: '#c0392b' })
-    expect(screen.queryByText('DO NOW')).not.toBeInTheDocument()
+    expect(screen.queryByText('DO NOW', { selector: '.stamp-do-now' })).not.toBeInTheDocument()
   })
 
   test('High shows an orange signal clip', async () => {
@@ -143,7 +143,7 @@ describe('the full front of a card', () => {
     await user.click(tabs().getByRole('button', { name: /Renew the passport/ }))
 
     expect(within(card()).getByRole('img', { name: 'Signal clip: DO NOW' })).toHaveStyle({ background: '#c0392b' })
-    expect(within(card()).getByText('DO NOW')).toBeInTheDocument()
+    expect(within(card()).getByText('DO NOW', { selector: '.stamp-do-now' })).toBeInTheDocument()
   })
 
   test('a priority Vikunja does not know shows no signal clip', async () => {

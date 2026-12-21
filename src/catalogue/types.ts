@@ -33,6 +33,8 @@ export interface Card {
 }
 
 export interface Priority {
+  /** Vikunja's priority, 0–5. */
+  value: number
   name: 'Unset' | 'Low' | 'Medium' | 'High' | 'Urgent' | 'DO NOW'
   /** Signal clip colour, or null for no clip. */
   clip: string | null
