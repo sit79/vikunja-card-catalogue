@@ -120,9 +120,10 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .description li[data-type="taskItem"] > label > span { display: none; }
 .description li[data-type="taskItem"] > div { flex: 1 1 auto; min-width: 0; }
 .description li[data-checked="true"] > div { text-decoration: line-through; text-decoration-thickness: 1.5px; color: #5d5850; }
-.tick { appearance: none; -webkit-appearance: none; flex: 0 0 auto; width: 22px; height: 22px; margin: 0 0 0 2em; border: 1.5px solid var(--text); border-radius: 2px; background: rgba(255,255,255,0.5); display: grid; place-content: center; }
+.tick { appearance: none; -webkit-appearance: none; flex: 0 0 auto; width: 22px; height: 22px; margin: 0 0 0 2em; border: 1.5px solid var(--text); border-radius: 2px; background: rgba(255,255,255,0.5); display: grid; place-content: center; cursor: pointer; }
 .tick:checked::after { content: 'X'; font-family: var(--typewriter); font-size: 20px; line-height: 20px; color: var(--text); }
-.tick:disabled { opacity: 1; cursor: default; }
+.description li[data-type="taskItem"] > div { cursor: pointer; }
+.tick:disabled { opacity: 0.6; cursor: progress; }
 .stamp { position: absolute; right: 18px; bottom: 34px; border: 3px double var(--stamp-ink); color: var(--stamp-ink); padding: 3px 10px; font-size: 13px; line-height: 17px; letter-spacing: 0.08em; text-transform: uppercase; text-align: center; transform: rotate(-7deg); opacity: 0.85; mix-blend-mode: multiply; }
 .stamp-withdrawn { right: 16px; bottom: 30px; border: 4px double #a3352b; color: #a3352b; padding: 4px 14px; font-size: 20px; line-height: 24px; letter-spacing: 0.12em; transform: rotate(-11deg); opacity: 0.82; }
 .rod-hole { position: absolute; left: 50%; bottom: 10px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #2a1d14; box-shadow: inset 0 2px 3px rgba(0,0,0,0.7); }

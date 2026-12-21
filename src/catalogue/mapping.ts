@@ -205,3 +205,48 @@ export function failureReason(error: unknown): string {
   if (error instanceof TypeError) return 'Vikunja can’t be reached'
   return 'something went wrong'
 }
+
+/**
+ * The description with one checklist item ticked or unticked (by its position among all items, in
+ * document order, as `checklist` counts them). Only that item's `data-checked` and its box's
+ * `checked` change; the HTML is edited as text so every other byte stays as Vikunja stored it.
+ */
+export function toggleChecklistItem(html: string, index: number): string {
+  const items = [...html.matchAll(/<li\b[^>]*(?<![\w-])data-type=(["']?)taskItem\1[^>]*>/gi)]
+  // The text search must find the same items a parser does; if not (say, a tag inside a comment),
+  // leave the HTML alone rather than tick the wrong item.
+  if (items.length !== checklist(html).total) return html
+  const item = items[index]
+  if (!item) return html
+  const tag = item[0]
+  const checkedAttr = /\bdata-checked=(["'])[^"']*\1|\bdata-checked=[^\s>]*/i
+  const ticked = /\bdata-checked=["']?true\b/i.test(tag)
+  const newTag = checkedAttr.test(tag)
+    ? tag.replace(checkedAttr, `data-checked="${!ticked}"`)
+    : tag.replace(/^<li\b/i, `<li data-checked="${!ticked}"`)
+  const tagEnd = item.index + tag.length
+  const before = html.slice(0, item.index) + newTag
+
+  // The item's own box sits in its label, before its text (the div) and before anything else.
+  const rest = html.slice(tagEnd)
+  const ownPart = rest.search(/<div\b|<\/li>|<li\b/i)
+  const box = rest.match(/<input\b[^>]*>/i)
+  if (!box || (ownPart >= 0 && box.index! > ownPart)) return verified(html, index, before + rest)
+  const boxTag = box[0]
+  const newBox = ticked
+    ? boxTag.replace(/\s+checked(=(["'])[^"']*\2|=[^\s>]*)?/i, '')
+    : /\schecked\b/i.test(boxTag)
+      ? boxTag
+      : boxTag.replace(/(\s*\/?>)$/, ' checked="checked"$1')
+  return verified(html, index, before + rest.slice(0, box.index) + newBox + rest.slice(box.index! + boxTag.length))
+}
+
+/** The edited HTML if, read by a parser, exactly the one item flipped and nothing else changed; else the original. */
+function verified(original: string, index: number, edited: string): string {
+  const was = checklist(original).items
+  const now = checklist(edited).items
+  const ok =
+    now.length === was.length &&
+    now.every((item, i) => item.text === was[i].text && item.checked === (i === index ? !was[i].checked : was[i].checked))
+  return ok ? edited : original
+}

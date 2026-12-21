@@ -84,14 +84,13 @@ describe('the full front of a card', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
   })
 
-  test('checklist items show as checkboxes, ticked or not, and cannot be ticked yet', async () => {
+  test('checklist items show as checkboxes, ticked or not', async () => {
     render(<App />)
     await logIn()
 
     const front = within(card())
     expect(front.getByRole('checkbox', { name: 'Jazz shelf' })).toBeChecked()
     expect(front.getByRole('checkbox', { name: 'Classical' })).not.toBeChecked()
-    expect(front.getByRole('checkbox', { name: 'Everything else' })).toBeDisabled()
   })
 
   test('the tracings list every label numbered, ending in "I. Title."', async () => {

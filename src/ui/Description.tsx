@@ -25,7 +25,6 @@ function sanitiseDescription(html: string): string {
     }
     const item = checklistItem(li)
     input.toggleAttribute('checked', item.checked)
-    input.setAttribute('disabled', '')
     input.className = 'tick'
     input.setAttribute('aria-label', item.text)
   }
@@ -48,12 +47,21 @@ function sanitiseDescription(html: string): string {
 interface Props {
   html: string
   loadAttachment: LoadAttachment
+  /** Ticks or unticks a checklist item, by its position among all items and its text. */
+  onToggleItem(index: number, text: string): void
+  /** A change is on its way to Vikunja: the boxes wait. */
+  saving: boolean
 }
 
 /** A card's description, with its formatting, checklists and images. */
-export function Description({ html, loadAttachment }: Props) {
+export function Description({ html, loadAttachment, onToggleItem, saving }: Props) {
   const safe = useMemo(() => sanitiseDescription(html), [html])
   const box = useRef<HTMLDivElement>(null)
+
+  // The boxes wait while a change is saved; they are disabled in place, so the description isn't redrawn.
+  useEffect(() => {
+    box.current?.querySelectorAll('input.tick').forEach((input) => input.toggleAttribute('disabled', saving))
+  }, [safe, saving])
 
   useEffect(() => {
     const urls: string[] = []
@@ -79,6 +87,17 @@ export function Description({ html, loadAttachment }: Props) {
     }
   }, [safe, loadAttachment])
 
+  /** A click on a box or an item's text asks for the tick; the box itself changes only once Vikunja accepts. */
+  function onClick(event: React.MouseEvent<HTMLDivElement>) {
+    const target = event.target as Element
+    const li = target.closest(TASK_ITEM)
+    // The innermost item: a click in a nested item ticks that one, not its parent.
+    if (!li || target.closest('a') || !box.current) return
+    // The box stays as it is: it changes only when the card comes back from Vikunja (the store ignores clicks while saving).
+    event.preventDefault()
+    onToggleItem([...box.current.querySelectorAll(TASK_ITEM)].indexOf(li), checklistItem(li).text)
+  }
+
   if (!safe.trim()) return null
-  return <div ref={box} className="description" dangerouslySetInnerHTML={{ __html: safe }} />
+  return <div ref={box} className="description" onClick={onClick} dangerouslySetInnerHTML={{ __html: safe }} />
 }

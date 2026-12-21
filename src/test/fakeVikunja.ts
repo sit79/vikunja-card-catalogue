@@ -322,8 +322,9 @@ class FakeVikunja {
         if (!task || !project || !this.canSee(user, project)) return problem(404, 2002, 'The task does not exist.')
         if (request.headers.get('Content-Type') !== 'application/merge-patch+json') return problem(415, 0, 'PATCH takes application/merge-patch+json or application/json-patch+json.')
         // JSON Merge Patch: fields that are sent replace, fields left out stay.
-        const changes = (await request.json()) as { priority?: number }
+        const changes = (await request.json()) as { priority?: number; description?: string }
         if (changes.priority !== undefined) task.priority = changes.priority
+        if (changes.description !== undefined) task.description = changes.description
         task.updated = new Date().toISOString()
         // As Vikunja 2.8 does (checked on a test card): the whole task, without comments and with bucket_id 0.
         return HttpResponse.json({ ...this.taskJson(task), bucket_id: 0 })

@@ -8,6 +8,7 @@ interface Props {
   card: Card
   loadAttachment: LoadAttachment
   onSetPriority(value: number): void
+  onToggleItem(index: number, text: string): void
   /** A change is on its way to Vikunja: the controls wait. */
   saving: boolean
 }
@@ -16,7 +17,7 @@ interface Props {
  * The front of a catalogue card. The card is a frame that holds the signal clip, the stamps,
  * the pencil note and the rod hole; the typed text scrolls inside it when it is long.
  */
-export function CardFront({ card, loadAttachment, onSetPriority, saving }: Props) {
+export function CardFront({ card, loadAttachment, onSetPriority, onToggleItem, saving }: Props) {
   return (
     <article className="card-face card-front" aria-label={`Card #${card.number}`}>
       <SignalClip priority={card.priority} className="signal-clip" />
@@ -43,7 +44,7 @@ export function CardFront({ card, loadAttachment, onSetPriority, saving }: Props
         </div>
         <p className="card-title">{card.title}</p>
         <p className="imprint">{card.imprint}</p>
-        <Description html={card.description} loadAttachment={loadAttachment} />
+        <Description html={card.description} loadAttachment={loadAttachment} onToggleItem={onToggleItem} saving={saving} />
         <p className="tracings">{card.tracings}</p>
       </div>
       {card.priority.doNow && <div className="stamp-do-now">DO NOW</div>}

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TaskChanges, VikunjaClient } from '../vikunja/client'
 import type { AttachmentRef, Bucket, Task } from '../vikunja/types'
-import { failureReason, isCabinet, kanbanView, PRIORITY_NAMES, toDrawer } from './mapping'
+import { checklist, failureReason, isCabinet, kanbanView, PRIORITY_NAMES, toDrawer, toggleChecklistItem as withItemToggled } from './mapping'
 import type { Cabinet, Card, Drawer } from './types'
 
 export interface CatalogueReady {
@@ -44,6 +44,11 @@ export interface Catalogue {
   goTo(cardId: number): void
   /** Sets the priority of the card on view (0 Unset … 5 DO NOW). */
   setPriority(value: number): void
+  /**
+   * Ticks or unticks a checklist item of the card on view, by its position among the card's items.
+   * `text` is the item's text as shown, so a click never ticks a different item than the one it named.
+   */
+  toggleChecklistItem(index: number, text: string): void
   loadAttachment: LoadAttachment
 }
 
@@ -217,6 +222,22 @@ export function useCatalogue(
     [saveCard],
   )
 
+  const toggleChecklistItem = useCallback(
+    (index: number, text: string) => {
+      if (state.status !== 'ready' || state.saving) return
+      const { card } = onView(state)
+      if (!card) return
+      const item = checklist(card.description).items[index]
+      const description = withItemToggled(card.description, index)
+      if (!item || item.text !== text || description === card.description) {
+        update((s) => ({ ...s, slip: slip('error', 'Checklist not changed: this checklist can’t be ticked here; tick it in Vikunja.') }))
+        return
+      }
+      saveCard({ description }, { confirmation: `${item.checked ? 'Unticked' : 'Ticked'} “${item.text}”.`, failure: 'Checklist not changed' })
+    },
+    [saveCard, state, update],
+  )
+
   const loadAttachment = useCallback(
     (ref: AttachmentRef) =>
       client.attachment(ref).catch((error: unknown) => {
@@ -226,5 +247,5 @@ export function useCatalogue(
     [client, onSessionEnded],
   )
 
-  return { state, openCabinet, openDrawer, next, previous, goTo, setPriority, loadAttachment }
+  return { state, openCabinet, openDrawer, next, previous, goTo, setPriority, toggleChecklistItem, loadAttachment }
 }
