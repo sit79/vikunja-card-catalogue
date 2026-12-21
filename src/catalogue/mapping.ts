@@ -5,6 +5,7 @@
  */
 import type { AttachmentRef, Bucket, Comment, Label, Project, ProjectView, Task } from '../vikunja/types'
 import type { Cabinet, Drawer, Priority } from './types'
+import { VikunjaError } from '../vikunja/client'
 
 /** The project's kanban view: the one the catalogue shows as drawers. */
 export function kanbanView(project: Project): ProjectView | undefined {
@@ -172,14 +173,15 @@ export function pencilNote(comments: Comment[] | null | undefined): string | nul
   return htmlToText(newest.comment).split('\n').map((l) => l.trim()).find(Boolean) ?? null
 }
 
-const PRIORITY_NAMES: Priority['name'][] = ['Unset', 'Low', 'Medium', 'High', 'Urgent', 'DO NOW']
+/** The priority names in Vikunja's order: the index is the priority value. */
+export const PRIORITY_NAMES: Priority['name'][] = ['Unset', 'Low', 'Medium', 'High', 'Urgent', 'DO NOW']
 const HIGH = '#d9822b'
 const URGENT = '#c0392b'
 
 /** Vikunja's priority 0–5 as the catalogue shows it; anything else is Unset. */
 export function priorityInfo(n: number): Priority {
   const p = Number.isInteger(n) && n >= 0 && n <= 5 ? n : 0
-  return { name: PRIORITY_NAMES[p], clip: p === 3 ? HIGH : p >= 4 ? URGENT : null, doNow: p === 5 }
+  return { value: p, name: PRIORITY_NAMES[p], clip: p === 3 ? HIGH : p >= 4 ? URGENT : null, doNow: p === 5 }
 }
 
 /**
@@ -189,4 +191,17 @@ export function priorityInfo(n: number): Priority {
 export function vikunjaAttachment(src: string): AttachmentRef | null {
   const m = src.match(/^(?:https?:\/\/[^/]+)?\/api\/v[12]\/tasks\/(\d+)\/attachments\/(\d+)$/)
   return m ? { taskId: Number(m[1]), attachmentId: Number(m[2]) } : null
+}
+
+/** Why Vikunja refused a change to a card, or couldn't be reached, in words for the error slip. */
+export function failureReason(error: unknown): string {
+  if (error instanceof VikunjaError) {
+    if (error.status === 403) return 'you don’t have permission to change this card'
+    if (error.status === 412) return 'the drawer is full'
+    if (error.status === 404) return 'Vikunja no longer has this card'
+    return `Vikunja said: ${error.message}`
+  }
+  // fetch rejects with a TypeError when the network or the server can't be reached.
+  if (error instanceof TypeError) return 'Vikunja can’t be reached'
+  return 'something went wrong'
 }
