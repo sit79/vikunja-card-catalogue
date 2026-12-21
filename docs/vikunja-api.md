@@ -27,7 +27,7 @@ These IDs are from the instance the API was checked against; they are examples, 
 | Need | Call |
 | --- | --- |
 | Projects with their views | `GET /projects` |
-| All drawers with their cards | `GET /projects/{p}/views/{v}/buckets/tasks`, not paginated. Useful options: `expand=comment_count`, `expand=comments` (first 50), `format=markdown` |
+| All drawers with their cards | `GET /projects/{p}/views/{v}/buckets/tasks`, not paginated. Useful options: `expand=comment_count`, `expand=comments` (first 50, oldest first; `null` when there are none; both can be given together), `format=markdown` |
 | One task | `GET /tasks/{id}`, includes `labels` and `related_tasks` (grouped by kind, e.g. `blocking`) |
 | A task by its per-project number | `GET /projects/{p}/tasks/by-index/{index}` |
 | Comments | `GET /tasks/{id}/comments` |

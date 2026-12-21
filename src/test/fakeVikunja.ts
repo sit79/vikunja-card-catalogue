@@ -9,7 +9,12 @@ import { setupServer } from 'msw/node'
 import type { Label, ProjectView, ViewKind } from '../vikunja/types'
 
 interface FakeUser { id: number; username: string; password: string; totp?: string }
-interface FakeTask { id: number; index: number; title: string; project_id: number; bucket_id: number; created: string; updated: string; done_at: string; labelIds: number[] }
+interface FakeComment { id: number; comment: string; created: string; authorId: number }
+interface FakeTask {
+  id: number; index: number; title: string; project_id: number; bucket_id: number; created: string; updated: string; done_at: string
+  labelIds: number[]; description: string; priority: number; comments: FakeComment[]
+}
+interface FakeAttachment { id: number; taskId: number; name: string }
 interface FakeBucket { id: number; title: string; viewId: number }
 type FakeView = ProjectView
 interface FakeProject { id: number; title: string; is_archived: boolean; parent_project_id: number; ownerId: number; sharedWith: number[] }
@@ -33,6 +38,11 @@ export interface TaskSpec {
   created?: string
   updated?: string
   done_at?: string
+  /** HTML, as Vikunja's editor stores it. */
+  description?: string
+  priority?: number
+  /** Pencil notes by the project's owner, oldest first. */
+  comments?: { comment: string; created: string }[]
 }
 
 const NEVER = '0001-01-01T00:00:00Z'
@@ -50,6 +60,7 @@ class FakeVikunja {
   buckets: FakeBucket[] = []
   tasks: FakeTask[] = []
   labels: Label[] = []
+  attachments: FakeAttachment[] = []
   private nextId = 1
   private accessTokens = new Map<string, number>()
   /** The browser's refresh cookie, as the fake would have set it. */
@@ -61,7 +72,7 @@ class FakeVikunja {
   constructor() { this.reset() }
 
   reset() {
-    this.users = []; this.projects = []; this.views = []; this.buckets = []; this.tasks = []; this.labels = []
+    this.users = []; this.projects = []; this.views = []; this.buckets = []; this.tasks = []; this.labels = []; this.attachments = []
     this.nextId = 1; this.accessTokens.clear(); this.refreshCookie = null; this.validRefresh.clear()
     this.violations = []; this.requests = []
     this.addUser({ username: 'ada', password: 'correct horse' })
@@ -124,6 +135,8 @@ class FakeVikunja {
             id: this.id(), index: index++, title: task.title, project_id: project.id, bucket_id: bucket.id,
             created: task.created ?? '2026-01-05T10:00:00Z', updated: task.updated ?? task.created ?? '2026-01-05T10:00:00Z',
             done_at: task.done_at ?? NEVER, labelIds: (task.labels ?? []).map((l) => this.label(l).id),
+            description: task.description ?? '', priority: task.priority ?? 0,
+            comments: (task.comments ?? []).map((c) => ({ id: this.id(), ...c, authorId: project.ownerId })),
           })
         }
       }
@@ -132,6 +145,20 @@ class FakeVikunja {
       view.done_bucket_id = mine.find((b) => b.title === 'Done')?.id ?? 0
     }
     return project
+  }
+
+  /** A task by title, to change it before the app reads it. */
+  task(title: string): FakeTask {
+    const t = this.tasks.find((x) => x.title === title)
+    if (!t) throw new Error(`No task titled ${title}`)
+    return t
+  }
+
+  /** Attaches a file to a task and returns the attachment id. */
+  addAttachment(taskId: number, name: string): number {
+    const a = { id: this.id(), taskId, name }
+    this.attachments.push(a)
+    return a.id
   }
 
   /** Makes every access token handed out so far invalid, as if it had expired. */
@@ -173,11 +200,20 @@ class FakeVikunja {
     }
   }
 
-  private taskJson(t: FakeTask) {
+  private commentJson(c: FakeComment) {
+    const author = this.users.find((u) => u.id === c.authorId)
+    return { id: c.id, comment: c.comment, created: c.created, updated: c.created, author: { id: c.authorId, username: author?.username ?? '', name: '' } }
+  }
+
+  /** A task as Vikunja returns it; `expand` as in the bucket call (`comment_count`, `comments`: the first 50, oldest first). */
+  private taskJson(t: FakeTask, expand: string[] = []) {
     const labels = t.labelIds.map((id) => this.labels.find((l) => l.id === id)!)
+    const comments = [...t.comments].sort((a, b) => Date.parse(a.created) - Date.parse(b.created)).slice(0, 50)
     return {
-      id: t.id, index: t.index, title: t.title, project_id: t.project_id, bucket_id: t.bucket_id, description: '', priority: 0,
+      id: t.id, index: t.index, title: t.title, project_id: t.project_id, bucket_id: t.bucket_id, description: t.description, priority: t.priority,
       done: t.done_at !== NEVER, done_at: t.done_at, created: t.created, updated: t.updated, labels: labels.length ? labels : null,
+      ...(expand.includes('comment_count') ? { comment_count: t.comments.length } : {}),
+      ...(expand.includes('comments') ? { comments: comments.length ? comments.map((c) => this.commentJson(c)) : null } : {}),
     }
   }
 
@@ -240,15 +276,24 @@ class FakeVikunja {
         return HttpResponse.json({ items, page, per_page: perPage, total: visible.length, total_pages: Math.max(1, Math.ceil(visible.length / perPage)) })
       })),
 
-      http.get(`${BASE}/projects/:project/views/:view/buckets/tasks`, withUser((user, { params }) => {
+      http.get(`${BASE}/projects/:project/views/:view/buckets/tasks`, withUser((user, { request, params }) => {
+        const expand = new URL(request.url).searchParams.getAll('expand')
         const project = this.projects.find((p) => p.id === Number(params.project))
         const view = this.views.find((v) => v.id === Number(params.view) && v.project_id === project?.id)
         if (!project || !view || !this.canSee(user, project)) return problem(404, 3001, 'The project does not exist.')
         const items = this.buckets.filter((b) => b.viewId === view.id).map((b) => {
-          const tasks = this.tasks.filter((t) => t.bucket_id === b.id).map((t) => this.taskJson(t))
+          const tasks = this.tasks.filter((t) => t.bucket_id === b.id).map((t) => this.taskJson(t, expand))
           return { id: b.id, title: b.title, project_view_id: view.id, count: tasks.length, tasks }
         })
         return HttpResponse.json({ items, total: items.length })
+      })),
+
+      http.get(`${BASE}/tasks/:task/attachments/:attachment`, withUser((user, { params }) => {
+        const a = this.attachments.find((x) => x.id === Number(params.attachment) && x.taskId === Number(params.task))
+        const task = this.tasks.find((t) => t.id === a?.taskId)
+        const project = this.projects.find((p) => p.id === task?.project_id)
+        if (!a || !project || !this.canSee(user, project)) return problem(404, 4004, 'The attachment does not exist.')
+        return new HttpResponse(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), { headers: { 'Content-Type': 'image/png' } })
       })),
     ]
   }

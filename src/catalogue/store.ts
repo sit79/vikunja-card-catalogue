@@ -7,6 +7,8 @@ import type { Cabinet, Card, Drawer } from './types'
 export interface CatalogueReady {
   status: 'ready'
   cabinets: Cabinet[]
+  /** The user's withdrawal cabinet, by project id; null when they have none. */
+  withdrawalCabinetId: number | null
   cabinet: Cabinet | null
   /** The cabinet's drawers; null while they are being read. */
   drawers: Drawer[] | null
@@ -24,7 +26,17 @@ export interface Catalogue {
   next(): void
   previous(): void
   goTo(cardId: number): void
+  /** Downloads a card's attachment, such as an image in its description. */
+  loadAttachment(taskId: number, attachmentId: number): Promise<Blob>
 }
+
+/**
+ * Which project is a user's withdrawal cabinet. For now it comes from deploy-time configuration
+ * (username → project id); a later version reads it from the user's Vikunja settings instead.
+ */
+export type WithdrawalCabinetSetting = (username: string) => number | null | Promise<number | null>
+
+export const noWithdrawalCabinet: WithdrawalCabinetSetting = () => null
 
 /** The open drawer and the card on view, with the card's position in the drawer. */
 export function onView(state: CatalogueReady): { drawer: Drawer | null; card: Card | null; position: number } {
@@ -40,13 +52,16 @@ function atDrawer(drawer: Drawer | undefined) {
   return { drawerId: drawer?.id ?? null, cardId: drawer?.cards[0]?.id ?? null }
 }
 
-async function readDrawers(client: VikunjaClient, cabinet: Cabinet): Promise<Drawer[]> {
+async function readDrawers(client: VikunjaClient, cabinet: Cabinet, withdrawalCabinetId: number | null): Promise<Drawer[]> {
   const buckets = await client.bucketsWithTasks(cabinet.id, cabinet.view.id)
-  // The withdrawal cabinet comes with its own ticket; until then no cabinet is one.
-  return buckets.map((b) => toDrawer(b, cabinet.view, false))
+  return buckets.map((b) => toDrawer(b, cabinet, cabinet.id === withdrawalCabinetId))
 }
 
-export function useCatalogue(client: VikunjaClient, onSessionEnded: (error: unknown) => boolean): Catalogue {
+export function useCatalogue(
+  client: VikunjaClient,
+  onSessionEnded: (error: unknown) => boolean,
+  withdrawalCabinet: WithdrawalCabinetSetting = noWithdrawalCabinet,
+): Catalogue {
   const [state, setState] = useState<CatalogueState>({ status: 'loading' })
   const live = useRef(true)
 
@@ -60,19 +75,20 @@ export function useCatalogue(client: VikunjaClient, onSessionEnded: (error: unkn
   useEffect(() => {
     live.current = true
     ;(async () => {
-      const projects = await client.listProjects()
+      const [projects, user] = await Promise.all([client.listProjects(), client.currentUser()])
+      const withdrawalCabinetId = await withdrawalCabinet(user.username)
       const cabinets: Cabinet[] = projects.filter(isCabinet).map((p) => {
         const { id, default_bucket_id, done_bucket_id } = kanbanView(p)!
         return { id: p.id, name: p.title, view: { id, default_bucket_id, done_bucket_id } }
       })
       const cabinet = cabinets[0] ?? null
-      const drawers = cabinet ? await readDrawers(client, cabinet) : []
-      if (live.current) setState({ status: 'ready', cabinets, cabinet, drawers, ...atDrawer(drawers[0]) })
+      const drawers = cabinet ? await readDrawers(client, cabinet, withdrawalCabinetId) : []
+      if (live.current) setState({ status: 'ready', cabinets, withdrawalCabinetId, cabinet, drawers, ...atDrawer(drawers[0]) })
     })().catch(fail)
     return () => {
       live.current = false
     }
-  }, [client, fail])
+  }, [client, fail, withdrawalCabinet])
 
   const update = useCallback((change: (s: CatalogueReady) => CatalogueReady) => {
     setState((s) => (s.status === 'ready' ? change(s) : s))
@@ -84,7 +100,7 @@ export function useCatalogue(client: VikunjaClient, onSessionEnded: (error: unkn
       const cabinet = state.cabinets.find((c) => c.id === id)
       if (!cabinet || cabinet.id === state.cabinet?.id) return
       update((s) => ({ ...s, cabinet, drawers: null, drawerId: null, cardId: null }))
-      readDrawers(client, cabinet).then(
+      readDrawers(client, cabinet, state.withdrawalCabinetId).then(
         (drawers) => live.current && update((s) => (s.cabinet?.id === id ? { ...s, drawers, ...atDrawer(drawers[0]) } : s)),
         fail,
       )
@@ -112,5 +128,14 @@ export function useCatalogue(client: VikunjaClient, onSessionEnded: (error: unkn
   const previous = useCallback(() => move(-1), [move])
   const goTo = useCallback((cardId: number) => update((s) => ({ ...s, cardId })), [update])
 
-  return { state, openCabinet, openDrawer, next, previous, goTo }
+  const loadAttachment = useCallback(
+    (taskId: number, attachmentId: number) =>
+      client.attachment(taskId, attachmentId).catch((error: unknown) => {
+        onSessionEnded(error)
+        throw error
+      }),
+    [client, onSessionEnded],
+  )
+
+  return { state, openCabinet, openDrawer, next, previous, goTo, loadAttachment }
 }

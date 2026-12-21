@@ -5,6 +5,10 @@ import { fake, server } from './fakeVikunja'
 
 // jsdom has no layout, so no scrollIntoView; tests spy on this stub.
 Element.prototype.scrollIntoView ??= function scrollIntoView() {}
+// Nor object URLs, which images loaded as attachments use.
+let objectUrls = 0
+URL.createObjectURL ??= () => `blob:fake/${++objectUrls}`
+URL.revokeObjectURL ??= () => {}
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {

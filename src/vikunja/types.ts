@@ -37,6 +37,20 @@ export interface Task {
   /** `0001-01-01T00:00:00Z` when the task was never completed. */
   done_at: string
   labels: Label[] | null
+  /** HTML from Vikunja's editor. */
+  description: string
+  /** 0 Unset … 5 DO NOW. */
+  priority: number
+  /** Only with `expand=comments`: the first 50, oldest first; null when there are none. */
+  comments?: Comment[] | null
+}
+
+export interface Comment {
+  id: number
+  /** HTML from Vikunja's editor. */
+  comment: string
+  created: string
+  author: { username: string; name: string }
 }
 
 export interface Bucket {
