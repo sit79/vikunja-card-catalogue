@@ -204,6 +204,14 @@ describe('description safety and images', () => {
     expect((window as { __hacked?: number }).__hacked).toBeUndefined()
   })
 
+  test('inline styles in a description are removed', async () => {
+    fake.task('Rip the remaining CDs to FLAC.').description = '<p style="position: fixed; inset: 0">covering everything</p>'
+    render(<App />)
+    await logIn()
+
+    expect(within(card()).getByText('covering everything')).not.toHaveAttribute('style')
+  })
+
   test('an image from the web is shown as it is', async () => {
     fake.task('Rip the remaining CDs to FLAC.').description = '<p><img src="https://example.org/shelf.png" alt="The shelf"></p>'
     render(<App />)

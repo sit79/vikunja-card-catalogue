@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify'
 import { useEffect, useMemo, useRef } from 'react'
-import { vikunjaAttachment } from '../catalogue/mapping'
+import { checklistItem, TASK_ITEM, vikunjaAttachment } from '../catalogue/mapping'
+import type { LoadAttachment } from '../catalogue/store'
 
 const purify = DOMPurify(window)
 
@@ -10,22 +11,23 @@ const purify = DOMPurify(window)
  * open in a new tab, and images that are Vikunja attachments wait for `loadAttachment`
  * (they need the login, so the browser must not fetch them on its own).
  */
-export function sanitiseDescription(html: string): string {
+function sanitiseDescription(html: string): string {
   const fragment = purify.sanitize(html, {
     FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select', 'option'],
+    FORBID_ATTR: ['style'],
     RETURN_DOM_FRAGMENT: true,
   }) ?? document.createDocumentFragment()
   for (const input of fragment.querySelectorAll('input')) {
-    const item = input.closest('li[data-type="taskItem"]')
-    if (input.type !== 'checkbox' || !item) {
+    const li = input.closest(TASK_ITEM)
+    if (input.type !== 'checkbox' || !li) {
       input.remove()
       continue
     }
-    const ticked = item.getAttribute('data-checked') === 'true'
-    input.toggleAttribute('checked', ticked)
+    const item = checklistItem(li)
+    input.toggleAttribute('checked', item.checked)
     input.setAttribute('disabled', '')
     input.className = 'tick'
-    input.setAttribute('aria-label', (item.querySelector(':scope > div')?.textContent ?? '').trim())
+    input.setAttribute('aria-label', item.text)
   }
   for (const link of fragment.querySelectorAll('a[href]')) {
     link.setAttribute('target', '_blank')
@@ -45,7 +47,7 @@ export function sanitiseDescription(html: string): string {
 
 interface Props {
   html: string
-  loadAttachment(taskId: number, attachmentId: number): Promise<Blob>
+  loadAttachment: LoadAttachment
 }
 
 /** A card's description, with its formatting, checklists and images. */
@@ -59,7 +61,7 @@ export function Description({ html, loadAttachment }: Props) {
     for (const img of box.current?.querySelectorAll<HTMLImageElement>('img[data-attachment]') ?? []) {
       const ref = vikunjaAttachment(img.dataset.attachment!)
       if (!ref) continue
-      loadAttachment(ref.taskId, ref.attachmentId).then(
+      loadAttachment(ref).then(
         (blob) => {
           if (!live) return
           const url = URL.createObjectURL(blob)

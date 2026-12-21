@@ -3,7 +3,7 @@
  * nothing about the catalogue. The access token lives only in memory; the refresh token is
  * an HttpOnly cookie that Vikunja sets and the browser sends to the refresh endpoint.
  */
-import type { Bucket, Paginated, Project, User } from './types'
+import type { AttachmentRef, Bucket, Paginated, Project, User } from './types'
 
 /** Vikunja's error codes the app reacts to (https://vikunja.io/docs/errors/). */
 export const ErrorCode = {
@@ -47,7 +47,7 @@ export interface VikunjaClient {
   /** All buckets with all their tasks, each task with its comment count and first 50 comments. */
   bucketsWithTasks(projectId: number, viewId: number): Promise<Bucket[]>
   /** A task's attachment, e.g. an image in its description. */
-  attachment(taskId: number, attachmentId: number): Promise<Blob>
+  attachment(ref: AttachmentRef): Promise<Blob>
 }
 
 export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
@@ -149,6 +149,6 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
       const result = await call<{ items: Bucket[] | null }>('GET', `/projects/${projectId}/views/${viewId}/buckets/tasks?expand=comment_count&expand=comments`)
       return result.items ?? []
     },
-    attachment: async (taskId, attachmentId) => (await authenticated('GET', `/tasks/${taskId}/attachments/${attachmentId}`)).blob(),
+    attachment: async ({ taskId, attachmentId }) => (await authenticated('GET', `/tasks/${taskId}/attachments/${attachmentId}`)).blob(),
   }
 }

@@ -1,9 +1,11 @@
 import type { Card } from '../catalogue/types'
+import type { LoadAttachment } from '../catalogue/store'
 import { Description } from './Description'
+import { SignalClip } from './SignalClip'
 
 interface Props {
   card: Card
-  loadAttachment(taskId: number, attachmentId: number): Promise<Blob>
+  loadAttachment: LoadAttachment
 }
 
 /**
@@ -13,7 +15,7 @@ interface Props {
 export function CardFront({ card, loadAttachment }: Props) {
   return (
     <article className="card-face card-front" aria-label={`Card #${card.number}`}>
-      {card.priority.clip && <SignalClip name={card.priority.name} colour={card.priority.clip} className="signal-clip" />}
+      <SignalClip priority={card.priority} className="signal-clip" />
       <div className="card-text ruled">
         <div className="card-top">
           <p className="call-number">{card.callNumber}</p>
@@ -38,11 +40,6 @@ export function CardFront({ card, loadAttachment }: Props) {
       <div className="rod-hole" aria-hidden="true" />
     </article>
   )
-}
-
-/** The coloured clip on a High, Urgent or DO NOW card, and on its tab. */
-export function SignalClip({ name, colour, className }: { name: string; colour: string; className: string }) {
-  return <span role="img" aria-label={`Signal clip: ${name}`} className={className} style={{ background: colour }} />
 }
 
 /** The card an empty drawer shows. */

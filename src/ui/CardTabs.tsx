@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { tabTitle } from '../catalogue/mapping'
 import type { Card } from '../catalogue/types'
-import { SignalClip } from './CardFront'
+import { SignalClip } from './SignalClip'
 
 interface Props {
   cards: Card[]
@@ -28,7 +28,7 @@ export function CardTabs({ cards, current, onPick }: Props) {
           aria-current={c.id === current ? 'true' : undefined}
           onClick={() => onPick(c.id)}
         >
-          {c.priority.clip && <SignalClip name={c.priority.name} colour={c.priority.clip} className="tab-clip" />}
+          <SignalClip priority={c.priority} className="tab-clip" />
           #{c.number}
           <br />
           {tabTitle(c.title)}

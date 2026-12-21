@@ -175,6 +175,12 @@ describe('checklist', () => {
       [{ text: 'Tag before copying', checked: false }],
       '0/1',
     ],
+    [
+      'a nested checklist: each item keeps only its own text, and all items count',
+      taskList(taskItem(`Ship it${taskList(taskItem('Tests', true), taskItem('Docs', false))}`, false)),
+      [{ text: 'Ship it', checked: false }, { text: 'Tests', checked: true }, { text: 'Docs', checked: false }],
+      '1/3',
+    ],
     ['an ordinary bullet list is not a checklist', '<ul><li><p>milk</p></li></ul>', [], '0/0'],
   ])('%s', (_name, html, items, progress) => {
     const result = checklist(html)

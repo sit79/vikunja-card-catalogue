@@ -45,6 +45,12 @@ export interface Task {
   comments?: Comment[] | null
 }
 
+/** Points to one of a task's attachments. */
+export interface AttachmentRef {
+  taskId: number
+  attachmentId: number
+}
+
 export interface Comment {
   id: number
   /** HTML from Vikunja's editor. */

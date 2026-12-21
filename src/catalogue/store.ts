@@ -1,6 +1,7 @@
 /** The catalogue store: app state and actions on top of the Vikunja client and the mapping. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { VikunjaClient } from '../vikunja/client'
+import type { AttachmentRef } from '../vikunja/types'
 import { isCabinet, kanbanView, toDrawer } from './mapping'
 import type { Cabinet, Card, Drawer } from './types'
 
@@ -26,9 +27,11 @@ export interface Catalogue {
   next(): void
   previous(): void
   goTo(cardId: number): void
-  /** Downloads a card's attachment, such as an image in its description. */
-  loadAttachment(taskId: number, attachmentId: number): Promise<Blob>
+  loadAttachment: LoadAttachment
 }
+
+/** Downloads a card's attachment, such as an image in its description. */
+export type LoadAttachment = (ref: AttachmentRef) => Promise<Blob>
 
 /**
  * Which project is a user's withdrawal cabinet. For now it comes from deploy-time configuration
@@ -60,7 +63,7 @@ async function readDrawers(client: VikunjaClient, cabinet: Cabinet, withdrawalCa
 export function useCatalogue(
   client: VikunjaClient,
   onSessionEnded: (error: unknown) => boolean,
-  withdrawalCabinet: WithdrawalCabinetSetting = noWithdrawalCabinet,
+  withdrawalCabinet: WithdrawalCabinetSetting,
 ): Catalogue {
   const [state, setState] = useState<CatalogueState>({ status: 'loading' })
   const live = useRef(true)
@@ -129,8 +132,8 @@ export function useCatalogue(
   const goTo = useCallback((cardId: number) => update((s) => ({ ...s, cardId })), [update])
 
   const loadAttachment = useCallback(
-    (taskId: number, attachmentId: number) =>
-      client.attachment(taskId, attachmentId).catch((error: unknown) => {
+    (ref: AttachmentRef) =>
+      client.attachment(ref).catch((error: unknown) => {
         onSessionEnded(error)
         throw error
       }),

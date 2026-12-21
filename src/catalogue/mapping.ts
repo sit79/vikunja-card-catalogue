@@ -3,7 +3,7 @@
  * No I/O and no React; every rule from docs/decisions.md that can be stated as
  * input → output lives here.
  */
-import type { Bucket, Comment, Label, Project, ProjectView, Task } from '../vikunja/types'
+import type { AttachmentRef, Bucket, Comment, Label, Project, ProjectView, Task } from '../vikunja/types'
 import type { Cabinet, Drawer, Priority } from './types'
 
 /** The project's kanban view: the one the catalogue shows as drawers. */
@@ -29,19 +29,22 @@ export function toDrawer(
   return {
     id: bucket.id,
     name: bucket.title,
-    cards: (bucket.tasks ?? []).map((t) => ({
+    cards: (bucket.tasks ?? []).map((t) => {
+      const description = t.description ?? ''
+      return {
       id: t.id,
       number: t.index,
       title: t.title,
       callNumber: callNumber(t),
       stamp: { word, date: stampDate(word, t) },
-      imprint: imprint(cabinet.name, bucket.title, t.created, t.description ?? ''),
-      description: t.description ?? '',
+      imprint: imprint(cabinet.name, bucket.title, t.created, description),
+      description,
       tracings: tracings(t.labels ?? []),
       pencilNote: pencilNote(t.comments),
       priority: priorityInfo(t.priority),
       withdrawn: inWithdrawalCabinet,
-    })),
+      }
+    }),
   }
 }
 
@@ -132,13 +135,20 @@ export function tabTitle(title: string): string {
 
 export interface ChecklistItem { text: string; checked: boolean }
 
+/** Vikunja's checklist item element (TipTap's `taskItem`). */
+export const TASK_ITEM = 'li[data-type="taskItem"]'
+
+/** A checklist item element's text and state; `data-checked` is the truth, as in Vikunja's editor. */
+export function checklistItem(li: Element): ChecklistItem {
+  const own = li.querySelector(':scope > div')?.cloneNode(true) as Element | undefined
+  own?.querySelectorAll('ul, ol').forEach((nested) => nested.remove())
+  return { text: (own?.textContent ?? '').trim(), checked: li.getAttribute('data-checked') === 'true' }
+}
+
 /** The checklist items in a description (Vikunja's `taskItem`s, in order) and how many are ticked. */
 export function checklist(html: string): { items: ChecklistItem[]; done: number; total: number } {
   const doc = new DOMParser().parseFromString(html, 'text/html')
-  const items = [...doc.querySelectorAll('li[data-type="taskItem"]')].map((li) => ({
-    text: (li.querySelector(':scope > div')?.textContent ?? '').trim(),
-    checked: li.getAttribute('data-checked') === 'true',
-  }))
+  const items = [...doc.querySelectorAll(TASK_ITEM)].map(checklistItem)
   return { items, done: items.filter((i) => i.checked).length, total: items.length }
 }
 
@@ -176,7 +186,7 @@ export function priorityInfo(n: number): Priority {
  * The task and attachment an image in a description points to, when it is one of Vikunja's
  * attachments. Those need the login to load, so the app downloads them; other images load as they are.
  */
-export function vikunjaAttachment(src: string): { taskId: number; attachmentId: number } | null {
+export function vikunjaAttachment(src: string): AttachmentRef | null {
   const m = src.match(/^(?:https?:\/\/[^/]+)?\/api\/v[12]\/tasks\/(\d+)\/attachments\/(\d+)$/)
   return m ? { taskId: Number(m[1]), attachmentId: Number(m[2]) } : null
 }
