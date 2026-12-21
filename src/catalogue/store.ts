@@ -1,8 +1,8 @@
 /** The catalogue store: app state and actions on top of the Vikunja client and the mapping. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { VikunjaClient } from '../vikunja/client'
-import type { AttachmentRef } from '../vikunja/types'
-import { isCabinet, kanbanView, toDrawer } from './mapping'
+import type { TaskChanges, VikunjaClient } from '../vikunja/client'
+import type { AttachmentRef, Bucket, Task } from '../vikunja/types'
+import { failureReason, isCabinet, kanbanView, PRIORITY_NAMES, toDrawer } from './mapping'
 import type { Cabinet, Card, Drawer } from './types'
 
 export interface CatalogueReady {
@@ -11,12 +11,27 @@ export interface CatalogueReady {
   /** The user's withdrawal cabinet, by project id; null when they have none. */
   withdrawalCabinetId: number | null
   cabinet: Cabinet | null
-  /** The cabinet's drawers; null while they are being read. */
+  /** The cabinet's buckets with their tasks as Vikunja last returned them; null while they are being read. */
+  buckets: Bucket[] | null
+  /** The cabinet's drawers, made from `buckets`; null while they are being read. */
   drawers: Drawer[] | null
   /** The open drawer and the card on view, by id: positions shift when cards are refiled. */
   drawerId: number | null
   cardId: number | null
+  /** A change is on its way to Vikunja; the card stays as it is until Vikunja accepts it. */
+  saving: boolean
+  slip: Slip | null
 }
+
+/** The paper slip: a confirmation for 2.8 seconds, or an error when Vikunja refused or couldn't be reached. */
+export interface Slip {
+  id: number
+  kind: 'confirmation' | 'error'
+  text: string
+}
+
+export const CONFIRMATION_MS = 2800
+export const ERROR_MS = 6000
 
 export type CatalogueState = { status: 'loading' } | { status: 'failed'; error: unknown } | CatalogueReady
 
@@ -27,6 +42,8 @@ export interface Catalogue {
   next(): void
   previous(): void
   goTo(cardId: number): void
+  /** Sets the priority of the card on view (0 Unset … 5 DO NOW). */
+  setPriority(value: number): void
   loadAttachment: LoadAttachment
 }
 
@@ -55,10 +72,25 @@ function atDrawer(drawer: Drawer | undefined) {
   return { drawerId: drawer?.id ?? null, cardId: drawer?.cards[0]?.id ?? null }
 }
 
-async function readDrawers(client: VikunjaClient, cabinet: Cabinet, withdrawalCabinetId: number | null): Promise<Drawer[]> {
-  const buckets = await client.bucketsWithTasks(cabinet.id, cabinet.view.id)
-  return buckets.map((b) => toDrawer(b, cabinet, cabinet.id === withdrawalCabinetId))
+/** The state with these buckets and the drawers made from them. */
+function withBuckets(s: CatalogueReady, buckets: Bucket[]): CatalogueReady {
+  const cabinet = s.cabinet!
+  return { ...s, buckets, drawers: buckets.map((b) => toDrawer(b, cabinet, cabinet.id === s.withdrawalCabinetId)) }
 }
+
+/**
+ * The buckets with one task replaced by the task Vikunja returned. Vikunja's reply to a change
+ * carries no comments, so the task keeps the ones read with the drawers.
+ */
+function withTask(buckets: Bucket[], saved: Task): Bucket[] {
+  return buckets.map((b) => ({
+    ...b,
+    tasks: b.tasks?.map((t) => (t.id === saved.id ? { ...saved, comments: saved.comments ?? t.comments } : t)) ?? null,
+  }))
+}
+
+let slipCount = 0
+const slip = (kind: Slip['kind'], text: string): Slip => ({ id: ++slipCount, kind, text })
 
 export function useCatalogue(
   client: VikunjaClient,
@@ -85,8 +117,13 @@ export function useCatalogue(
         return { id: p.id, name: p.title, view: { id, default_bucket_id, done_bucket_id } }
       })
       const cabinet = cabinets[0] ?? null
-      const drawers = cabinet ? await readDrawers(client, cabinet, withdrawalCabinetId) : []
-      if (live.current) setState({ status: 'ready', cabinets, withdrawalCabinetId, cabinet, drawers, ...atDrawer(drawers[0]) })
+      const buckets = cabinet ? await client.bucketsWithTasks(cabinet.id, cabinet.view.id) : []
+      if (!live.current) return
+      const empty: CatalogueReady = {
+        status: 'ready', cabinets, withdrawalCabinetId, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null, saving: false, slip: null,
+      }
+      const ready = withBuckets(empty, buckets)
+      setState({ ...ready, ...atDrawer(ready.drawers![0]) })
     })().catch(fail)
     return () => {
       live.current = false
@@ -102,9 +139,15 @@ export function useCatalogue(
       if (state.status !== 'ready') return
       const cabinet = state.cabinets.find((c) => c.id === id)
       if (!cabinet || cabinet.id === state.cabinet?.id) return
-      update((s) => ({ ...s, cabinet, drawers: null, drawerId: null, cardId: null }))
-      readDrawers(client, cabinet, state.withdrawalCabinetId).then(
-        (drawers) => live.current && update((s) => (s.cabinet?.id === id ? { ...s, drawers, ...atDrawer(drawers[0]) } : s)),
+      update((s) => ({ ...s, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null }))
+      client.bucketsWithTasks(cabinet.id, cabinet.view.id).then(
+        (buckets) =>
+          live.current &&
+          update((s) => {
+            if (s.cabinet?.id !== id) return s
+            const ready = withBuckets(s, buckets)
+            return { ...ready, ...atDrawer(ready.drawers![0]) }
+          }),
         fail,
       )
     },
@@ -131,6 +174,45 @@ export function useCatalogue(
   const previous = useCallback(() => move(-1), [move])
   const goTo = useCallback((cardId: number) => update((s) => ({ ...s, cardId })), [update])
 
+  // A slip goes away by itself: a confirmation after 2.8 seconds, an error a little later.
+  const slipShown = state.status === 'ready' ? state.slip : null
+  useEffect(() => {
+    if (!slipShown) return
+    const timer = setTimeout(
+      () => update((s) => (s.slip?.id === slipShown.id ? { ...s, slip: null } : s)),
+      slipShown.kind === 'confirmation' ? CONFIRMATION_MS : ERROR_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [slipShown, update])
+
+  /**
+   * Sends a change of the card on view to Vikunja. The card changes only once Vikunja has accepted
+   * it, and then from the task Vikunja returns; if Vikunja refuses, an error slip shows instead.
+   */
+  const saveCard = useCallback(
+    (changes: TaskChanges, done: string, failed: string) => {
+      if (state.status !== 'ready' || state.saving) return
+      const { card } = onView(state)
+      if (!card) return
+      update((s) => ({ ...s, saving: true }))
+      client.patchTask(card.id, changes).then(
+        (saved) =>
+          live.current &&
+          update((s) => ({ ...(s.buckets ? withBuckets(s, withTask(s.buckets, saved)) : s), saving: false, slip: slip('confirmation', done) })),
+        (error: unknown) => {
+          if (!live.current || onSessionEnded(error)) return
+          update((s) => ({ ...s, saving: false, slip: slip('error', `${failed}: ${failureReason(error)}.`) }))
+        },
+      )
+    },
+    [client, onSessionEnded, state, update],
+  )
+
+  const setPriority = useCallback(
+    (value: number) => saveCard({ priority: value }, `Priority set to ${PRIORITY_NAMES[value]}.`, 'Priority not changed'),
+    [saveCard],
+  )
+
   const loadAttachment = useCallback(
     (ref: AttachmentRef) =>
       client.attachment(ref).catch((error: unknown) => {
@@ -140,5 +222,5 @@ export function useCatalogue(
     [client, onSessionEnded],
   )
 
-  return { state, openCabinet, openDrawer, next, previous, goTo, loadAttachment }
+  return { state, openCabinet, openDrawer, next, previous, goTo, setPriority, loadAttachment }
 }

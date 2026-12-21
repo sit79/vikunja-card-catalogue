@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, tracings, vikunjaAttachment } from './mapping'
+import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, tracings, vikunjaAttachment, failureReason } from './mapping'
+import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
   const kinds: ViewKind[] | null = overrides.kinds === undefined ? ['list', 'kanban'] : overrides.kinds
@@ -44,7 +45,7 @@ describe('toDrawer', () => {
       cards: [{
         id: 142, number: 12, title: 'Replace the seal.', callNumber: 'HOME 12 R63', stamp: { word: 'Shelved', date: '02 SEP 2026' },
         imprint: 'Board › Open, 2026.', description: '<p>Old seal is greying.</p>', tracings: '1. Home. I. Title.',
-        pencilNote: 'wait for the sale', priority: { name: 'High', clip: '#d9822b', doNow: false }, withdrawn: false,
+        pencilNote: 'wait for the sale', priority: { value: 3, name: 'High', clip: '#d9822b', doNow: false }, withdrawn: false,
       }],
     })
   })
@@ -230,18 +231,31 @@ describe('pencilNote', () => {
 
 describe('priorityInfo', () => {
   test.each([
-    [0, 'Unset', null, false],
-    [1, 'Low', null, false],
-    [2, 'Medium', null, false],
-    [3, 'High', '#d9822b', false],
-    [4, 'Urgent', '#c0392b', false],
-    [5, 'DO NOW', '#c0392b', true],
-    [-1, 'Unset', null, false],
-    [6, 'Unset', null, false],
-    [2.5, 'Unset', null, false],
-    [Number.NaN, 'Unset', null, false],
-  ])('%s → %s', (n, name, clip, doNow) => {
-    expect(priorityInfo(n)).toEqual({ name, clip, doNow })
+    [0, 0, 'Unset', null, false],
+    [1, 1, 'Low', null, false],
+    [2, 2, 'Medium', null, false],
+    [3, 3, 'High', '#d9822b', false],
+    [4, 4, 'Urgent', '#c0392b', false],
+    [5, 5, 'DO NOW', '#c0392b', true],
+    [-1, 0, 'Unset', null, false],
+    [6, 0, 'Unset', null, false],
+    [2.5, 0, 'Unset', null, false],
+    [Number.NaN, 0, 'Unset', null, false],
+  ])('%s → %s %s', (n, value, name, clip, doNow) => {
+    expect(priorityInfo(n)).toEqual({ value, name, clip, doNow })
+  })
+})
+
+describe('failureReason', () => {
+  test.each([
+    ['no permission', new VikunjaError(403, 4002, 'Forbidden'), 'you don’t have permission to change this card'],
+    ['a full drawer', new VikunjaError(412, 10003, 'The bucket limit was exceeded'), 'the drawer is full'],
+    ['the card is gone', new VikunjaError(404, 2002, 'The task does not exist.'), 'Vikunja no longer has this card'],
+    ['any other refusal gives Vikunja’s own words', new VikunjaError(400, 2001, 'Invalid task data'), 'Vikunja said: Invalid task data'],
+    ['the network is down', new TypeError('Failed to fetch'), 'Vikunja can’t be reached'],
+    ['anything else', new Error('boom'), 'something went wrong'],
+  ])('%s', (_name, error, expected) => {
+    expect(failureReason(error)).toBe(expected)
   })
 })
 

@@ -74,7 +74,13 @@ function OpenCabinet({ state, catalogue }: { state: CatalogueReady; catalogue: C
           <div className="card-stack">
             <div className="card-behind card-behind-2" aria-hidden="true" />
             <div className="card-behind card-behind-1" aria-hidden="true" />
-            {card ? <CardFront key={card.id} card={card} loadAttachment={catalogue.loadAttachment} /> : <EmptyCard drawerName={drawer.name} />}
+            {card ? <CardFront
+                key={card.id}
+                card={card}
+                loadAttachment={catalogue.loadAttachment}
+                onSetPriority={catalogue.setPriority}
+                saving={state.saving}
+              /> : <EmptyCard drawerName={drawer.name} />}
           </div>
           {card && (
             <div className="card-nav">
@@ -99,6 +105,13 @@ export function CabinetView({ catalogue, onLogout }: Props) {
       {state.status === 'failed' && <p className="status" role="alert">The catalogue could not be loaded from Vikunja.</p>}
       {ready && !ready.cabinet && <p className="status">You have no cabinets yet: no Vikunja project with a kanban view.</p>}
       {ready?.cabinet && <OpenCabinet state={ready} catalogue={catalogue} />}
+      <div className="slip-holder">
+        {ready?.slip && (
+          <p key={ready.slip.id} role={ready.slip.kind === 'error' ? 'alert' : 'status'} className={`slip slip-${ready.slip.kind}`}>
+            {ready.slip.text}
+          </p>
+        )}
+      </div>
     </div>
   )
 }

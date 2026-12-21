@@ -3,7 +3,7 @@
  * nothing about the catalogue. The access token lives only in memory; the refresh token is
  * an HttpOnly cookie that Vikunja sets and the browser sends to the refresh endpoint.
  */
-import type { AttachmentRef, Bucket, Paginated, Project, User } from './types'
+import type { AttachmentRef, Bucket, Paginated, Project, Task, User } from './types'
 
 /** Vikunja's error codes the app reacts to (https://vikunja.io/docs/errors/). */
 export const ErrorCode = {
@@ -48,7 +48,17 @@ export interface VikunjaClient {
   bucketsWithTasks(projectId: number, viewId: number): Promise<Bucket[]>
   /** A task's attachment, e.g. an image in its description. */
   attachment(ref: AttachmentRef): Promise<Blob>
+  /**
+   * Changes some of a task's fields and resolves to the task as Vikunja saved it. Sent as JSON Merge
+   * Patch and never with `X-Vikunja-Format`, so a description is written as HTML.
+   */
+  patchTask(id: number, changes: TaskChanges): Promise<Task>
 }
+
+/** The task fields the catalogue changes. */
+export type TaskChanges = Partial<Pick<Task, 'priority'>>
+
+const MERGE_PATCH = 'application/merge-patch+json'
 
 export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
   let token: string | null = null
@@ -72,7 +82,7 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
   async function send(method: string, path: string, body?: unknown): Promise<Response> {
     const headers: Record<string, string> = {}
     if (token) headers.Authorization = `Bearer ${token}`
-    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    if (body !== undefined) headers['Content-Type'] = method === 'PATCH' ? MERGE_PATCH : 'application/json'
     return fetch(url(path), {
       method,
       headers,
@@ -149,6 +159,7 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
       const result = await call<{ items: Bucket[] | null }>('GET', `/projects/${projectId}/views/${viewId}/buckets/tasks?expand=comment_count&expand=comments`)
       return result.items ?? []
     },
+    patchTask: (id, changes) => call<Task>('PATCH', `/tasks/${id}`, changes),
     attachment: async ({ taskId, attachmentId }) => (await authenticated('GET', `/tasks/${taskId}/attachments/${attachmentId}`)).blob(),
   }
 }
