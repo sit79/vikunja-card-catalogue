@@ -3,7 +3,7 @@
  * No I/O and no React; every rule from docs/decisions.md that can be stated as
  * input → output lives here.
  */
-import type { Bucket, Project, ProjectView } from '../vikunja/types'
+import type { Bucket, Label, Project, ProjectView, Task } from '../vikunja/types'
 import type { Drawer } from './types'
 
 /** The project's kanban view: the one the catalogue shows as drawers. */
@@ -19,11 +19,107 @@ export function isCabinet(project: Project): boolean {
   return project.id > 0 && !project.is_archived && kanbanView(project) !== undefined
 }
 
-/** A kanban bucket becomes a drawer; its tasks become cards numbered by their per-project index. */
-export function toDrawer(bucket: Bucket): Drawer {
+/** A kanban bucket becomes a drawer; its tasks become cards with card number, call number and stamp. */
+export function toDrawer(
+  bucket: Bucket,
+  view: Pick<ProjectView, 'default_bucket_id' | 'done_bucket_id'>,
+  inWithdrawalCabinet: boolean,
+): Drawer {
+  const word = stampWord(bucket, view, inWithdrawalCabinet)
   return {
     id: bucket.id,
     name: bucket.title,
-    cards: (bucket.tasks ?? []).map((t) => ({ id: t.id, number: t.index, title: t.title })),
+    cards: (bucket.tasks ?? []).map((t) => ({
+      id: t.id,
+      number: t.index,
+      title: t.title,
+      callNumber: callNumber(t),
+      stamp: { word, date: stampDate(word, t) },
+    })),
   }
+}
+
+const MAX_SHORT_FORM = 6
+/** The call number prefix of a card with no label. */
+const NO_LABEL = 'GEN'
+
+/** Text of an HTML snippet, one line per block element. */
+function htmlToText(html: string): string {
+  return html
+    .replace(/<\/(p|div|li|h[1-6])>|<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+}
+
+/**
+ * The up-to-six-letter form of a label used in call numbers. A `Call number: XXX` line in the
+ * label's description wins. Otherwise a label of up to six letters is used whole; a longer label
+ * of several words or in CamelCase uses the first letter of each word; any other longer label
+ * keeps its first letter and drops the vowels after it. Always in capitals, never more than six.
+ */
+export function shortForm(label: Pick<Label, 'title' | 'description'>): string {
+  const set = htmlToText(label.description ?? '').match(/^\s*call number:\s*(\S+)/im)
+  if (set) return set[1].replace(/[^\p{L}\p{N}]/gu, '').toUpperCase().slice(0, MAX_SHORT_FORM)
+
+  const words = label.title
+    .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+  const whole = words.join('').toUpperCase()
+  if (whole.length <= MAX_SHORT_FORM) return whole
+  if (words.length > 1) return words.map((w) => w[0]).join('').toUpperCase().slice(0, MAX_SHORT_FORM)
+  return (whole[0] + whole.slice(1).replace(/[AEIOUÄÖÜ]/g, '')).slice(0, MAX_SHORT_FORM)
+}
+
+/** The cutter from the title: its first letter or digit and 10 + (id mod 89), e.g. S58. */
+export function titleCutter(task: Pick<Task, 'id' | 'title'>): string {
+  const first = task.title.match(/[\p{L}\p{N}]/u)?.[0]?.toUpperCase() ?? 'X'
+  return `${first}${10 + (task.id % 89)}`
+}
+
+/** Short form of the first label (or GEN), card number and title cutter, e.g. `AFU 12 S58`. */
+export function callNumber(task: Pick<Task, 'id' | 'index' | 'title' | 'labels'>): string {
+  const first = task.labels?.[0]
+  return `${first ? shortForm(first) : NO_LABEL} ${task.index} ${titleCutter(task)}`
+}
+
+/** The word on a card's stamp, from the drawer it is in. */
+export function stampWord(
+  bucket: Pick<Bucket, 'id' | 'title'>,
+  view: Pick<ProjectView, 'default_bucket_id' | 'done_bucket_id'>,
+  inWithdrawalCabinet: boolean,
+): string {
+  if (inWithdrawalCabinet) return 'Withdrawn'
+  if (bucket.id === view.default_bucket_id) return 'Received'
+  if (bucket.id === view.done_bucket_id) return 'Completed'
+  const name = bucket.title.trim().toLowerCase()
+  if (name === 'open') return 'Shelved'
+  if (name === 'doing') return 'On loan'
+  return bucket.title.toUpperCase()
+}
+
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+
+/** Vikunja's zero time marks a date that was never set. */
+function isSet(date: string | null | undefined): date is string {
+  return !!date && !date.startsWith('0001-')
+}
+
+/** A date as a stamp prints it, e.g. `14 MAR 2026`, in the user's time zone. */
+export function formatStampDate(date: string): string {
+  const d = new Date(date)
+  return `${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
+}
+
+/** The stamp's date: received for Received, completed for Completed, last changed for every other stamp. */
+export function stampDate(word: string, task: Pick<Task, 'created' | 'updated' | 'done_at'>): string {
+  if (word === 'Received') return formatStampDate(task.created)
+  if (word === 'Completed' && isSet(task.done_at)) return formatStampDate(task.done_at)
+  return formatStampDate(task.updated)
+}
+
+/** A card's title as its tab shows it: cut to 20 characters plus "…" when longer than 22. */
+export function tabTitle(title: string): string {
+  return title.length > 22 ? `${title.slice(0, 20)}…` : title
 }

@@ -9,7 +9,7 @@ Decisions for the Vikunja Card Catalogue that go beyond the design spec (`Vikunj
 - **Vikunja:** a self-hosted v2.8.0 instance (single container, SQLite). There is no reverse proxy yet.
 - **Hosting:** the app is served from the same origin as Vikunja. That needs a reverse proxy in front of Vikunja that serves both; it is decided in the hosting ticket.
 - **Board and Dropped** are two separate Vikunja projects, each with a kanban view.
-- **Development token:** a separate, read-only Vikunja API token for this project, stored on the server outside the repo. Claude reads it inside each command and never prints it.
+- **Development token:** a separate Vikunja API token for this project, stored on the server outside the repo. Claude reads it inside each command and never prints it. (Corrected 2026-12-20: the token is not read-only; it has broad permissions. Nothing is written to the real Vikunja without the user's agreement for that step.)
 
 ### No deletions (2026-12-11)
 
@@ -95,6 +95,13 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Stack:** React + Vite + TypeScript, built as a static single-page app; TipTap (official React bindings) for Retype and note editing; Vitest + Testing Library + MSW for tests.
 - **Test seams:** the main seam is the whole app against an in-memory fake Vikunja that speaks `/api/v2` (via MSW) and rejects any DELETE or Markdown write. The second seam is a pure catalogue-mapping module (call numbers, short forms, stamp words and dates, checklist HTML ticking), tested with input/output tables. Tests never touch the real instance.
 - The first version is specified in issue #1.
+
+### Call number details (2026-12-20)
+
+- **Order of the short-form rules:** a `Call number:` line in the label's description wins; then a label of up to 6 letters is used whole, even with several words or in CamelCase (Hi Fi → HIFI, MyPC → MYPC); then a longer label of several words or in CamelCase uses the first letter of each word (CoderDojo → CD, Bathroom repairs → BR); any other longer label keeps its first letter and drops the vowels after it (Amateurfunk → AMTRFN). The `Call number:` line may be written in any case and its value is cut to 6 letters.
+- **Title cutter:** the first letter or digit of the title in capitals, then 10 + (`id` mod 89), as in the prototype (e.g. `S58`); `X` for a title without letters or digits.
+- **Stamp dates** print as `14 MAR 2026`, in the user's time zone. Vikunja's zero time (`0001-01-01…`) means a date was never set; a Completed card without `done_at` falls back to `updated`.
+- **Card tabs** show `#index` and the title, cut to 20 characters plus "…" when it is longer than 22.
 
 ## Open questions
 
