@@ -32,6 +32,8 @@ export interface Card {
   /** e.g. `AFU 12 S58` */
   callNumber: string
   stamp: { word: string; date: string }
+  /** The back's date stamps: received, last changed, completed once set. */
+  dateStamps: { label: string; date: string }[]
   /** e.g. `Board › Open, 2026. Checklist 1/3.` */
   imprint: string
   /** Vikunja's description HTML, as stored (sanitised only when shown). */

@@ -127,6 +127,13 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Done cards keep done when withdrawn** (checked on a test card): Vikunja leaves `done` as it was when a card changes cabinet, so a done card is still done in Dropped. Restoring it to a drawer other than the done drawer clears done; restoring it to the done drawer keeps it.
 - Slips name the cabinet when it changes: "Refiled to Garden › Beds.", "Restored to Board › Open.", "Withdrawn to Dropped." If the cabinet changed but the drawer couldn't: "Restored to Board › Inbox, but not into Open: …".
 
+### The back of the card (2026-12-22)
+
+- **Turning over:** the Turn over button (it reads Front on the back) and, on touch screens, a tap on the card. A mouse click on the card doesn't turn it, and a tap on a control (link, button, field, checkbox) is the control's. Going to another card shows its front.
+- **Notes are read when the back is turned**, all of them, with `comments(taskId)` (Vikunja pages them, 50 a page, oldest first; checked on the real instance). If they can't be read, the back says so and still shows the date stamps.
+- **Room on the back is reckoned in handwritten lines**, not measured, so the split is the same on every screen and testable: about 40 characters a line; a note longer than 4 lines collapses with "read more" and counts as 4; each note takes one more line for its date. The back holds 8 lines of notes (it also holds the date stamps), each continuation card 14. A note always goes on a card, however long.
+- **Notes are shown as their HTML**, sanitised like the description; checklists in notes are read-only.
+
 ## Open questions
 
 - **Repeating cards and the done drawer:** Vikunja treats a repeating task refiled into the done drawer differently: it moves its dates on, leaves it not done and puts it back in the default drawer. The catalogue reads the drawers again after a refile, so it shows what Vikunja did, but the slip would still say "Refiled to Done." Decide the slip for that case when it comes up; the fake doesn't model repeating tasks yet.

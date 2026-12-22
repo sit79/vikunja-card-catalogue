@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor } from './mapping'
+import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongNote, notePages } from './mapping'
 import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -44,6 +44,7 @@ describe('toDrawer', () => {
       name: 'Open',
       cards: [{
         id: 142, number: 12, title: 'Replace the seal.', callNumber: 'HOME 12 R63', stamp: { word: 'Shelved', date: '02 SEP 2026' },
+        dateStamps: [{ label: 'Received', date: '14 MAR 2026' }, { label: 'Last changed', date: '02 SEP 2026' }],
         imprint: 'Board › Open, 2026.', description: '<p>Old seal is greying.</p>', tracings: '1. Home. I. Title.',
         pencilNote: 'wait for the sale', priority: { value: 3, name: 'High', clip: '#d9822b', doNow: false }, withdrawn: false,
       }],
@@ -459,5 +460,53 @@ describe('cardAfterRefile', () => {
     ['the only card: the drawer is empty', cards(10), 10, null],
   ])('%s', (_name, drawerCards, refiled, expected) => {
     expect(cardAfterRefile(drawerCards, refiled)).toBe(expected)
+  })
+})
+
+describe('dateStamps', () => {
+  const task = { created: '2026-03-14T12:00:00Z', updated: '2026-09-02T12:00:00Z', done_at: '0001-01-01T00:00:00Z' }
+  test.each([
+    ['received and last changed, no completed while done_at is unset', task, [
+      { label: 'Received', date: '14 MAR 2026' },
+      { label: 'Last changed', date: '02 SEP 2026' },
+    ]],
+    ['completed too, once done_at is set', { ...task, done_at: '2026-11-30T12:00:00Z' }, [
+      { label: 'Received', date: '14 MAR 2026' },
+      { label: 'Last changed', date: '02 SEP 2026' },
+      { label: 'Completed', date: '30 NOV 2026' },
+    ]],
+  ])('%s', (_, t, expected) => {
+    expect(dateStamps(t)).toEqual(expected)
+  })
+})
+
+describe('isLongNote', () => {
+  const words = (n: number) => Array.from({ length: n }, () => 'abcd').join(' ')
+  test.each([
+    ['one short line', '<p>check the photos folder twice</p>', false],
+    ['four short paragraphs fill four lines', '<p>one</p><p>two</p><p>three</p><p>four</p>', false],
+    ['five short paragraphs are long', '<p>one</p><p>two</p><p>three</p><p>four</p><p>five</p>', true],
+    ['160 characters wrap to four lines', `<p>${words(32)}</p>`, false],
+    ['200 characters wrap to five lines', `<p>${words(40)}</p>`, true],
+    ['line breaks count as lines', '<p>a<br>b<br>c<br>d<br>e</p>', true],
+    ['an empty note', '', false],
+  ])('%s', (_, html, expected) => {
+    expect(isLongNote(html)).toBe(expected)
+  })
+})
+
+describe('notePages', () => {
+  const note = (id: number, comment = '<p>short</p>') => ({ id, comment, created: `2026-01-${String(id).padStart(2, '0')}T12:00:00Z` })
+  const long = (id: number) => note(id, '<p>1</p><p>2</p><p>3</p><p>4</p><p>5</p><p>6</p>')
+  const ids = (pages: { id: number }[][]) => pages.map((p) => p.map((n) => n.id))
+  test.each([
+    ['no notes: one back card, empty', [], [[]]],
+    ['a few short notes fit on the back, newest first', [note(1), note(2), note(3)], [[3, 2, 1]]],
+    ['the back holds four short notes, the next go on a continuation card', [1, 2, 3, 4, 5].map((i) => note(i)), [[5, 4, 3, 2], [1]]],
+    ['a continuation card holds seven short notes', Array.from({ length: 12 }, (_, i) => note(i + 1)), [[12, 11, 10, 9], [8, 7, 6, 5, 4, 3, 2], [1]]],
+    ['a long note counts as collapsed: one on the back with a short one, then more', [note(1), long(2), note(3), long(4)], [[4, 3], [2, 1]]],
+    ['the order comes from the dates, not the order Vikunja sent', [note(3), note(1), note(2)], [[3, 2, 1]]],
+  ])('%s', (_, notes, expected) => {
+    expect(ids(notePages(notes))).toEqual(expected)
   })
 })

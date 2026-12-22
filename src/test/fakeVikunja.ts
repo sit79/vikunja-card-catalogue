@@ -395,6 +395,19 @@ class FakeVikunja {
         return reply()
       })),
 
+      // A task's comments, oldest first, paged as Vikunja 2.8 pages them (checked: 50 a page by default).
+      http.get(`${BASE}/tasks/:task/comments`, withUser((user, { request, params }) => {
+        const task = this.tasks.find((t) => t.id === Number(params.task))
+        const project = this.projects.find((p) => p.id === task?.project_id)
+        if (!task || !project || !this.canSee(user, project)) return problem(404, 2002, 'The task does not exist.')
+        const url = new URL(request.url)
+        const page = Number(url.searchParams.get('page') ?? 1)
+        const perPage = Number(url.searchParams.get('per_page') ?? 50)
+        const all = [...task.comments].sort((a, b) => Date.parse(a.created) - Date.parse(b.created))
+        const items = all.slice((page - 1) * perPage, page * perPage).map((c) => this.commentJson(c))
+        return HttpResponse.json({ items, page, per_page: perPage, total: all.length, total_pages: Math.max(1, Math.ceil(all.length / perPage)) })
+      })),
+
       http.get(`${BASE}/tasks/:task/attachments/:attachment`, withUser((user, { params }) => {
         const a = this.attachments.find((x) => x.id === Number(params.attachment) && x.taskId === Number(params.task))
         const task = this.tasks.find((t) => t.id === a?.taskId)

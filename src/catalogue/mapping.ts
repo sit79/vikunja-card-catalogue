@@ -38,6 +38,7 @@ export function toDrawer(
       title: t.title,
       callNumber: callNumber(t),
       stamp: { word, date: stampDate(word, t) },
+      dateStamps: dateStamps(t),
       imprint: imprint(cabinet.name, bucket.title, t.created, description),
       description,
       tracings: tracings(t.labels ?? []),
@@ -295,4 +296,57 @@ export function cardAfterRefile(cards: { id: number }[], refiledId: number): num
   const i = cards.findIndex((c) => c.id === refiledId)
   const rest = cards.filter((c) => c.id !== refiledId)
   return rest[Math.min(Math.max(i, 0), rest.length - 1)]?.id ?? null
+}
+
+/** The date stamps on the back: received, last changed and, once set, completed. */
+export function dateStamps(task: Pick<Task, 'created' | 'updated' | 'done_at'>): { label: string; date: string }[] {
+  return [
+    { label: 'Received', date: formatStampDate(task.created) },
+    { label: 'Last changed', date: formatStampDate(task.updated) },
+    ...(isSet(task.done_at) ? [{ label: 'Completed', date: formatStampDate(task.done_at) }] : []),
+  ]
+}
+
+/**
+ * How the back's room is reckoned, in handwritten lines (an estimate: the catalogue can't measure
+ * text in advance, and the split has to stay the same on every screen).
+ */
+const NOTE_CHARS_PER_LINE = 40
+/** A note longer than this collapses with "read more". */
+const NOTE_LINES_SHOWN = 4
+/** The first back card also holds the date stamps; continuation cards hold only notes. */
+const FIRST_CARD_LINES = 8
+const CONTINUATION_CARD_LINES = 14
+
+function noteLines(html: string): number {
+  return htmlToText(html)
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .reduce((sum, l) => sum + Math.ceil(l.length / NOTE_CHARS_PER_LINE), 0)
+}
+
+/** A note too long to show whole on the back: it collapses with "read more". */
+export function isLongNote(html: string): boolean {
+  return noteLines(html) > NOTE_LINES_SHOWN
+}
+
+/**
+ * The pencil notes, newest first, split over the back and its continuation cards: each card holds
+ * as many notes as fit, a long note counting as collapsed, plus a line for each note's date.
+ */
+export function notePages<N extends Pick<Comment, 'comment' | 'created'>>(notes: N[]): N[][] {
+  const newestFirst = [...notes].sort((a, b) => Date.parse(b.created) - Date.parse(a.created))
+  const pages: N[][] = [[]]
+  let room = FIRST_CARD_LINES
+  for (const note of newestFirst) {
+    const cost = Math.min(noteLines(note.comment), NOTE_LINES_SHOWN) + 1
+    if (cost > room && pages[pages.length - 1].length > 0) {
+      pages.push([])
+      room = CONTINUATION_CARD_LINES
+    }
+    pages[pages.length - 1].push(note)
+    room -= cost
+  }
+  return pages
 }

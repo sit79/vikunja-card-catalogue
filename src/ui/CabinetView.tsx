@@ -1,4 +1,6 @@
 import { filingCabinets, onView, type Catalogue, type CatalogueReady } from '../catalogue/store'
+import { useRef, useState } from 'react'
+import { CardBack } from './CardBack'
 import { CardFront, EmptyCard } from './CardFront'
 import { CardTabs } from './CardTabs'
 import { FilePanel } from './FilePanel'
@@ -9,6 +11,33 @@ interface Props {
 }
 
 const cardCount = (n: number) => (n === 1 ? '1 card' : `${n} cards`)
+
+/** A tap on these never turns the card over. */
+const CONTROLS = 'a, button, input, select, option, textarea, label, summary, [role="button"]'
+/** A touch that moves further than this is a drag, not a tap. */
+const TAP_SLOP = 10
+
+/**
+ * A tap with a finger on the card turns it over (on a desk, the Turn over button does). Taps on the
+ * card's controls are theirs.
+ */
+function useTapToTurn(turn: () => void) {
+  const start = useRef<{ x: number; y: number } | null>(null)
+  return {
+    onPointerDown(event: React.PointerEvent) {
+      const target = event.target as Element
+      start.current = event.pointerType === 'touch' && target.closest('article') && !target.closest(CONTROLS) ? { x: event.clientX, y: event.clientY } : null
+    },
+    onPointerUp(event: React.PointerEvent) {
+      const from = start.current
+      start.current = null
+      if (from && Math.abs(event.clientX - from.x) < TAP_SLOP && Math.abs(event.clientY - from.y) < TAP_SLOP) turn()
+    },
+    onPointerCancel() {
+      start.current = null
+    },
+  }
+}
 
 function Header({ state, catalogue, onLogout }: { state: CatalogueReady | null; catalogue: Catalogue; onLogout(): void }) {
   const { drawer, position } = state ? onView(state) : { drawer: null, position: 0 }
@@ -53,6 +82,11 @@ function Header({ state, catalogue, onLogout }: { state: CatalogueReady | null; 
 /** The open cabinet: drawer fronts, the open drawer's card tabs, the card on view and the buttons to browse. */
 function OpenCabinet({ state, catalogue }: { state: CatalogueReady; catalogue: Catalogue }) {
   const { drawer, card } = onView(state)
+  // The card that is turned over, if any: going to another card shows its front.
+  const [turnedId, setTurnedId] = useState<number | null>(null)
+  const turned = card !== null && turnedId === card.id
+  const turn = () => setTurnedId(turned ? null : (card?.id ?? null))
+  const tap = useTapToTurn(turn)
   if (!state.drawers) return <p className="status" role="status">Opening the cabinet…</p>
   return (
     <>
@@ -75,10 +109,12 @@ function OpenCabinet({ state, catalogue }: { state: CatalogueReady; catalogue: C
           <CardTabs cards={drawer.cards} current={card?.id ?? null} onPick={catalogue.goTo} />
           <div className="desk">
             <div className="card-column">
-              <div className="card-stack">
+              <div className="card-stack" {...tap}>
                 <div className="card-behind card-behind-2" aria-hidden="true" />
                 <div className="card-behind card-behind-1" aria-hidden="true" />
-                {card ? (
+                {card && turned ? (
+                  <CardBack key={card.id} card={card} loadNotes={catalogue.loadNotes} loadAttachment={catalogue.loadAttachment} />
+                ) : card ? (
                   <CardFront
                     key={card.id}
                     card={card}
@@ -94,6 +130,7 @@ function OpenCabinet({ state, catalogue }: { state: CatalogueReady; catalogue: C
               {card && (
                 <div className="card-nav">
                   <button type="button" className="btn" aria-label="Previous card" onClick={catalogue.previous}>‹ Previous</button>
+                  <button type="button" className="btn" onClick={turn}>{turned ? 'Front' : 'Turn over'}</button>
                   <button type="button" className="btn" aria-label="Next card" onClick={catalogue.next}>Next ›</button>
                 </div>
               )}
