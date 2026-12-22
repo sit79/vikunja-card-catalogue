@@ -47,21 +47,22 @@ function sanitiseDescription(html: string): string {
 interface Props {
   html: string
   loadAttachment: LoadAttachment
-  /** Ticks or unticks a checklist item, by its position among all items and its text. */
-  onToggleItem(index: number, text: string): void
+  /** Ticks or unticks a checklist item, by its position among all items and its text; without it the boxes are read-only. */
+  onToggleItem?(index: number, text: string): void
   /** A change is on its way to Vikunja: the boxes wait. */
-  saving: boolean
+  saving?: boolean
+  className?: string
 }
 
-/** A card's description, with its formatting, checklists and images. */
-export function Description({ html, loadAttachment, onToggleItem, saving }: Props) {
+/** A card's description (or a pencil note), with its formatting, checklists and images. */
+export function Description({ html, loadAttachment, onToggleItem, saving = false, className = 'description' }: Props) {
   const safe = useMemo(() => sanitiseDescription(html), [html])
   const box = useRef<HTMLDivElement>(null)
 
   // The boxes wait while a change is saved; they are disabled in place, so the description isn't redrawn.
   useEffect(() => {
-    box.current?.querySelectorAll('input.tick').forEach((input) => input.toggleAttribute('disabled', saving))
-  }, [safe, saving])
+    box.current?.querySelectorAll('input.tick').forEach((input) => input.toggleAttribute('disabled', saving || !onToggleItem))
+  }, [safe, saving, onToggleItem])
 
   useEffect(() => {
     const urls: string[] = []
@@ -92,12 +93,12 @@ export function Description({ html, loadAttachment, onToggleItem, saving }: Prop
     const target = event.target as Element
     const li = target.closest(TASK_ITEM)
     // The innermost item: a click in a nested item ticks that one, not its parent.
-    if (!li || target.closest('a') || !box.current) return
+    if (!onToggleItem || !li || target.closest('a') || !box.current) return
     // The box stays as it is: it changes only when the card comes back from Vikunja (the store ignores clicks while saving).
     event.preventDefault()
     onToggleItem([...box.current.querySelectorAll(TASK_ITEM)].indexOf(li), checklistItem(li).text)
   }
 
   if (!safe.trim()) return null
-  return <div ref={box} className="description" onClick={onClick} dangerouslySetInnerHTML={{ __html: safe }} />
+  return <div ref={box} className={className} onClick={onClick} dangerouslySetInnerHTML={{ __html: safe }} />
 }

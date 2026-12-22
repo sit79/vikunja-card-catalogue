@@ -3,7 +3,7 @@
  * nothing about the catalogue. The access token lives only in memory; the refresh token is
  * an HttpOnly cookie that Vikunja sets and the browser sends to the refresh endpoint.
  */
-import type { AttachmentRef, Bucket, Paginated, Project, Task, User } from './types'
+import type { AttachmentRef, Bucket, Comment, Paginated, Project, Task, User } from './types'
 
 /** Vikunja's error codes the app reacts to (https://vikunja.io/docs/errors/). */
 export const ErrorCode = {
@@ -48,6 +48,8 @@ export interface VikunjaClient {
   bucketsWithTasks(projectId: number, viewId: number): Promise<Bucket[]>
   /** The buckets of a kanban view, without their tasks. */
   buckets(projectId: number, viewId: number): Promise<Omit<Bucket, 'tasks'>[]>
+  /** All of a task's comments, oldest first (Vikunja pages them). */
+  comments(taskId: number): Promise<Comment[]>
   /** A task's attachment, e.g. an image in its description. */
   attachment(ref: AttachmentRef): Promise<Blob>
   /**
@@ -172,6 +174,7 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
       await call('PUT', `/projects/${projectId}/views/${viewId}/buckets/${bucketId}/tasks`, { task_id: taskId })
     },
     patchTask: (id, changes) => call<Task>('PATCH', `/tasks/${id}`, changes, MERGE_PATCH),
+    comments: (taskId) => paginate<Comment>(`/tasks/${taskId}/comments`),
     attachment: async ({ taskId, attachmentId }) => (await authenticated('GET', `/tasks/${taskId}/attachments/${attachmentId}`)).blob(),
   }
 }

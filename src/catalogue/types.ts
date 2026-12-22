@@ -23,6 +23,22 @@ export interface CabinetWithDrawers {
   drawers: { id: number; name: string }[]
 }
 
+/** One of the back's date stamps, e.g. Received 14 MAR 2026. */
+export interface DateStamp {
+  label: string
+  date: string
+}
+
+/** A pencil note: a Vikunja comment, handwritten on the back with its author and date. */
+export interface PencilNote {
+  id: number
+  /** The comment's HTML, as stored. */
+  html: string
+  created: string
+  /** Who wrote it: their display name, or their username. */
+  author: string
+}
+
 export interface Card {
   /** Vikunja's global task id: how the app identifies a card. */
   id: number
@@ -32,6 +48,8 @@ export interface Card {
   /** e.g. `AFU 12 S58` */
   callNumber: string
   stamp: { word: string; date: string }
+  /** The back's date stamps: received, last changed, completed once set. */
+  dateStamps: DateStamp[]
   /** e.g. `Board › Open, 2026. Checklist 1/3.` */
   imprint: string
   /** Vikunja's description HTML, as stored (sanitised only when shown). */

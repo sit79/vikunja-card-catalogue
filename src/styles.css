@@ -172,3 +172,28 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
   .drawers { gap: 6px; }
   .drw { min-height: 52px; }
 }
+
+/* The back: "Card #index", the date stamps and the pencil notes, with continuation cards behind */
+.card-back { display: flex; flex-direction: column; gap: 0; padding-bottom: 18px; max-height: max(440px, calc(100dvh - 250px)); }
+/* The 3D flip, only while the card is being turned over; if the estimate runs over, the back scrolls inside the card. */
+.card-stack.turning > .card-face { animation: turnOver .28s ease-out; }
+@keyframes turnOver { from { transform: perspective(900px) rotateY(88deg); } to { transform: perspective(900px) rotateY(0); } }
+@media (prefers-reduced-motion: reduce) { .card-stack.turning > .card-face { animation: none; } }
+.back-title { margin: 0; font-family: var(--typewriter); font-weight: 400; font-size: 15px; line-height: 22px; letter-spacing: 0.08em; text-transform: uppercase; }
+.date-stamps { list-style: none; margin: 22px 0 0; padding: 0; display: flex; flex-direction: column; }
+.date-stamps li { display: flex; gap: 10px; }
+.date-stamp-label { flex: 0 0 120px; }
+.date-stamp-date { color: var(--stamp-ink); letter-spacing: 0.04em; transform: rotate(-2deg); opacity: 0.85; text-transform: uppercase; }
+.card-back .back-heading { margin: 22px 0; letter-spacing: 0.08em; text-transform: uppercase; }
+.back-status { color: #5d5850; }
+.no-notes { color: #6b665d; }
+.pencil-notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 22px; }
+.pencil-note { display: flex; flex-direction: column; align-items: flex-start; }
+.pencil-note-text.description { margin: 0; padding: 0; text-indent: 0; }
+.pencil-note-text { font-family: var(--pencil); font-size: 24px; line-height: 22px; color: #48453f; overflow-wrap: anywhere; }
+.pencil-note-text p, .pencil-note-text.description p { margin: 0; text-indent: 0; }
+.pencil-note-collapsed .pencil-note-text { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.pencil-note-signature { font-size: 12px; line-height: 22px; color: #5d5850; }
+.read-more { min-height: 44px; padding: 0; background: none; border: none; font-family: var(--typewriter); font-size: 13px; color: #2d4f7c; text-decoration: underline; cursor: pointer; }
+.continuation-nav { margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 13px; letter-spacing: 0.06em; }
+.btn-small { min-width: 44px; padding: 0 10px; }

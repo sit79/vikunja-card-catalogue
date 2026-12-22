@@ -4,7 +4,7 @@
  * input → output lives here.
  */
 import type { AttachmentRef, Bucket, Comment, Label, Project, ProjectView, Task } from '../vikunja/types'
-import type { Cabinet, Drawer, Priority, CabinetWithDrawers, Place } from './types'
+import type { Cabinet, CabinetWithDrawers, DateStamp, Drawer, PencilNote, Place, Priority } from './types'
 import { VikunjaError } from '../vikunja/client'
 
 /** The project's kanban view: the one the catalogue shows as drawers. */
@@ -38,6 +38,7 @@ export function toDrawer(
       title: t.title,
       callNumber: callNumber(t),
       stamp: { word, date: stampDate(word, t) },
+      dateStamps: dateStamps(t),
       imprint: imprint(cabinet.name, bucket.title, t.created, description),
       description,
       tracings: tracings(t.labels ?? []),
@@ -295,4 +296,62 @@ export function cardAfterRefile(cards: { id: number }[], refiledId: number): num
   const i = cards.findIndex((c) => c.id === refiledId)
   const rest = cards.filter((c) => c.id !== refiledId)
   return rest[Math.min(Math.max(i, 0), rest.length - 1)]?.id ?? null
+}
+
+/** The date stamps on the back: received, last changed and, once set, completed. */
+export function dateStamps(task: Pick<Task, 'created' | 'updated' | 'done_at'>): DateStamp[] {
+  return [
+    { label: 'Received', date: formatStampDate(task.created) },
+    { label: 'Last changed', date: formatStampDate(task.updated) },
+    ...(isSet(task.done_at) ? [{ label: 'Completed', date: formatStampDate(task.done_at) }] : []),
+  ]
+}
+
+/** A Vikunja comment as a pencil note. */
+export function toPencilNote(comment: Comment): PencilNote {
+  return { id: comment.id, html: comment.comment, created: comment.created, author: comment.author.name || comment.author.username }
+}
+
+/**
+ * How the back's room is reckoned, in handwritten lines (an estimate: the catalogue can't measure
+ * text in advance, and the split has to stay the same on every screen).
+ */
+const PENCIL_CHARS_PER_LINE = 40
+/** A pencil note longer than this collapses with "read more". */
+const PENCIL_NOTE_LINES_SHOWN = 4
+/** The back also holds the date stamps; continuation cards hold only pencil notes. */
+const BACK_LINES = 8
+const CONTINUATION_CARD_LINES = 14
+
+function handwrittenLines(html: string): number {
+  return htmlToText(html)
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .reduce((sum, l) => sum + Math.ceil(l.length / PENCIL_CHARS_PER_LINE), 0)
+}
+
+/** A pencil note too long to show whole on the back: it collapses with "read more". */
+export function isLongPencilNote(html: string): boolean {
+  return handwrittenLines(html) > PENCIL_NOTE_LINES_SHOWN
+}
+
+/**
+ * The pencil notes, newest first, split over the back and its continuation cards: each card holds
+ * as many as fit, a long one counting as collapsed, plus a line for each one's signature.
+ */
+export function continuationCards<N extends Pick<PencilNote, 'html' | 'created'>>(notes: N[]): N[][] {
+  const newestFirst = [...notes].sort((a, b) => Date.parse(b.created) - Date.parse(a.created))
+  const cards: N[][] = [[]]
+  let room = BACK_LINES
+  for (const note of newestFirst) {
+    const lines = Math.min(handwrittenLines(note.html), PENCIL_NOTE_LINES_SHOWN) + 1
+    if (lines > room && cards[cards.length - 1].length > 0) {
+      cards.push([])
+      room = CONTINUATION_CARD_LINES
+    }
+    cards[cards.length - 1].push(note)
+    room -= lines
+  }
+  return cards
 }

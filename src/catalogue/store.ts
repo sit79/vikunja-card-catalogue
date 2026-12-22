@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SessionEndedError, type TaskChanges, type VikunjaClient } from '../vikunja/client'
 import type { AttachmentRef, Bucket, Task } from '../vikunja/types'
-import { cardAfterRefile, checklist, failureReason, isCabinet, kanbanView, PRIORITY_NAMES, toDrawer, toggleChecklistItem as withItemToggled } from './mapping'
-import type { Cabinet, CabinetWithDrawers, Card, Drawer, Place } from './types'
+import { cardAfterRefile, checklist, failureReason, isCabinet, kanbanView, PRIORITY_NAMES, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote } from './mapping'
+import type { Cabinet, CabinetWithDrawers, Card, Drawer, PencilNote, Place } from './types'
 
 export interface CatalogueReady {
   status: 'ready'
@@ -59,6 +59,8 @@ export interface Catalogue {
    */
   toggleChecklistItem(index: number, text: string): void
   loadAttachment: LoadAttachment
+  /** Reads all pencil notes of a card. */
+  loadPencilNotes(cardId: number): Promise<PencilNote[]>
 }
 
 /** Downloads a card's attachment, such as an image in its description. */
@@ -375,14 +377,22 @@ export function useCatalogue(
     [saveCard, state, update],
   )
 
-  const loadAttachment = useCallback(
-    (ref: AttachmentRef) =>
-      client.attachment(ref).catch((error: unknown) => {
+  /** A read for the screen to show: if it fails because the session ended, the user is sent to log in. */
+  const reading = useCallback(
+    <T,>(read: Promise<T>) =>
+      read.catch((error: unknown) => {
         onSessionEnded(error)
         throw error
       }),
-    [client, onSessionEnded],
+    [onSessionEnded],
   )
 
-  return { state, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, loadAttachment }
+  const loadAttachment = useCallback((ref: AttachmentRef) => reading(client.attachment(ref)), [client, reading])
+
+  const loadPencilNotes = useCallback(
+    async (cardId: number) => (await reading(client.comments(cardId))).map(toPencilNote),
+    [client, reading],
+  )
+
+  return { state, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, loadAttachment, loadPencilNotes }
 }
