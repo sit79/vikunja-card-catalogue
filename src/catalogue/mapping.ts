@@ -215,6 +215,17 @@ export function typedPencilNote(text: string): string {
   return text.trim() && paragraph(text.trim())
 }
 
+/** A pencil note's new HTML after editing: a crossed-out one is edited without its line, and gets it back. */
+export function editedPencilNote(stored: string, typed: string): string {
+  return isCrossedOut(stored) ? crossOut(typed) : typed
+}
+
+/** Whether a pencil note would say nothing: no text, and nothing that shows without text (an image or a mention). */
+export function isEmptyPencilNote(html: string): boolean {
+  const { body } = new DOMParser().parseFromString(html, 'text/html')
+  return !body.textContent?.trim() && !body.querySelector('img, mention-user')
+}
+
 const MAX_QUOTE = 60
 
 /** The opening of a reply: a short quote of the pencil note it answers. */
@@ -270,10 +281,10 @@ export function imageAddress(dataSrc: string | null, src: string | null): string
   return dataSrc ?? src ?? ''
 }
 
-/** The card was changed in Vikunja since the catalogue read it, so saving would overwrite that change. */
+/** The card (or the pencil note) was changed in Vikunja since the catalogue read it, so saving would overwrite that change. */
 export class ChangedMeanwhileError extends Error {
   constructor() {
-    super('The card was changed meanwhile.')
+    super('It was changed in Vikunja meanwhile.')
     this.name = 'ChangedMeanwhileError'
   }
 }

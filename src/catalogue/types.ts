@@ -37,7 +37,7 @@ export interface PencilNote {
   created: string
   /** Who wrote it: their display name, or their username. */
   author: string
-  /** The user wrote it: they can cross it out; pencil notes by others they can reply to. */
+  /** The user wrote it: they can edit it and cross it out; pencil notes by others they can reply to. */
   own: boolean
 }
 

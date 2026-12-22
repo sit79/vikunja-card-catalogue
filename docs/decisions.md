@@ -156,6 +156,14 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Keys:** Heading makes a second-level heading, or a paragraph again (`# ` to `###### ` give the other levels). Link opens a field for the address; `https://` is added when no scheme is typed, and an empty address takes the link off, and a kind of address the editor can't keep is refused. As in Vikunja, only full addresses (`https://…`) become links by themselves. Code is for text within a line; three backticks start a block.
 - **Attached images:** Vikunja's editor stores them with their address in `data-src` and `src="#"`; the front, the back and the Retype view all read `data-src` first. Images stored inside the HTML (`data:`) are kept, which Vikunja's own editor doesn't do.
 
+### Editing pencil notes (2026-12-23)
+
+- **Edit** puts the pencil note in the typewriter, in place of the back: the same editor as Retype, with Cancel and "Save pencil note". Everything that would take the card away waits, as while retyping. Afterwards the back returns at the same continuation card.
+- **A crossed-out pencil note stays crossed out:** it is edited without its line, and saving puts the line back around the whole of it.
+- **An emptied pencil note isn't saved;** the error slip points to Cross out. An image or a mention alone counts as something.
+- **Unchanged** works as in Retype: nothing is sent and no slip shows.
+- **A change made elsewhere isn't overwritten:** saving first reads the pencil note again. If it has changed since the back was turned, nothing is sent, an error slip says so, and what was typed stays.
+
 ## Open questions
 
 - **Repeating cards and the done drawer:** Vikunja treats a repeating task refiled into the done drawer differently: it moves its dates on, leaves it not done and puts it back in the default drawer. The catalogue reads the drawers again after a refile, so it shows what Vikunja did, but the slip would still say "Refiled to Done." Decide the slip for that case when it comes up; the fake doesn't model repeating tasks yet.

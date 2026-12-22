@@ -80,6 +80,9 @@ Refile a withdrawn card out of the withdrawal cabinet into any other cabinet's d
 Strike a whole pencil note through, the catalogue's way of taking a note back. Uncross removes the line.
 _Avoid_: delete, erase
 
+**Edit**:
+Change what one of the user's own pencil notes says. Pencil notes by others are replied to instead.
+
 **Retype**:
 Edit a card's title and description.
 _Avoid_: edit

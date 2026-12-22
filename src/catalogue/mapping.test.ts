@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, retypedFields, linkAddress, imageAddress, ChangedMeanwhileError } from './mapping'
+import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, linkAddress, imageAddress, ChangedMeanwhileError } from './mapping'
 import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -575,6 +575,29 @@ describe('typedPencilNote', () => {
     ['nothing typed', '   ', ''],
   ])('%s', (_, text, html) => {
     expect(typedPencilNote(text)).toBe(html)
+  })
+})
+
+describe('editedPencilNote', () => {
+  test.each([
+    ['a pencil note', '<p>a</p>', '<p>b</p>', '<p>b</p>'],
+    ['a crossed-out pencil note stays crossed out', '<s><p>a</p></s>', '<p>b</p>', '<s><p>b</p></s>'],
+    ['a strike-through inside is not crossing out', '<p><s>a</s></p>', '<p><s>a</s> b</p>', '<p><s>a</s> b</p>'],
+  ])('%s', (_, stored, typed, html) => {
+    expect(editedPencilNote(stored, typed)).toBe(html)
+  })
+})
+
+describe('isEmptyPencilNote', () => {
+  test.each([
+    ['nothing', '', true],
+    ['an empty line', '<p></p>', true],
+    ['only spaces and line breaks', '<p> &nbsp;<br></p><ul><li><p></p></li></ul>', true],
+    ['text', '<p>a</p>', false],
+    ['only an image', '<img src="https://example.org/a.png">', false],
+    ['only a mention', '<p><mention-user data-id="ada" data-label="Ada"></mention-user></p>', false],
+  ])('%s', (_, html, empty) => {
+    expect(isEmptyPencilNote(html)).toBe(empty)
   })
 })
 

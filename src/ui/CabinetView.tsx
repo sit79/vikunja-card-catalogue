@@ -1,10 +1,14 @@
 import { filingCabinets, onView, type Catalogue, type CatalogueReady } from '../catalogue/store'
+import type { PencilNote } from '../catalogue/types'
 import { useRef, useState } from 'react'
 import { CardBack, NO_DRAFT, type PencilNoteDraft } from './CardBack'
 import { CardFront, EmptyCard } from './CardFront'
 import { CardTabs } from './CardTabs'
 import { FilePanel } from './FilePanel'
 import { RetypeCard } from './RetypeCard'
+
+/** What is in the typewriter: the card on view (the Retype view), one of its pencil notes, or nothing. */
+type InTypewriter = 'card' | PencilNote | null
 
 interface Props {
   catalogue: Catalogue
@@ -40,7 +44,7 @@ function useTapToTurn(turn: () => void) {
   }
 }
 
-function Header({ state, catalogue, retyping, onLogout }: { state: CatalogueReady | null; catalogue: Catalogue; retyping: boolean; onLogout(): void }) {
+function Header({ state, catalogue, typing, onLogout }: { state: CatalogueReady | null; catalogue: Catalogue; typing: boolean; onLogout(): void }) {
   const { drawer, position } = state ? onView(state) : { drawer: null, position: 0 }
   const n = drawer?.cards.length ?? 0
   return (
@@ -66,7 +70,7 @@ function Header({ state, catalogue, retyping, onLogout }: { state: CatalogueRead
                 type="button"
                 className={c.id === state.cabinet?.id ? 'seg seg-current' : 'seg'}
                 aria-pressed={c.id === state.cabinet?.id}
-                disabled={state.saving || retyping}
+                disabled={state.saving || typing}
                 onClick={() => catalogue.openCabinet(c.id)}
               >
                 {c.name}
@@ -81,13 +85,14 @@ function Header({ state, catalogue, retyping, onLogout }: { state: CatalogueRead
 }
 
 /** The open cabinet: drawer fronts, the open drawer's card tabs, the card on view and the buttons to browse. */
-function OpenCabinet({ state, catalogue, retyping, onRetyping }: {
+function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
   state: CatalogueReady
   catalogue: Catalogue
-  /** The card on view is in the typewriter: everything that would take it away waits until it is saved or cancelled. */
-  retyping: boolean
-  onRetyping(retyping: boolean): void
+  /** While something is in the typewriter, everything that would take it away waits until it is saved or cancelled. */
+  inTypewriter: InTypewriter
+  onTypewriter(inTypewriter: InTypewriter): void
 }) {
+  const typing = inTypewriter !== null
   const { drawer, card } = onView(state)
   // The card that is turned over, if any: going to another card shows its front.
   const [turnedId, setTurnedId] = useState<number | null>(null)
@@ -100,7 +105,7 @@ function OpenCabinet({ state, catalogue, retyping, onRetyping }: {
   }
   // Pencil notes being typed, by card: kept here so that turning the card doesn't lose one.
   const [drafts, setDrafts] = useState<Record<number, PencilNoteDraft>>({})
-  const tap = useTapToTurn(() => !retyping && turn())
+  const tap = useTapToTurn(() => !typing && turn())
   if (!state.drawers) return <p className="status" role="status">Opening the cabinet…</p>
   return (
     <>
@@ -111,7 +116,7 @@ function OpenCabinet({ state, catalogue, retyping, onRetyping }: {
             type="button"
             className={d.id === drawer?.id ? 'drw drw-open' : 'drw'}
             aria-current={d.id === drawer?.id ? 'true' : undefined}
-            disabled={retyping}
+            disabled={typing}
             onClick={() => catalogue.openDrawer(d.id)}
           >
             <span className="drw-label">{d.name}</span>
@@ -121,19 +126,19 @@ function OpenCabinet({ state, catalogue, retyping, onRetyping }: {
       </nav>
       {drawer && (
         <>
-          <CardTabs cards={drawer.cards} current={card?.id ?? null} onPick={catalogue.goTo} disabled={retyping} />
+          <CardTabs cards={drawer.cards} current={card?.id ?? null} onPick={catalogue.goTo} disabled={typing} />
           <div className="desk">
             <div className="card-column">
               <div className={card && turningId === card.id ? 'card-stack turning' : 'card-stack'} onAnimationEnd={() => setTurningId(null)} {...tap}>
                 <div className="card-behind card-behind-2" aria-hidden="true" />
                 <div className="card-behind card-behind-1" aria-hidden="true" />
-                {card && retyping ? (
+                {card && inTypewriter === 'card' ? (
                   <RetypeCard
                     key={card.id}
                     card={card}
                     loadAttachment={catalogue.loadAttachment}
                     onSave={catalogue.retype}
-                    onClose={() => onRetyping(false)}
+                    onClose={() => onTypewriter(null)}
                     saving={state.saving}
                   />
                 ) : card && turned ? (
@@ -146,6 +151,9 @@ function OpenCabinet({ state, catalogue, retyping, onRetyping }: {
                     onDraft={(draft) => setDrafts((all) => ({ ...all, [card.id]: draft }))}
                     onAdd={catalogue.addPencilNote}
                     onToggleCrossedOut={catalogue.toggleCrossedOut}
+                    editing={inTypewriter === 'card' ? null : inTypewriter}
+                    onEditing={onTypewriter}
+                    onSaveEdited={catalogue.editPencilNote}
                     saves={state.pencilNoteSaves}
                     saving={state.saving}
                   />
@@ -162,7 +170,7 @@ function OpenCabinet({ state, catalogue, retyping, onRetyping }: {
                   <EmptyCard drawerName={drawer.name} />
                 )}
               </div>
-              {card && !retyping && (
+              {card && !typing && (
                 <div className="card-nav">
                   <button type="button" className="btn" aria-label="Previous card" onClick={catalogue.previous}>‹ Previous</button>
                   <button type="button" className="btn" onClick={turn}>{turned ? 'Front' : 'Turn over'}</button>
@@ -180,9 +188,9 @@ function OpenCabinet({ state, catalogue, retyping, onRetyping }: {
                 onRetype={() => {
                   // Saved or cancelled, the card comes back front up.
                   setTurnedId(null)
-                  onRetyping(true)
+                  onTypewriter('card')
                 }}
-                disabled={state.saving || retyping}
+                disabled={state.saving || typing}
               />
             )}
           </div>
@@ -196,14 +204,14 @@ function OpenCabinet({ state, catalogue, retyping, onRetyping }: {
 export function CabinetView({ catalogue, onLogout }: Props) {
   const { state } = catalogue
   const ready = state.status === 'ready' ? state : null
-  const [retyping, setRetyping] = useState(false)
+  const [inTypewriter, setInTypewriter] = useState<InTypewriter>(null)
   return (
     <div className="page">
-      <Header state={ready} catalogue={catalogue} retyping={retyping} onLogout={onLogout} />
+      <Header state={ready} catalogue={catalogue} typing={inTypewriter !== null} onLogout={onLogout} />
       {state.status === 'loading' && <p className="status" role="status">Opening the catalogue…</p>}
       {state.status === 'failed' && <p className="status" role="alert">The catalogue could not be loaded from Vikunja.</p>}
       {ready && !ready.cabinet && <p className="status">You have no cabinets yet: no Vikunja project with a kanban view.</p>}
-      {ready?.cabinet && <OpenCabinet state={ready} catalogue={catalogue} retyping={retyping} onRetyping={setRetyping} />}
+      {ready?.cabinet && <OpenCabinet state={ready} catalogue={catalogue} inTypewriter={inTypewriter} onTypewriter={setInTypewriter} />}
       <div className="slip-holder">
         {ready?.slip && (
           <p key={ready.slip.id} role={ready.slip.kind === 'error' ? 'alert' : 'status'} className={`slip slip-${ready.slip.kind}`}>

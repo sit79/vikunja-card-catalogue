@@ -197,8 +197,8 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .pencil-note-text > s:only-child { display: block; text-decoration-thickness: 1.5px; }
 .pencil-note-text blockquote { margin: 0; padding-left: 8px; border-left: 2px solid #a8977a; color: #6b665d; }
 /* The signature and the pencil note's button share one ruled line; the button's touch area reaches over the lines around it. */
-.pencil-note-foot { display: flex; align-items: center; gap: 14px; height: 22px; }
-.pencil-note-action { position: relative; min-height: 44px; margin: -11px 0; padding: 0 4px; background: none; border: none; font-family: var(--typewriter); font-size: 13px; color: #2d4f7c; text-decoration: underline; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pencil-note-foot { display: flex; align-items: center; gap: 14px; min-height: 22px; }
+.pencil-note-action { position: relative; flex: 0 0 auto; min-height: 44px; margin: -11px 0; padding: 0 4px; background: none; border: none; font-family: var(--typewriter); font-size: 13px; color: #2d4f7c; text-decoration: underline; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .pencil-note-action:disabled { opacity: 0.6; cursor: progress; }
 .pencil-note-action:focus-visible, .read-more:focus-visible { outline: 3px solid #f0c75e; outline-offset: -8px; }
 .add-pencil-note { margin-top: 22px; display: flex; flex-direction: column; gap: 8px; }
@@ -211,7 +211,7 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .continuation-nav { margin-top: auto; padding-top: 11px; display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 13px; letter-spacing: 0.06em; }
 .btn-small { min-width: 44px; padding: 0 10px; }
 
-/* The Retype view: the card in the typewriter. Everything around it that would take it away waits. */
+/* The Retype view, and editing a pencil note: the card in the typewriter. Everything around it that would take it away waits. */
 .card-retype { padding-bottom: 18px; display: flex; flex-direction: column; }
 .retype { margin-top: 14px; flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; }
 .retype > label, .retype-label, .link-field > label { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
