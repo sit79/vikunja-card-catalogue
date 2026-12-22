@@ -84,7 +84,7 @@ _Avoid_: delete, erase
 Change what one of the user's own pencil notes says. Pencil notes by others are replied to instead.
 
 **Retype**:
-Change a card's title and description.
+Change a card's title, description and label.
 _Avoid_: edit (that is for pencil notes)
 
 **Tick**:

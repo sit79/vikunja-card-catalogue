@@ -4,8 +4,8 @@
  * input → output lives here.
  */
 import type { AttachmentRef, Bucket, Comment, Label, Project, ProjectView, Task } from '../vikunja/types'
-import type { Cabinet, CabinetWithDrawers, Card, DateStamp, Drawer, FrontPencilNote, PencilNote, Place, Priority } from './types'
-import { VikunjaError, type TaskChanges } from '../vikunja/client'
+import type { Cabinet, CabinetWithDrawers, Card, CardLabel, DateStamp, Drawer, FrontPencilNote, PencilNote, Place, Priority } from './types'
+import { ErrorCode, VikunjaError, type TaskChanges } from '../vikunja/client'
 
 /** The project's kanban view: the one the catalogue shows as drawers. */
 export function kanbanView(project: Project): ProjectView | undefined {
@@ -42,6 +42,7 @@ export function toDrawer(
       imprint: imprint(cabinet.name, bucket.title, t.created, description),
       description,
       tracings: tracings(t.labels ?? []),
+      labels: (t.labels ?? []).map(toCardLabel),
       pencilNote: pencilNote(t.comments),
       priority: priorityInfo(t.priority),
       withdrawn: inWithdrawalCabinet,
@@ -167,6 +168,11 @@ export function tracings(labels: Pick<Label, 'title'>[]): string {
   return [...labels.map((l, i) => `${i + 1}. ${entry(l.title)}`), 'I. Title.'].join(' ')
 }
 
+/** A Vikunja label as the Retype view shows it. */
+export function toCardLabel(label: Pick<Label, 'id' | 'title'>): CardLabel {
+  return { id: label.id, name: label.title }
+}
+
 /** The first line of a pencil note's own words: what it quotes, as a reply does, counts only if there is nothing else. */
 function firstLine(html: string): string | null {
   const first = (h: string) => htmlToText(h).split('\n').map((l) => l.trim()).find(Boolean) ?? null
@@ -255,14 +261,54 @@ export function vikunjaAttachment(src: string): AttachmentRef | null {
   return m ? { taskId: Number(m[1]), attachmentId: Number(m[2]) } : null
 }
 
-/** What a card looks like after retyping: its title, and its description's HTML, or null when nothing was typed there. */
+/** What a card looks like after retyping: its title, its description's HTML (null when nothing was typed there) and its label. */
 export interface Retyped {
   title: string
   description: string | null
+  label: TypedLabel | null
+}
+
+/**
+ * The label in the Retype view: one of the user's labels, or a name as typed. `isNew` means the user
+ * picked "New label: …"; only then may a label be created.
+ */
+export type TypedLabel = CardLabel | { id: null; name: string; isNew: boolean }
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/** The label with this name, in any case. */
+export function labelNamed<T>(labels: T[], name: string, nameOf: (label: T) => string): T | undefined {
+  return labels.find((l) => sameName(nameOf(l), name))
+}
+
+/** Which label retyping takes off the card and which it puts on; null when nothing changes. A card with several labels is left alone. */
+export function labelChange(labels: CardLabel[], typed: TypedLabel | null): { takeOff: CardLabel | null; putOn: TypedLabel | null } | null {
+  if (labels.length > 1) return null
+  const current = labels[0] ?? null
+  const label = typed && typed.id === null ? { ...typed, name: typed.name.trim() } : typed
+  const putOn = label?.name ? label : null
+  if (!putOn) return current && { takeOff: current, putOn: null }
+  if (current && (putOn.id === null ? sameName(putOn.name, current.name) : putOn.id === current.id)) return null
+  return { takeOff: current, putOn }
+}
+
+/**
+ * What the label field offers for the text typed: the labels whose name holds it, those that start
+ * with it first, and the name for a new label when no label has it yet.
+ */
+export function labelSuggestions(labels: CardLabel[], text: string): { labels: CardLabel[]; newLabel: string | null } {
+  const typed = text.trim().toLowerCase()
+  const starts = (l: CardLabel) => (l.name.toLowerCase().startsWith(typed) ? 0 : 1)
+  return {
+    labels: labels
+      .filter((l) => l.name.toLowerCase().includes(typed))
+      .sort((a, b) => starts(a) - starts(b) || a.name.localeCompare(b.name)),
+    newLabel: typed && !labelNamed(labels, typed, (l) => l.name) ? text.trim() : null,
+  }
 }
 
 /** The fields retyping changed, for Vikunja: a title without the spaces around it, and nothing that stayed the same. */
-export function retypedFields(card: Pick<Card, 'title' | 'description'>, typed: Retyped): Pick<TaskChanges, 'title' | 'description'> {
+export function retypedFields(card: Pick<Card, 'title' | 'description'>, typed: Pick<Retyped, 'title' | 'description'>): Pick<TaskChanges, 'title' | 'description'> {
   const title = typed.title.trim()
   return {
     ...(typed.title !== card.title && title !== card.title ? { title } : {}),
@@ -289,15 +335,27 @@ export class ChangedMeanwhileError extends Error {
   }
 }
 
+/** Vikunja has no label with the name typed (any more), and the user didn't ask for a new one. */
+export class NoSuchLabelError extends Error {
+  readonly label: string
+  constructor(label: string) {
+    super(`There is no label ${label}.`)
+    this.name = 'NoSuchLabelError'
+    this.label = label
+  }
+}
+
 /** Why Vikunja refused a change to a card (or a pencil note), or couldn't be reached, in words for the error slip. */
 export function failureReason(error: unknown, changed: 'card' | 'pencil note' = 'card'): string {
   if (error instanceof VikunjaError) {
+    if (error.code === ErrorCode.LabelDoesNotExist) return 'Vikunja no longer has this label'
     if (error.status === 403) return `you don’t have permission to change this ${changed}`
     if (error.status === 412) return 'the drawer is full'
     if (error.status === 404) return `Vikunja no longer has this ${changed}`
     return `Vikunja said: ${error.message}`
   }
   if (error instanceof ChangedMeanwhileError) return `the ${changed} was changed in Vikunja meanwhile; copy your text and reload the page`
+  if (error instanceof NoSuchLabelError) return `there is no label “${error.label}”; pick “New label: ${error.label}” to add it, or empty the field`
   // fetch rejects with a TypeError when the network or the server can't be reached.
   if (error instanceof TypeError) return 'Vikunja can’t be reached'
   return 'something went wrong'

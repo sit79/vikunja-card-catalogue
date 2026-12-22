@@ -30,6 +30,7 @@ These IDs are from the instance the API was checked against; they are examples, 
 | All drawers with their cards | `GET /projects/{p}/views/{v}/buckets/tasks`, not paginated. The reply is `{items, total}`; each bucket's tasks are sorted by `position`, smallest first, and an empty bucket has no `tasks` field at all. Useful options: `expand=comment_count`, `expand=comments` (first 50, oldest first; `null` when there are none; both can be given together), `format=markdown` |
 | One task | `GET /tasks/{id}`, includes `labels` and `related_tasks` (grouped by kind, e.g. `blocking`) |
 | A task by its per-project number | `GET /projects/{p}/tasks/by-index/{index}` |
+| Labels | `GET /labels`, paginated: the user's own and those on tasks they can access |
 | Comments | `GET /tasks/{id}/comments`; one of them: `GET /tasks/{id}/comments/{comment}` |
 
 Task fields of interest: `id` (global), `index` (per project, shown in Vikunja as `#index`), `title`, `description`, `priority`, `done`, `done_at`, `created`, `updated`, `labels`, `bucket_id`, `project_id`, `related_tasks`.
@@ -45,6 +46,8 @@ Reading a task does not mark it as read; that is a separate `PUT /tasks/{id}/rea
 | Restore from Dropped | `PATCH /tasks/{id}` with `{"project_id": 1}`, then a bucket move unless the task already landed in the chosen bucket | Checked on a test card: a done task restored to Board landed in Done with a new number; refiling it to Open then cleared `done` |
 | Priority | `PATCH /tasks/{id}`, body `{"priority": n}` | |
 | Retype | `PATCH /tasks/{id}` body `{"title": …, "description": <HTML>}`, only the changed fields | HTML with no format header; never Markdown. Checked on a test card (2026-12-22): 200; the field not sent stays, and the HTML (headings, marks, nested and numbered lists, a checklist, quote, code block, link, a `data:` image) is stored byte for byte. An empty title gives 422 |
+| Set or take off a label | `POST /tasks/{id}/labels` with `{"label_id": n}` (201, replies without the label itself); `DELETE /tasks/{id}/labels/{label}` (204, no body) | Taking a label off doesn't delete it. From the API description, except the 201 (see below) |
+| Create a label | `POST /labels` with `{"title": …}` | 201 with the label (from the API description, not tried). The user becomes its owner |
 | Tick a checklist item | `PATCH /tasks/{id}`, body `{"description": <HTML with the item's data-checked changed>}` | Keeps all other formatting |
 | Add a comment | `POST /tasks/{id}/comments`, body `{"comment": <HTML>}` | Author is the logged-in user. Checked on a test card (2026-12-22): 201 with the whole comment, `author` included, HTML stored exactly as sent; moves the task's `updated`. The reply's `created` has fractions of a second; later reads give whole seconds |
 | Change a comment (edit, cross out, uncross) | `PATCH /tasks/{id}/comments/{comment}`, merge-patch `{"comment": <HTML>}` | **Only its author may** (from the API description, not tried on another user's comment). Checked on a test card (2026-12-22): 200 with the whole comment; `<s>` around the whole HTML and taking it off again are both stored exactly as sent; `created` stays, the task's `updated` moves. A comment that is gone gives 404, code 4015 |
@@ -96,5 +99,5 @@ There is no task-history or activity endpoint, and no schema for one. Only `crea
 | `projects_views_tasks` | `read_all` |
 | `tasks` | `read_all`, `read_one`, `update` |
 | `tasks_comments` | `read_all`, `read_one`, `create`, `update` |
-| `labels` | `read_all`, `read_one` |
+| `labels` | `read_all`, `read_one`, `create` |
 | `tasks_relations` | `create` (later, for related tasks) |

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, linkAddress, imageAddress, ChangedMeanwhileError } from './mapping'
+import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError } from './mapping'
 import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -45,7 +45,7 @@ describe('toDrawer', () => {
       cards: [{
         id: 142, number: 12, title: 'Replace the seal.', callNumber: 'HOME 12 R63', stamp: { word: 'Shelved', date: '02 SEP 2026' },
         dateStamps: [{ label: 'Received', date: '14 MAR 2026' }, { label: 'Last changed', date: '02 SEP 2026' }],
-        imprint: 'Board › Open, 2026.', description: '<p>Old seal is greying.</p>', tracings: '1. Home. I. Title.',
+        imprint: 'Board › Open, 2026.', description: '<p>Old seal is greying.</p>', tracings: '1. Home. I. Title.', labels: [{ id: 5, name: 'Home' }],
         pencilNote: { text: 'wait for the sale', crossedOut: false }, priority: { value: 3, name: 'High', clip: '#d9822b', doNow: false }, withdrawn: false,
       }],
     })
@@ -261,6 +261,8 @@ describe('failureReason', () => {
     ['any other refusal gives Vikunja’s own words', new VikunjaError(400, 2001, 'Invalid task data'), 'Vikunja said: Invalid task data'],
     ['the network is down', new TypeError('Failed to fetch'), 'Vikunja can’t be reached'],
     ['the card was changed elsewhere', new ChangedMeanwhileError(), 'the card was changed in Vikunja meanwhile; copy your text and reload the page'],
+    ['the label is gone', new VikunjaError(404, 8002, 'The label does not exist.'), 'Vikunja no longer has this label'],
+    ['a name typed that is no label', new NoSuchLabelError('Gardn'), 'there is no label “Gardn”; pick “New label: Gardn” to add it, or empty the field'],
     ['anything else', new Error('boom'), 'something went wrong'],
   ])('%s', (_name, error, expected) => {
     expect(failureReason(error)).toBe(expected)
@@ -614,6 +616,40 @@ describe('retypedFields', () => {
     ['both', { title: 'Wax.', description: '<p>Once.</p>' }, { title: 'Wax.', description: '<p>Once.</p>' }],
   ])('%s', (_name, typed, expected) => {
     expect(retypedFields(card, typed)).toEqual(expected)
+  })
+})
+
+describe('labelChange', () => {
+  const home = { id: 5, name: 'Home' }
+  const garden = { id: 6, name: 'Garden' }
+  const typed = (name: string, isNew = false) => ({ id: null, name, isNew })
+  test.each([
+    ['no label, none given', [], null, null],
+    ['no label, only spaces typed', [], typed('  '), null],
+    ['the label left as it is', [home], home, null],
+    ['the label taken off', [home], null, { takeOff: home, putOn: null }],
+    ['a label given', [], garden, { takeOff: null, putOn: garden }],
+    ['a new label given, without the spaces around it', [], typed(' Attic ', true), { takeOff: null, putOn: typed('Attic', true) }],
+    ['another label instead', [home], garden, { takeOff: home, putOn: garden }],
+    ['the same label taken off and picked again', [home], { ...home }, null],
+    ['the same label taken off and typed again', [home], typed('home'), null],
+    ['several labels are never changed', [home, garden], null, null],
+  ])('%s', (_name, labels, label, expected) => {
+    expect(labelChange(labels, label)).toEqual(expected)
+  })
+})
+
+describe('labelSuggestions', () => {
+  const labels = ['Homelab', 'Garden', 'Home', 'Hi Fi', 'At home'].map((name, i) => ({ id: i + 1, name }))
+  test.each([
+    ['nothing typed: all, by name', '', ['At home', 'Garden', 'Hi Fi', 'Home', 'Homelab'], null],
+    ['names that start with it first, then those that hold it', 'hom', ['Home', 'Homelab', 'At home'], 'hom'],
+    ['a name that exists, in any case, is not new', ' HOME ', ['Home', 'Homelab', 'At home'], null],
+    ['a name that doesn’t exist can be new', ' Attic ', [], 'Attic'],
+  ])('%s', (_name, text, names, newLabel) => {
+    const found = labelSuggestions(labels, text)
+    expect(found.labels.map((l) => l.name)).toEqual(names)
+    expect(found.newLabel).toBe(newLabel)
   })
 })
 
