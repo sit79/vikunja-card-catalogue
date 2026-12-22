@@ -160,6 +160,17 @@ class FakeVikunja {
     return t
   }
 
+  /** Where Vikunja holds a task, by title: its project, bucket, per-project number and done. */
+  whereIs(title: string) {
+    const t = this.task(title)
+    return {
+      project: this.projects.find((p) => p.id === t.project_id)!.title,
+      bucket: this.buckets.find((b) => b.id === t.bucket_id)?.title ?? null,
+      index: t.index,
+      done: t.done_at !== NEVER,
+    }
+  }
+
   /** Attaches a file to a task and returns the attachment id. */
   addAttachment(taskId: number, name: string): number {
     const a = { id: this.id(), taskId, name }
@@ -319,13 +330,33 @@ class FakeVikunja {
         return HttpResponse.json({ items, total: items.length })
       })),
 
+      // The buckets of a view without their tasks. Vikunja 2.8 sends them all at once, whatever the page.
+      http.get(`${BASE}/projects/:project/views/:view/buckets`, withUser((user, { params }) => {
+        const project = this.projects.find((p) => p.id === Number(params.project))
+        const view = this.views.find((v) => v.id === Number(params.view) && v.project_id === project?.id)
+        if (!project || !view || !this.canSee(user, project)) return problem(404, 3001, 'The project does not exist.')
+        const items = this.buckets.filter((b) => b.viewId === view.id).map((b) => ({ id: b.id, title: b.title, project_view_id: view.id, limit: b.limit }))
+        return HttpResponse.json({ items, total: items.length, page: 1, per_page: 50 })
+      })),
+
       http.patch(`${BASE}/tasks/:task`, withUser(async (user, { request, params }) => {
         const task = this.tasks.find((t) => t.id === Number(params.task))
         const project = this.projects.find((p) => p.id === task?.project_id)
         if (!task || !project || !this.canSee(user, project)) return problem(404, 2002, 'The task does not exist.')
         if (request.headers.get('Content-Type') !== 'application/merge-patch+json') return problem(415, 0, 'PATCH takes application/merge-patch+json or application/json-patch+json.')
         // JSON Merge Patch: fields that are sent replace, fields left out stay.
-        const changes = (await request.json()) as { priority?: number; description?: string }
+        const changes = (await request.json()) as { priority?: number; description?: string; project_id?: number }
+        if (changes.project_id !== undefined && changes.project_id !== task.project_id) {
+          // As Vikunja 2.8 does (checked on a test card): a task that changes project gets the next
+          // number there and lands in that project's default bucket, or its done bucket if the task
+          // is done (and the view has one); done stays as it was.
+          const target = this.projects.find((p) => p.id === changes.project_id)
+          if (!target || !this.canSee(user, target)) return problem(403, 0, 'Forbidden')
+          const view = this.views.find((v) => v.project_id === target.id && v.view_kind === 'kanban')
+          task.index = Math.max(0, ...this.tasks.filter((t) => t.project_id === target.id).map((t) => t.index)) + 1
+          task.project_id = target.id
+          task.bucket_id = (task.done_at !== NEVER && view?.done_bucket_id) || (view?.default_bucket_id ?? 0)
+        }
         if (changes.priority !== undefined) task.priority = changes.priority
         if (changes.description !== undefined) task.description = changes.description
         task.updated = new Date().toISOString()

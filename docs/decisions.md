@@ -109,7 +109,7 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Description HTML** is sanitised with DOMPurify before it is shown: no scripts, event handlers, styles or form controls except checklist boxes. A box shows Vikunja's `data-checked` on its item. Links open in a new tab.
 - **Images in a description:** images that are Vikunja attachments (`…/api/v1|v2/tasks/{id}/attachments/{id}`, on any host) need the login, so the app downloads them through the client and shows them from memory; the browser never requests them itself. Other images load as they are.
 - **A long front:** the card is a frame at least 440 px high that grows with its text up to the height of the window (less the header); it holds the signal clip, stamps, pencil note and rod hole; the typed text scrolls inside it.
-- **Withdrawal cabinet (until its config):** the app takes one swappable function, username → project id. It returns nothing by default, so no cabinet is a withdrawal cabinet; tests pass their own.
+- **Withdrawal cabinet (until its config):** the app takes one swappable function, username → project id. It returns nothing by default, so no cabinet is a withdrawal cabinet; tests pass their own. The deployed app reads `catalogue-config.json` from next to `index.html` at startup (`{"withdrawalCabinets": {"<username>": <project id>}}`, gitignored, an example in the repo); a missing or malformed file, or an id that isn't a cabinet, means no withdrawal cabinet.
 
 ### Writing to Vikunja (2026-12-21)
 
@@ -119,10 +119,17 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Refiling** moves the card with the bucket call and then reads the cabinet's drawers again, so counts, order and `done` are Vikunja's (the catalogue never sends `done`). The next card in the drawer comes forward; after the last card, the one before it. If the drawers can't be read again, the slip says the card was refiled but the drawers couldn't be read. If the user moved to another card or drawer while the refile was on its way, they stay where they went.
 - **The signal clip** sits at the middle of the card's top edge, since the priority dropdown takes the top right.
 
+### Refiling across cabinets, withdrawing, restoring (2026-12-22)
+
+- the File panel lists the current cabinet's drawers, then each other cabinet's under "Refile to a drawer in “X”"; the withdrawal cabinet appears only as the red "Withdraw to “X”" button. A withdrawn card offers "Restore to a drawer in “X”" for every other cabinet.
+- Another cabinet's drawers are read once at startup with the bucket list (no cards).
+- Changing cabinet is `PATCH {project_id}`: Vikunja gives the card a new number and puts it in that cabinet's default drawer, or in its done drawer if the card is done (checked on a test card, 2026-12-22). Then a bucket move if the chosen drawer is another, which also clears done when it leaves the done drawer. Withdrawing goes to where Vikunja puts it, with no bucket move.
+- **Done cards keep done when withdrawn** (checked on a test card): Vikunja leaves `done` as it was when a card changes cabinet, so a done card is still done in Dropped. Restoring it to a drawer other than the done drawer clears done; restoring it to the done drawer keeps it.
+- Slips name the cabinet when it changes: "Refiled to Garden › Beds.", "Restored to Board › Open.", "Withdrawn to Dropped." If the cabinet changed but the drawer couldn't: "Restored to Board › Inbox, but not into Open: …".
+
 ## Open questions
 
 - **Repeating cards and the done drawer:** Vikunja treats a repeating task refiled into the done drawer differently: it moves its dates on, leaves it not done and puts it back in the default drawer. The catalogue reads the drawers again after a refile, so it shows what Vikunja did, but the slip would still say "Refiled to Done." Decide the slip for that case when it comes up; the fake doesn't model repeating tasks yet.
 
-- **Done cards:** Done holds 16 cards, all with `done = true`. Check that withdrawing a done card and restoring it to Open behaves as expected.
 - **HTTPS setup (postponed, 2026-12-13):** a separate step-by-step guide with a test page, done before the app exists. The steps are specific to the server and kept outside the repo.
 - **Several labels per card (later version):** a primary label gives the call number and labels can be reordered. Vikunja stores no order for a card's labels: either rely on the order they were added (test on a test card) or keep the order in the user's Vikunja settings. Reorder with ↑/↓ buttons in the Retype view was suggested.

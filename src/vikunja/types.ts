@@ -35,6 +35,7 @@ export interface Task {
   created: string
   updated: string
   /** `0001-01-01T00:00:00Z` when the task was never completed. */
+  done: boolean
   done_at: string
   labels: Label[] | null
   /** HTML from Vikunja's editor. */

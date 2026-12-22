@@ -41,6 +41,10 @@ The project is developed with [Claude Code](https://claude.com/claude-code) and 
 - A self-hosted Vikunja 2.8 or later (the app uses the v2 API).
 - The app logs in with your Vikunja username and password; no API token is stored in the frontend.
 
+## Withdrawal cabinet
+
+Withdrawn cards go to a withdrawal cabinet: a Vikunja project with a kanban view and a single bucket. For now it is set at deploy time: put a `catalogue-config.json` next to the app (in `public/` for `npm run dev`), shaped like [`catalogue-config.example.json`](catalogue-config.example.json), mapping a Vikunja username to that project's id. Without the file, or without an entry for the user, there is no Withdraw button. The file is gitignored.
+
 ## License
 
 [MIT](LICENSE)

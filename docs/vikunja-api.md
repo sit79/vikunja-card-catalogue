@@ -41,8 +41,8 @@ Reading a task does not mark it as read; that is a separate `PUT /tasks/{id}/rea
 | Card action | Call | Notes |
 | --- | --- | --- |
 | Refile to another drawer on the same board | `PUT /projects/{p}/views/{v}/buckets/{bucket}/tasks`, body `{"task_id": …}` | Idempotent. Checked on a test card (2026-12-21): replies 200 with `bucket_id`, `bucket` (with `limit` and `count`), `task_id`, `project_view_id` and `task` (whose `bucket_id` and `position` are 0). Moving into the done bucket sets `done` and `done_at`; moving out clears both. The card keeps its `position`, so it lands wherever that sorts in the new bucket, not at the end. A full bucket returns 412, code 10004 (from Vikunja's error docs, not checked) |
-| Withdraw to Dropped | `PATCH /tasks/{id}`, body `{"project_id": 2}` | Expected to land in Dropped's default bucket; check |
-| Restore from Dropped | `PATCH /tasks/{id}` with `{"project_id": 1}`, then a bucket move if the target isn't Inbox | Two calls |
+| Withdraw to Dropped | `PATCH /tasks/{id}`, body `{"project_id": 2}` | Checked on a test card (2026-12-22): 200; the task gets the next number in the target project and lands in its default bucket, or in its **done bucket if the task is done** (and the view has one). `done` and `done_at` stay as they were. The reply's `bucket_id` is 0 |
+| Restore from Dropped | `PATCH /tasks/{id}` with `{"project_id": 1}`, then a bucket move unless the task already landed in the chosen bucket | Checked on a test card: a done task restored to Board landed in Done with a new number; refiling it to Open then cleared `done` |
 | Priority | `PATCH /tasks/{id}`, body `{"priority": n}` | |
 | Retype | `PATCH /tasks/{id}` with header `X-Vikunja-Format: markdown`, body `{"title": …, "description": …}` | Query parameters are dropped on merge-patch, hence the header |
 | Tick a checklist item | `PATCH /tasks/{id}`, body `{"description": <HTML with the item's data-checked changed>}` | Keeps all other formatting |

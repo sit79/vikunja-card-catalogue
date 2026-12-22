@@ -10,6 +10,19 @@ export interface Cabinet {
   view: Pick<ProjectView, 'id' | 'default_bucket_id' | 'done_bucket_id'>
 }
 
+/** A drawer of a cabinet: where a card is, or where it can be filed. */
+export interface Place {
+  cabinetId: number
+  drawerId: number
+}
+
+/** A cabinet with its drawers' names: what the File panel offers. */
+export interface CabinetWithDrawers {
+  id: number
+  name: string
+  drawers: { id: number; name: string }[]
+}
+
 export interface Card {
   /** Vikunja's global task id: how the app identifies a card. */
   id: number

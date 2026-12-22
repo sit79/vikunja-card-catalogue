@@ -160,7 +160,7 @@ describe('the full front of a card', () => {
     const user = await logIn()
 
     expect(screen.getByTestId('stamp')).not.toHaveClass('stamp-withdrawn')
-    await user.click(screen.getByRole('button', { name: 'Dropped' }))
+    await user.click(within(screen.getByRole('group', { name: 'Cabinets' })).getByRole('button', { name: 'Dropped' }))
     await drawers().findByRole('button', { name: /Dropped/ })
 
     expect(screen.getByTestId('stamp')).toHaveTextContent('Withdrawn')
@@ -171,7 +171,7 @@ describe('the full front of a card', () => {
     render(<App />)
     const user = await logIn()
 
-    await user.click(screen.getByRole('button', { name: 'Dropped' }))
+    await user.click(within(screen.getByRole('group', { name: 'Cabinets' })).getByRole('button', { name: 'Dropped' }))
     await drawers().findByRole('button', { name: /Dropped/ })
 
     expect(screen.getByTestId('stamp')).not.toHaveTextContent('Withdrawn')
