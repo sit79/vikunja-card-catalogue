@@ -483,14 +483,16 @@ class FakeVikunja {
         return HttpResponse.json(label, { status: 201 })
       })),
 
-      // Puts a label on a task (201, without the label itself); refused if it is already on it.
+      // Puts a label on a task (201, without the label itself); refused if it is already on it. As on the
+      // real instance (checked on a test card), this and taking it off move the task's `updated`.
       http.post(`${BASE}/tasks/:task/labels`, withUser(async (user, { request, params }) => {
         const task = this.visibleTask(user, params.task)
         if (!task) return problem(404, 2002, 'The task does not exist.')
         const { label_id } = (await request.json()) as { label_id: number }
-        if (!this.labels.some((l) => l.id === label_id)) return problem(404, 8002, 'The label does not exist.')
+        if (!this.labels.some((l) => l.id === label_id)) return problem(404, 8002, 'This label does not exist.')
         if (task.labelIds.includes(label_id)) return problem(400, 8001, 'This label already exists on the task.')
         task.labelIds.push(label_id)
+        task.updated = new Date().toISOString()
         return HttpResponse.json({ label_id, created: new Date().toISOString() }, { status: 201 })
       })),
 
@@ -499,6 +501,7 @@ class FakeVikunja {
         const task = this.visibleTask(user, params.task)
         if (!task) return problem(404, 2002, 'The task does not exist.')
         task.labelIds = task.labelIds.filter((id) => id !== Number(params.label))
+        task.updated = new Date().toISOString()
         return new HttpResponse(null, { status: 204 })
       })),
 
