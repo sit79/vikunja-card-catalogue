@@ -220,6 +220,7 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 /* The Tracings line: the label with × to take it off, or a field whose suggestions open upwards over the editor, so nothing below moves. */
 .retype-tracings { display: flex; flex-direction: column; gap: 4px; }
 .retype-tracing { display: flex; align-items: center; gap: 4px; min-height: 44px; }
+.retype-tracing > span:focus { outline: none; }
 .retype-tracing > span { min-width: 0; overflow-wrap: anywhere; }
 .take-off { flex: 0 0 44px; height: 44px; padding: 0; background: none; border: none; font-family: var(--typewriter); font-size: 22px; line-height: 1; color: #8c2a20; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .take-off:disabled { opacity: 0.6; cursor: progress; }

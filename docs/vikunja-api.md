@@ -100,4 +100,5 @@ There is no task-history or activity endpoint, and no schema for one. Only `crea
 | `tasks` | `read_all`, `read_one`, `update` |
 | `tasks_comments` | `read_all`, `read_one`, `create`, `update` |
 | `labels` | `read_all`, `read_one`, `create` |
+| `tasks_labels` | `create`, `delete` (taking a label off a task) |
 | `tasks_relations` | `create` (later, for related tasks) |

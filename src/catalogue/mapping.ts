@@ -276,9 +276,9 @@ export type TypedLabel = CardLabel | { id: null; name: string; isNew: boolean }
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
-/** The label with this name, in any case. */
+/** The label with this name: exactly this one if there is one, else in any case. */
 export function labelNamed<T>(labels: T[], name: string, nameOf: (label: T) => string): T | undefined {
-  return labels.find((l) => sameName(nameOf(l), name))
+  return labels.find((l) => nameOf(l) === name.trim()) ?? labels.find((l) => sameName(nameOf(l), name))
 }
 
 /** Which label retyping takes off the card and which it puts on; null when nothing changes. A card with several labels is left alone. */

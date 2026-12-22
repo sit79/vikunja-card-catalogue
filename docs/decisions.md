@@ -169,7 +169,7 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Suggestions** are read when the label field is entered: the labels Vikunja shows the user, by name. While typing, names that start with the text come first, then names that hold it. "New label: …" is offered only when no label has that name, in any case.
 - **A name typed but not picked** counts if a label has it, in any case. Otherwise nothing is saved and the error slip points to "New label: …", so a typo never becomes a label.
 - **A new label is created on Save card.** The labels are read again first, so a label that exists by then is used instead of making a second one with the same name.
-- **Order of the calls:** the card is read again and checked; then the label is created if it is new, the old one taken off, the new one put on; the title and description go last. If a later call fails, the slip says what was and wasn't done ("“Home” taken off, but “Garden” not put on: …"), the view stays open and Save card does only what is left.
+- **Order of the calls:** the card is read again and checked; then the label is created if it is new, the old one taken off, the new one put on; the title and description go last. If a later call fails, the slip says what was and wasn't done ("“Home” taken off, but “Garden” not put on: …"), a new label that was created included, the view stays open and Save card does only what is left.
 - **Labels changed elsewhere aren't overwritten:** if the card's labels are no longer the ones the catalogue read, a label change is refused like any other change made meanwhile. A change of only the title or description goes through.
 
 ## Open questions

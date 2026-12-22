@@ -427,11 +427,11 @@ export function useCatalogue(
 
   /** The label to put on a card, as Vikunja has it now; created only if the user asked for a new one and there is none with that name yet. */
   const labelToPutOn = useCallback(
-    async (typed: TypedLabel): Promise<Label> => {
+    async (typed: TypedLabel): Promise<{ label: Label; created: boolean }> => {
       const labels = await client.labels()
       const found = typed.id === null ? labelNamed(labels, typed.name, (l) => l.title) : labels.find((l) => l.id === typed.id)
-      if (found) return found
-      if (typed.id === null && typed.isNew) return client.createLabel(typed.name)
+      if (found) return { label: found, created: false }
+      if (typed.id === null && typed.isNew) return { label: await client.createLabel(typed.name), created: true }
       throw new NoSuchLabelError(typed.name)
     },
     [client],
@@ -460,31 +460,41 @@ export function useCatalogue(
             (label !== null && !hasLabels(now, card))
           if (overwrites) throw new ChangedMeanwhileError()
 
-          // Several calls: `task` is the card as Vikunja has it after each of them, `done` and `missing`
-          // are for the slip if a later one fails. The label goes first, so that the title and
-          // description stay unsaved, and typed, until everything else is done.
+          // Up to three calls. The label goes first, so that the title and description stay unsaved, and
+          // typed, until everything else is done. `task` is the card as Vikunja has it after each call.
           let task = now
-          let done: string | null = null
-          let missing = ''
+          const putOn = label?.putOn ? await labelToPutOn(label.putOn) : null
+          const steps: { done: string; missing: string; send(): Promise<Task> }[] = []
+          if (label?.takeOff) {
+            const { id, name } = label.takeOff
+            steps.push({ done: `“${name}” taken off`, missing: `“${name}” not taken off`, send: async () => {
+              await client.removeLabelFromTask(card.id, id)
+              return { ...task, labels: [] }
+            } })
+          }
+          if (putOn) {
+            const { id, title } = putOn.label
+            steps.push({ done: `“${title}” put on`, missing: `“${title}” not put on`, send: async () => {
+              await client.addLabelToTask(card.id, id)
+              return { ...task, labels: [putOn.label] }
+            } })
+          }
+          if (fieldsChanged) {
+            const fields = Object.keys(changes).join(' and ')
+            steps.push({ done: `${fields} retyped`, missing: `${fields} not retyped`, send: () => client.patchTask(card.id, changes) })
+          }
+          const done = putOn?.created ? [`New label “${putOn.label.title}” created`] : []
           let partialSlip: Slip | undefined
-          try {
-            const putOn = label?.putOn ? await labelToPutOn(label.putOn) : null
-            if (label?.takeOff) {
-              await client.removeLabelFromTask(card.id, label.takeOff.id)
-              task = { ...task, labels: [] }
-              done = `“${label.takeOff.name}” taken off`
-              missing = putOn ? `“${putOn.title}” not put on` : 'card not retyped'
+          for (const [i, step] of steps.entries()) {
+            try {
+              task = await step.send()
+              done.push(step.done)
+            } catch (error) {
+              if (done.length === 0 || onSessionEnded(error)) throw error
+              const missing = steps.slice(i).map((s) => s.missing)
+              partialSlip = slip('error', `${done.join(', ')}, but ${missing.join(', ')}: ${failureReason(error)}.`)
+              break
             }
-            if (putOn) {
-              await client.addLabelToTask(card.id, putOn.id)
-              task = { ...task, labels: [putOn] }
-              done = 'Label changed'
-              missing = 'card not retyped'
-            }
-            if (fieldsChanged) task = await client.patchTask(card.id, changes)
-          } catch (error) {
-            if (!done || onSessionEnded(error)) throw error
-            partialSlip = slip('error', `${done}, but ${missing}: ${failureReason(error)}.`)
           }
           // Label calls don't return the card: read it again for its dates. If that fails, the label is saved all the same.
           if (partialSlip || !fieldsChanged) {

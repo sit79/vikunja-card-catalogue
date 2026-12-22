@@ -88,7 +88,6 @@ describe('setting a label', () => {
     await user.type(field(), 'home')
     expect(suggestions()).toEqual(['Home', 'Homelab'])
     await user.click(within(labels()).getByRole('option', { name: 'Homelab' }))
-    expect(takeOff('Homelab')).toHaveFocus()
     expect(fake.writes).toEqual([])
     await user.click(save())
 
@@ -113,8 +112,11 @@ describe('setting a label', () => {
     expect(suggestions()).toEqual([])
     await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(field()).toHaveAttribute('aria-activedescendant', within(labels()).getByRole('option', { name: 'Home' }).id)
-    await user.keyboard('{Enter}')
+    // A second Enter must not take the label straight off again.
+    await user.keyboard('{Enter}{Enter}')
     expect(takeOff('Home')).toBeInTheDocument()
+    await user.tab()
+    expect(takeOff('Home')).toHaveFocus()
     expect(fake.writes).toEqual([])
   })
 
@@ -150,6 +152,15 @@ describe('setting a label', () => {
     await user.click(save())
     expect(await screen.findByText('Retyped.')).toBeInTheDocument()
     expect(fake.labelsOn(BOARDS)).toEqual(['Garden'])
+  })
+
+  test('of two labels that differ only in case, the one typed exactly counts', async () => {
+    fake.label('garden')
+    const user = await openRetype(BOARDS)
+    await user.type(field(), 'garden')
+    await user.click(save())
+    expect(await screen.findByText('Retyped.')).toBeInTheDocument()
+    expect(fake.labelsOn(BOARDS)).toEqual(['garden'])
   })
 
   test('a name typed but not picked never makes a new label', async () => {
@@ -227,13 +238,23 @@ describe('when Vikunja refuses', () => {
     expect(writes().map((w) => w.method)).toEqual(['DELETE', 'POST', 'POST'])
   })
 
+  test('the slip names everything that wasn’t saved', async () => {
+    fake.fail('POST', TASK_LABELS, 'network')
+    const user = await openRetype(SEAL)
+    await user.type(within(card()).getByRole('textbox', { name: 'Title' }), ' Soon.')
+    await user.click(takeOff('Home'))
+    await pickGarden(user)
+    await user.click(save())
+    expect(await screen.findByRole('alert')).toHaveTextContent('“Home” taken off, but “Garden” not put on, title not retyped: Vikunja can’t be reached.')
+  })
+
   test('a new label that was created but not put on isn’t created twice', async () => {
     fake.fail('POST', TASK_LABELS, 'network')
     const user = await openRetype(BOARDS)
     await user.type(field(), 'Kitchen')
     await user.click(await within(labels()).findByRole('option', { name: 'New label: Kitchen' }))
     await user.click(save())
-    expect(await screen.findByRole('alert')).toHaveTextContent('Card not retyped: Vikunja can’t be reached.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('New label “Kitchen” created, but “Kitchen” not put on: Vikunja can’t be reached.')
 
     fake.stopFailing()
     await user.click(save())
@@ -249,7 +270,7 @@ describe('when Vikunja refuses', () => {
     await user.click(field())
     await pickGarden(user)
     await user.click(save())
-    expect(await screen.findByRole('alert')).toHaveTextContent('Label changed, but card not retyped: Vikunja can’t be reached.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('“Garden” put on, but title not retyped: Vikunja can’t be reached.')
     await user.click(cancel())
     expect(card()).toHaveTextContent('GARDEN 2 O')
     expect(card()).not.toHaveTextContent('Soon.')

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { labelSuggestions, type TypedLabel } from '../catalogue/mapping'
 import type { Card, CardLabel } from '../catalogue/types'
 
@@ -19,12 +19,16 @@ interface Props {
  */
 export function TracingsLine({ card, label, onChange, loadLabels, saving }: Props) {
   const headingId = useId()
-  // Once the label was changed here, the focus follows from the × to the field and back.
+  // Once the label was changed here, the focus follows: from the × to the field, and from the field to
+  // the label's name rather than its ×, so that a second Enter doesn't take it straight off again.
   const [changed, setChanged] = useState(false)
   const change = (to: TypedLabel | null) => {
     setChanged(true)
     onChange(to)
   }
+  const nameShown = useCallback((name: HTMLSpanElement | null) => {
+    if (changed) name?.focus()
+  }, [changed])
   const isNew = label?.id === null
   const set = label && (label.id !== null || label.isNew) ? label : null
   return (
@@ -39,11 +43,11 @@ export function TracingsLine({ card, label, onChange, loadLabels, saving }: Prop
         </>
       ) : set ? (
         <div className="retype-tracing">
-          <span>
+          <span ref={nameShown} tabIndex={-1}>
             1. {set.name}
             {isNew && ' (new label)'}
           </span>
-          <button type="button" className="take-off" autoFocus={changed} aria-label={`Take the label “${set.name}” off`} disabled={saving} onClick={() => change(null)}>
+          <button type="button" className="take-off" aria-label={`Take the label “${set.name}” off`} disabled={saving} onClick={() => change(null)}>
             ×
           </button>
         </div>
