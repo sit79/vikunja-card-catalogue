@@ -123,13 +123,13 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 
 - the File panel lists the current cabinet's drawers, then each other cabinet's under "Refile to a drawer in “X”"; the withdrawal cabinet appears only as the red "Withdraw to “X”" button. A withdrawn card offers "Restore to a drawer in “X”" for every other cabinet.
 - Another cabinet's drawers are read once at startup with the bucket list (no cards).
-- Changing cabinet is `PATCH {project_id}` (the card lands in that cabinet's default drawer with a new number), then a bucket move if the chosen drawer is another; withdrawing goes to the default drawer.
+- Changing cabinet is `PATCH {project_id}`: Vikunja gives the card a new number and puts it in that cabinet's default drawer, or in its done drawer if the card is done (checked on a test card, 2026-12-22). Then a bucket move if the chosen drawer is another, which also clears done when it leaves the done drawer. Withdrawing goes to where Vikunja puts it, with no bucket move.
+- **Done cards keep done when withdrawn** (checked on a test card): Vikunja leaves `done` as it was when a card changes cabinet, so a done card is still done in Dropped. Restoring it to a drawer other than the done drawer clears done; restoring it to the done drawer keeps it.
 - Slips name the cabinet when it changes: "Refiled to Garden › Beds.", "Restored to Board › Open.", "Withdrawn to Dropped." If the cabinet changed but the drawer couldn't: "Restored to Board › Inbox, but not into Open: …".
 
 ## Open questions
 
 - **Repeating cards and the done drawer:** Vikunja treats a repeating task refiled into the done drawer differently: it moves its dates on, leaves it not done and puts it back in the default drawer. The catalogue reads the drawers again after a refile, so it shows what Vikunja did, but the slip would still say "Refiled to Done." Decide the slip for that case when it comes up; the fake doesn't model repeating tasks yet.
 
-- **Done cards:** Done holds 16 cards, all with `done = true`. Check that withdrawing a done card and restoring it to Open behaves as expected.
 - **HTTPS setup (postponed, 2026-12-13):** a separate step-by-step guide with a test page, done before the app exists. The steps are specific to the server and kept outside the repo.
 - **Several labels per card (later version):** a primary label gives the call number and labels can be reordered. Vikunja stores no order for a card's labels: either rely on the order they were added (test on a test card) or keep the order in the user's Vikunja settings. Reorder with ↑/↓ buttons in the Retype view was suggested.

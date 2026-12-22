@@ -32,7 +32,10 @@ beforeEach(() => {
     ],
   })
   fake.addProject({ title: 'Garden', buckets: [{ title: 'Beds', tasks: ['Mulch the roses.'] }, { title: 'Shed', tasks: [] }] })
-  dropped = fake.addProject({ title: 'Dropped', buckets: [{ title: 'Dropped ideas', tasks: ['Learn to juggle three balls.'] }] })
+  dropped = fake.addProject({
+    title: 'Dropped',
+    buckets: [{ title: 'Dropped ideas', tasks: ['Learn to juggle three balls.', { title: 'Paint the fence.', done_at: '2026-10-01T12:00:00Z' }] }],
+  })
 })
 
 async function openCabinet(user: Awaited<ReturnType<typeof logIn>>, name: string, firstDrawer: string) {
@@ -149,18 +152,18 @@ describe('withdrawing', () => {
 
     expect(await screen.findByText('Withdrawn to Dropped.')).toBeInTheDocument()
     expect(card()).toHaveTextContent('Oil the cutting boards.')
-    expect(fake.whereIs('Replace the silicone seal.')).toEqual({ project: 'Dropped', bucket: 'Dropped ideas', index: 2, done: false })
+    expect(fake.whereIs('Replace the silicone seal.')).toEqual({ project: 'Dropped', bucket: 'Dropped ideas', index: 3, done: false })
 
     await openCabinet(user, 'Dropped', 'Dropped ideas')
-    expect(drawers().getByRole('button', { name: /^Dropped ideas/ })).toHaveTextContent('2 cards')
+    expect(drawers().getByRole('button', { name: /^Dropped ideas/ })).toHaveTextContent('3 cards')
     await user.click(tabs().getByRole('button', { name: /Replace the silicone/ }))
     expect(card()).toHaveTextContent('Replace the silicone seal.')
-    expect(card()).toHaveAccessibleName('Card #2')
+    expect(card()).toHaveAccessibleName('Card #3')
     expect(screen.getByTestId('stamp')).toHaveTextContent('Withdrawn')
     expect(screen.getByTestId('stamp')).toHaveClass('stamp-withdrawn')
   })
 
-  test('a done card stays done when it is withdrawn (the fake’s assumption until checked on Vikunja)', async () => {
+  test('a done card stays done when it is withdrawn, as Vikunja keeps it', async () => {
     render(<App withdrawalCabinet={withDropped} />)
     const user = await logIn()
     await openDrawer(user, 'Done')
@@ -199,6 +202,34 @@ describe('withdrawing', () => {
   })
 })
 
+describe('restoring a done card', () => {
+  test('into the default drawer: Vikunja puts it in the done drawer, so it is refiled on and is no longer done', async () => {
+    render(<App withdrawalCabinet={withDropped} />)
+    const user = await logIn()
+    await openCabinet(user, 'Dropped', 'Dropped ideas')
+    await user.click(tabs().getByRole('button', { name: /Paint the fence/ }))
+
+    await user.click(group('Restore to a drawer in “Board”').getByRole('button', { name: 'Inbox' }))
+
+    expect(await screen.findByText('Restored to Board › Inbox.')).toBeInTheDocument()
+    expect(fake.whereIs('Paint the fence.')).toMatchObject({ project: 'Board', bucket: 'Inbox', done: false })
+    expect(fake.writes.map((w) => w.method)).toEqual(['PATCH', 'PUT'])
+  })
+
+  test('into the done drawer: changing cabinet is enough, and it stays done', async () => {
+    render(<App withdrawalCabinet={withDropped} />)
+    const user = await logIn()
+    await openCabinet(user, 'Dropped', 'Dropped ideas')
+    await user.click(tabs().getByRole('button', { name: /Paint the fence/ }))
+
+    await user.click(group('Restore to a drawer in “Board”').getByRole('button', { name: 'Done' }))
+
+    expect(await screen.findByText('Restored to Board › Done.')).toBeInTheDocument()
+    expect(fake.whereIs('Paint the fence.')).toMatchObject({ project: 'Board', bucket: 'Done', done: true })
+    expect(fake.writes.map((w) => w.method)).toEqual(['PATCH'])
+  })
+})
+
 describe('restoring', () => {
   test('a withdrawn card offers the drawers of all other cabinets and no Withdraw', async () => {
     render(<App withdrawalCabinet={withDropped} />)
@@ -221,7 +252,7 @@ describe('restoring', () => {
     await user.click(group('Restore to a drawer in “Board”').getByRole('button', { name: 'Open' }))
 
     expect(await screen.findByText('Restored to Board › Open.')).toBeInTheDocument()
-    expect(screen.getByText('This drawer is empty.')).toBeInTheDocument()
+    expect(card()).toHaveTextContent('Paint the fence.')
     expect(fake.whereIs('Learn to juggle three balls.')).toEqual({ project: 'Board', bucket: 'Open', index: 5, done: false })
 
     await openCabinet(user, 'Board', 'Inbox')

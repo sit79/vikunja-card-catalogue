@@ -347,14 +347,15 @@ class FakeVikunja {
         // JSON Merge Patch: fields that are sent replace, fields left out stay.
         const changes = (await request.json()) as { priority?: number; description?: string; project_id?: number }
         if (changes.project_id !== undefined && changes.project_id !== task.project_id) {
-          // As Vikunja does: a task that changes project gets the next number there and lands in
-          // that project's default bucket; done stays as it was.
+          // As Vikunja 2.8 does (checked on a test card): a task that changes project gets the next
+          // number there and lands in that project's default bucket, or its done bucket if the task
+          // is done (and the view has one); done stays as it was.
           const target = this.projects.find((p) => p.id === changes.project_id)
           if (!target || !this.canSee(user, target)) return problem(403, 0, 'Forbidden')
           const view = this.views.find((v) => v.project_id === target.id && v.view_kind === 'kanban')
           task.index = Math.max(0, ...this.tasks.filter((t) => t.project_id === target.id).map((t) => t.index)) + 1
           task.project_id = target.id
-          task.bucket_id = view?.default_bucket_id ?? 0
+          task.bucket_id = (task.done_at !== NEVER && view?.done_bucket_id) || (view?.default_bucket_id ?? 0)
         }
         if (changes.priority !== undefined) task.priority = changes.priority
         if (changes.description !== undefined) task.description = changes.description

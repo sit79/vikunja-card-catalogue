@@ -275,21 +275,25 @@ export function useCatalogue(
   /**
    * Files the card on view into a drawer of a cabinet (`drawer` null: the cabinet's default drawer).
    * Within the cabinet that is a bucket move. Into another cabinet the card changes project, which
-   * puts it in that cabinet's default drawer with a new number, and then moves to the drawer if it is
-   * another one. Then the drawers are read again so that counts, order, numbers and done are Vikunja's.
+   * puts it in that cabinet's default drawer (a done card: its done drawer) with a new number, and
+   * then moves to the drawer if it is another one. Then the drawers are read again so that counts, order, numbers and done are Vikunja's.
    */
   const fileCard = useCallback(
     (to: Cabinet, drawer: { id: number; name: string } | null) => {
       if (state.status !== 'ready' || !state.cabinet) return
       const cabinet = state.cabinet
-      const { drawer: from } = onView(state)
-      if (!from || (to.id === cabinet.id && (!drawer || drawer.id === from.id))) return
-      const defaultDrawer = state.cabinetDrawers[to.id]?.find((d) => d.id === to.view.default_bucket_id) ?? { id: to.view.default_bucket_id, name: to.name }
+      const { drawer: from, card: onViewCard } = onView(state)
+      if (!from || !onViewCard || (to.id === cabinet.id && (!drawer || drawer.id === from.id))) return
+      // Where Vikunja puts a card that changes cabinet (checked on a test card): the default drawer,
+      // or the done drawer if the card is done and the cabinet has one.
+      const done = state.buckets?.some((b) => b.tasks?.some((t) => t.id === onViewCard.id && t.done)) ?? false
+      const landingId = (done && to.view.done_bucket_id) || to.view.default_bucket_id
+      const landing = state.cabinetDrawers[to.id]?.find((d) => d.id === landingId) ?? { id: landingId, name: to.name }
       const kind = to.id === state.withdrawalCabinetId ? 'withdraw' : cabinet.id === state.withdrawalCabinetId ? 'restore' : 'refile'
       const { verb, failure } = FILING[kind]
       /** Where the card went, as the slip says it: the cabinet's name when it changed cabinet. */
       const placeName = (d: { name: string }) => (kind === 'withdraw' ? to.name : to.id === cabinet.id ? d.name : `${to.name} › ${d.name}`)
-      const target = drawer ?? defaultDrawer
+      const target = drawer ?? landing
       changeCard(
         async (card) => {
           let partialSlip: Slip | undefined
@@ -297,16 +301,16 @@ export function useCatalogue(
             await client.moveToBucket(cabinet.id, cabinet.view.id, target.id, card.id)
           } else {
             await client.patchTask(card.id, { project_id: to.id })
-            if (target.id !== defaultDrawer.id) {
+            if (target.id !== landing.id) {
               try {
                 await client.moveToBucket(to.id, to.view.id, target.id, card.id)
               } catch (error) {
                 if (onSessionEnded(error)) throw error
-                partialSlip = slip('error', `${verb} to ${placeName(defaultDrawer)}, but not into ${target.name}: ${failureReason(error)}.`)
+                partialSlip = slip('error', `${verb} to ${placeName(landing)}, but not into ${target.name}: ${failureReason(error)}.`)
               }
             }
           }
-          const outcome = `${verb} to ${placeName(partialSlip ? defaultDrawer : target)}`
+          const outcome = `${verb} to ${placeName(partialSlip ? landing : target)}`
           const next = cardAfterRefile(from.cards, card.id)
           // Read the drawers again so that counts, order and done are Vikunja's.
           let buckets: Bucket[]

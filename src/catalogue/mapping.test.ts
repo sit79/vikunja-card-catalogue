@@ -32,7 +32,7 @@ describe('toDrawer', () => {
   const cabinet = { name: 'Board', view: { default_bucket_id: 1, done_bucket_id: 3 } }
   const task = {
     id: 142, index: 12, title: 'Replace the seal.', project_id: 1, bucket_id: 7,
-    created: '2026-03-14T12:00:00Z', updated: '2026-09-02T12:00:00Z', done_at: '0001-01-01T00:00:00Z',
+    created: '2026-03-14T12:00:00Z', updated: '2026-09-02T12:00:00Z', done: false, done_at: '0001-01-01T00:00:00Z',
     labels: [{ id: 5, title: 'Home', description: '' }],
     description: '<p>Old seal is greying.</p>', priority: 3,
     comments: [{ id: 1, comment: '<p>wait for the sale</p>', created: '2026-09-02T12:00:00Z', author: { username: 'ada', name: '' } }],
