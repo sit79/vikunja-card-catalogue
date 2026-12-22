@@ -68,7 +68,7 @@ export interface VikunjaClient {
 }
 
 /** The task fields a PATCH may carry (only those sent are changed). */
-export type TaskChanges = Partial<Pick<Task, 'priority' | 'description' | 'project_id'>>
+export type TaskChanges = Partial<Pick<Task, 'title' | 'priority' | 'description' | 'project_id'>>
 
 const MERGE_PATCH = 'application/merge-patch+json'
 

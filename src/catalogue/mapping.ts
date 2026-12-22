@@ -4,8 +4,8 @@
  * input → output lives here.
  */
 import type { AttachmentRef, Bucket, Comment, Label, Project, ProjectView, Task } from '../vikunja/types'
-import type { Cabinet, CabinetWithDrawers, DateStamp, Drawer, FrontPencilNote, PencilNote, Place, Priority } from './types'
-import { VikunjaError } from '../vikunja/client'
+import type { Cabinet, CabinetWithDrawers, Card, DateStamp, Drawer, FrontPencilNote, PencilNote, Place, Priority } from './types'
+import { VikunjaError, type TaskChanges } from '../vikunja/client'
 
 /** The project's kanban view: the one the catalogue shows as drawers. */
 export function kanbanView(project: Project): ProjectView | undefined {
@@ -244,6 +244,40 @@ export function vikunjaAttachment(src: string): AttachmentRef | null {
   return m ? { taskId: Number(m[1]), attachmentId: Number(m[2]) } : null
 }
 
+/** What a card looks like after retyping: its title, and its description's HTML, or null when nothing was typed there. */
+export interface Retyped {
+  title: string
+  description: string | null
+}
+
+/** The fields retyping changed, for Vikunja: a title without the spaces around it, and nothing that stayed the same. */
+export function retypedFields(card: Pick<Card, 'title' | 'description'>, typed: Retyped): Pick<TaskChanges, 'title' | 'description'> {
+  const title = typed.title.trim()
+  return {
+    ...(typed.title !== card.title && title !== card.title ? { title } : {}),
+    ...(typed.description !== null && typed.description !== card.description ? { description: typed.description } : {}),
+  }
+}
+
+/** The address for a link as typed: `example.org` becomes `https://example.org`; empty if nothing was typed. */
+export function linkAddress(typed: string): string {
+  const address = typed.trim()
+  return !address || /^([a-z][a-z0-9+.-]*:\/\/|mailto:|tel:|[/#])/i.test(address) ? address : `https://${address}`
+}
+
+/** Where an image in a description really is: Vikunja's editor stores an attached one's address in `data-src`, with `src="#"`. */
+export function imageAddress(dataSrc: string | null, src: string | null): string {
+  return dataSrc ?? src ?? ''
+}
+
+/** The card was changed in Vikunja since the catalogue read it, so saving would overwrite that change. */
+export class ChangedMeanwhileError extends Error {
+  constructor() {
+    super('The card was changed meanwhile.')
+    this.name = 'ChangedMeanwhileError'
+  }
+}
+
 /** Why Vikunja refused a change to a card (or a pencil note), or couldn't be reached, in words for the error slip. */
 export function failureReason(error: unknown, changed: 'card' | 'pencil note' = 'card'): string {
   if (error instanceof VikunjaError) {
@@ -252,6 +286,7 @@ export function failureReason(error: unknown, changed: 'card' | 'pencil note' = 
     if (error.status === 404) return `Vikunja no longer has this ${changed}`
     return `Vikunja said: ${error.message}`
   }
+  if (error instanceof ChangedMeanwhileError) return `the ${changed} was changed in Vikunja meanwhile; copy your text and reload the page`
   // fetch rejects with a TypeError when the network or the server can't be reached.
   if (error instanceof TypeError) return 'Vikunja can’t be reached'
   return 'something went wrong'

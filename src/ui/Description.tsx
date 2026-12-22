@@ -1,7 +1,8 @@
 import DOMPurify from 'dompurify'
 import { useEffect, useMemo, useRef } from 'react'
-import { checklistItem, TASK_ITEM, vikunjaAttachment } from '../catalogue/mapping'
+import { checklistItem, imageAddress, TASK_ITEM, vikunjaAttachment } from '../catalogue/mapping'
 import type { LoadAttachment } from '../catalogue/store'
+import { showImage } from './showImage'
 
 const purify = DOMPurify(window)
 
@@ -32,12 +33,12 @@ function sanitiseDescription(html: string): string {
     link.setAttribute('target', '_blank')
     link.setAttribute('rel', 'noopener noreferrer')
   }
-  for (const img of fragment.querySelectorAll('img[src]')) {
-    const src = img.getAttribute('src')!
+  for (const img of fragment.querySelectorAll('img')) {
+    const src = imageAddress(img.getAttribute('data-src'), img.getAttribute('src'))
     if (vikunjaAttachment(src)) {
       img.setAttribute('data-attachment', src)
       img.removeAttribute('src')
-    }
+    } else if (src) img.setAttribute('src', src)
   }
   const holder = document.createElement('div')
   holder.append(fragment)
@@ -65,27 +66,9 @@ export function Description({ html, loadAttachment, onToggleItem, saving = false
   }, [safe, saving, onToggleItem])
 
   useEffect(() => {
-    const urls: string[] = []
-    let live = true
-    for (const img of box.current?.querySelectorAll<HTMLImageElement>('img[data-attachment]') ?? []) {
-      const ref = vikunjaAttachment(img.dataset.attachment!)
-      if (!ref) continue
-      loadAttachment(ref).then(
-        (blob) => {
-          if (!live) return
-          const url = URL.createObjectURL(blob)
-          urls.push(url)
-          img.src = url
-        },
-        () => {
-          // The image stays empty; its alt text still says what it was.
-        },
-      )
-    }
-    return () => {
-      live = false
-      urls.forEach((u) => URL.revokeObjectURL(u))
-    }
+    const images = box.current?.querySelectorAll<HTMLImageElement>('img[data-attachment]') ?? []
+    const cleanUps = [...images].map((img) => showImage(img, img.dataset.attachment!, loadAttachment))
+    return () => cleanUps.forEach((cleanUp) => cleanUp())
   }, [safe, loadAttachment])
 
   /** A click on a box or an item's text asks for the tick; the box itself changes only once Vikunja accepts. */

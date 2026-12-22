@@ -210,3 +210,44 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .read-more { min-height: 44px; padding: 0; background: none; border: none; font-family: var(--typewriter); font-size: 13px; color: #2d4f7c; text-decoration: underline; cursor: pointer; }
 .continuation-nav { margin-top: auto; padding-top: 11px; display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 13px; letter-spacing: 0.06em; }
 .btn-small { min-width: 44px; padding: 0 10px; }
+
+/* The Retype view: the card in the typewriter. Everything around it that would take it away waits. */
+.card-retype { padding-bottom: 18px; display: flex; flex-direction: column; }
+.retype { margin-top: 14px; flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; }
+.retype > label, .retype-label, .link-field > label { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+.retype-label { margin-top: 6px; }
+.card-face .retype-hint { font-size: 12px; line-height: 16px; color: #5d5850; }
+.retype-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+.btn-ink { background: var(--text); color: var(--card); border-color: var(--text); box-shadow: 0 2px 0 #000; }
+.btn-ink:hover:not(:disabled) { background: #453d34; }
+.drw:disabled, .tab:disabled, .seg:disabled { cursor: default; opacity: 0.6; }
+.file-panel-rule { width: 100%; height: 1px; margin: 4px 0; border: none; background: #c9b994; }
+.typewriter { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; }
+.typewriter > div:last-child { flex: 1 1 auto; display: flex; flex-direction: column; }
+.keys { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 5px; scrollbar-width: none; }
+.keys::-webkit-scrollbar { display: none; }
+.key { flex: 1 0 44px; height: 44px; padding: 0 4px; background: #2a1d14; color: var(--card); border: 2px solid #b9b09c; border-radius: 22px; box-shadow: 0 3px 0 #6b6353; font-family: var(--typewriter); font-size: 16px; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.key:hover:not(:disabled) { background: #453226; }
+.key:active:not(:disabled), .key[aria-pressed="true"] { transform: translateY(2px); box-shadow: 0 1px 0 #6b6353; }
+.key[aria-pressed="true"] { background: var(--brass); color: var(--text); }
+.key:disabled { opacity: 0.6; cursor: progress; }
+.key:focus-visible { outline: 3px solid #2d4f7c; outline-offset: 1px; }
+.key-bold { font-weight: 700; }
+.key-italic { font-style: italic; }
+.key-underline, .key-link { text-decoration: underline; }
+.key-strikethrough { text-decoration: line-through; }
+.link-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.link-field > label { flex: 0 0 auto; }
+.link-refused { flex: 1 0 100%; color: #7a2219; font-size: 13px; }
+.link-field .btn { white-space: nowrap; }
+.link-field .field { flex: 1 1 160px; width: auto; min-width: 0; }
+.typed-page.description { flex: 1 1 auto; min-height: 154px; max-height: max(220px, calc(100dvh - 520px)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; margin: 0; padding: 10px 8px; background: rgba(255,255,255,0.55); border: 1px solid #a8977a; border-radius: 3px; font-size: 16px; }
+.typed-page:focus { outline: 3px solid #f0c75e; outline-offset: 2px; }
+.typed-page ul[data-type="taskList"] > li { display: flex; align-items: flex-start; gap: 10px; }
+.typed-page ul[data-type="taskList"] > li > label { flex: 0 0 auto; }
+.typed-page ul[data-type="taskList"] > li > div { flex: 1 1 auto; min-width: 0; }
+.typed-page input[type="checkbox"] { appearance: none; -webkit-appearance: none; display: grid; place-content: center; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--text); border-radius: 2px; background: rgba(255,255,255,0.5); cursor: pointer; }
+.typed-page input[type="checkbox"]:checked::after { content: 'X'; font-size: 20px; line-height: 20px; }
+.typed-page mention-user::before { content: '@' attr(data-label); }
+.typed-page table { border-collapse: collapse; } .typed-page td, .typed-page th { border: 1px solid #a8977a; padding: 0 6px; }
+.typed-page .ProseMirror-selectednode { outline: 2px solid #2d4f7c; }

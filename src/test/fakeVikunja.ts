@@ -361,7 +361,7 @@ class FakeVikunja {
         if (!task) return problem(404, 2002, 'The task does not exist.')
         if (request.headers.get('Content-Type') !== 'application/merge-patch+json') return problem(415, 0, 'PATCH takes application/merge-patch+json or application/json-patch+json.')
         // JSON Merge Patch: fields that are sent replace, fields left out stay.
-        const changes = (await request.json()) as { priority?: number; description?: string; project_id?: number }
+        const changes = (await request.json()) as { title?: string; priority?: number; description?: string; project_id?: number }
         if (changes.project_id !== undefined && changes.project_id !== task.project_id) {
           // As Vikunja 2.8 does (checked on a test card): a task that changes project gets the next
           // number there and lands in that project's default bucket, or its done bucket if the task
@@ -373,6 +373,7 @@ class FakeVikunja {
           task.project_id = target.id
           task.bucket_id = (task.done_at !== NEVER && view?.done_bucket_id) || (view?.default_bucket_id ?? 0)
         }
+        if (changes.title !== undefined) task.title = changes.title
         if (changes.priority !== undefined) task.priority = changes.priority
         if (changes.description !== undefined) task.description = changes.description
         task.updated = new Date().toISOString()

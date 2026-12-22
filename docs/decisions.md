@@ -146,6 +146,16 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **The back reads its pencil notes again after every save,** so it is right even if the card was turned meanwhile. Cross out and Uncross first read the pencil note as Vikunja has it now, so an edit made elsewhere since the back was turned isn't overwritten.
 - **Text typed in the field stays** when the card is turned or Vikunja refuses it, until it is added or the page is reloaded.
 
+### Retyping (2026-12-22)
+
+- **The editor reads and writes the same HTML as Vikunja 2.8's** (checked against Vikunja's public source): TipTap's starter kit plus link, sub- and superscript, tables, checklists, images and typography, checklist items with their `data-task-id`, quotes with their `data-comment-id`, coloured table cells and mentions. Vikunja's pop-ups (commands, emoji, mentions), code colouring and Markdown paste are left out; none of them changes how stored HTML is read. HTML that another client wrote is tidied the way Vikunja's editor tidies it, but only when the description is really changed.
+- **Unchanged** means the editor's HTML is what it was when the view opened, not that it equals the stored HTML. Empty lines at the end don't count. Saving with nothing changed sends nothing, closes the view and shows no slip.
+- **`- [ ] ` needs a rule of its own:** TipTap turns the dash into a bullet list before the box is typed. `- [x] ` makes a ticked item. Only the line typed changes: bullets around it stay bullets, and a checklist next to it takes it in.
+- **While a card is in the typewriter,** the drawers, card tabs, cabinet switch and File panel wait and Previous, Turn over and Next are hidden, so nothing typed is lost by going to another card. Saved or cancelled, the card comes back front up.
+- **A change made elsewhere isn't overwritten:** Save card first reads the card again. If a field it would send has changed since the drawer was read, nothing is sent, an error slip says so, and what was typed stays in the view.
+- **Keys:** Heading makes a second-level heading, or a paragraph again (`# ` to `###### ` give the other levels). Link opens a field for the address; `https://` is added when no scheme is typed, and an empty address takes the link off, and a kind of address the editor can't keep is refused. As in Vikunja, only full addresses (`https://…`) become links by themselves. Code is for text within a line; three backticks start a block.
+- **Attached images:** Vikunja's editor stores them with their address in `data-src` and `src="#"`; the front, the back and the Retype view all read `data-src` first. Images stored inside the HTML (`data:`) are kept, which Vikunja's own editor doesn't do.
+
 ## Open questions
 
 - **Repeating cards and the done drawer:** Vikunja treats a repeating task refiled into the done drawer differently: it moves its dates on, leaves it not done and puts it back in the default drawer. The catalogue reads the drawers again after a refile, so it shows what Vikunja did, but the slip would still say "Refiled to Done." Decide the slip for that case when it comes up; the fake doesn't model repeating tasks yet.

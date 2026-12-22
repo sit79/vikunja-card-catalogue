@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted Vikunja that shows one task at a time as a typewritten library index card in an oak drawer. The stack is React + Vite + TypeScript (TipTap to come), tested with Vitest, Testing Library and MSW (see `docs/decisions.md`); the first version is specified in GitHub issue 1 and split into its sub-issues.
+The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted Vikunja that shows one task at a time as a typewritten library index card in an oak drawer. The stack is React + Vite + TypeScript with TipTap for rich text, tested with Vitest, Testing Library and MSW (see `docs/decisions.md`); the first version is specified in GitHub issue 1 and split into its sub-issues.
 
 ## Commands
 
@@ -18,7 +18,7 @@ The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted
 - `src/vikunja/`: the thin Vikunja client (Vikunja's words, no catalogue logic). The access token lives only in memory.
 - `src/catalogue/mapping.ts`: pure rules from `docs/decisions.md` (input → output), tested with tables in `mapping.test.ts`.
 - `src/catalogue/store.ts`: app state and actions on top of the client and the mapping.
-- `src/ui/`: React components.
+- `src/ui/`: React components. `editorExtensions.ts` decides which HTML the TipTap editor keeps; it has to match Vikunja's own editor.
 - `src/test/fakeVikunja.ts`: the in-memory fake Vikunja (MSW) that the app tests run against. It fails any test that deletes a task, comment or label, or writes Markdown; taking a label off a task is allowed. When the app needs a new endpoint, add it here, behaving as Vikunja 2.8 does.
 
 ## Where things are

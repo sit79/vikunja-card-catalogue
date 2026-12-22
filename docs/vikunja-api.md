@@ -44,7 +44,7 @@ Reading a task does not mark it as read; that is a separate `PUT /tasks/{id}/rea
 | Withdraw to Dropped | `PATCH /tasks/{id}`, body `{"project_id": 2}` | Checked on a test card (2026-12-22): 200; the task gets the next number in the target project and lands in its default bucket, or in its **done bucket if the task is done** (and the view has one). `done` and `done_at` stay as they were. The reply's `bucket_id` is 0 |
 | Restore from Dropped | `PATCH /tasks/{id}` with `{"project_id": 1}`, then a bucket move unless the task already landed in the chosen bucket | Checked on a test card: a done task restored to Board landed in Done with a new number; refiling it to Open then cleared `done` |
 | Priority | `PATCH /tasks/{id}`, body `{"priority": n}` | |
-| Retype | `PATCH /tasks/{id}` with header `X-Vikunja-Format: markdown`, body `{"title": …, "description": …}` | Query parameters are dropped on merge-patch, hence the header |
+| Retype | `PATCH /tasks/{id}` body `{"title": …, "description": <HTML>}`, only the changed fields | HTML with no format header; never Markdown. Changing `title` is not tried on a test card yet |
 | Tick a checklist item | `PATCH /tasks/{id}`, body `{"description": <HTML with the item's data-checked changed>}` | Keeps all other formatting |
 | Add a comment | `POST /tasks/{id}/comments`, body `{"comment": <HTML>}` | Author is the logged-in user. Checked on a test card (2026-12-22): 201 with the whole comment, `author` included, HTML stored exactly as sent; moves the task's `updated`. The reply's `created` has fractions of a second; later reads give whole seconds |
 | Change a comment (cross out, uncross) | `PATCH /tasks/{id}/comments/{comment}`, merge-patch `{"comment": <HTML>}` | **Only its author may** (from the API description, not tried on another user's comment). Checked on a test card (2026-12-22): 200 with the whole comment; `<s>` around the whole HTML and taking it off again are both stored exactly as sent; `created` stays, the task's `updated` moves. A comment that is gone gives 404, code 4015 |
@@ -68,6 +68,7 @@ Reading a task does not mark it as read; that is a separate `PUT /tasks/{id}/rea
   ```
 
   The same checklist in Markdown: `- [x] Item text`.
+- An attached image is stored by Vikunja's editor (from its source, v2.8.0) as `<img data-src="…/tasks/{id}/attachments/{id}" src="#" id="tiptap-image-…">`: the address is in `data-src`.
 - Comments can be long and contain lists (e.g. comments from `bot-claude`).
 
 ## Priority
