@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongNote, notePages } from './mapping'
+import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote } from './mapping'
 import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -480,7 +480,7 @@ describe('dateStamps', () => {
   })
 })
 
-describe('isLongNote', () => {
+describe('isLongPencilNote', () => {
   const words = (n: number) => Array.from({ length: n }, () => 'abcd').join(' ')
   test.each([
     ['one short line', '<p>check the photos folder twice</p>', false],
@@ -491,22 +491,32 @@ describe('isLongNote', () => {
     ['line breaks count as lines', '<p>a<br>b<br>c<br>d<br>e</p>', true],
     ['an empty note', '', false],
   ])('%s', (_, html, expected) => {
-    expect(isLongNote(html)).toBe(expected)
+    expect(isLongPencilNote(html)).toBe(expected)
   })
 })
 
-describe('notePages', () => {
-  const note = (id: number, comment = '<p>short</p>') => ({ id, comment, created: `2026-01-${String(id).padStart(2, '0')}T12:00:00Z` })
+describe('continuationCards', () => {
+  const note = (id: number, html = '<p>short</p>') => ({ id, html, created: `2026-01-${String(id).padStart(2, '0')}T12:00:00Z` })
   const long = (id: number) => note(id, '<p>1</p><p>2</p><p>3</p><p>4</p><p>5</p><p>6</p>')
   const ids = (pages: { id: number }[][]) => pages.map((p) => p.map((n) => n.id))
   test.each([
-    ['no notes: one back card, empty', [], [[]]],
-    ['a few short notes fit on the back, newest first', [note(1), note(2), note(3)], [[3, 2, 1]]],
-    ['the back holds four short notes, the next go on a continuation card', [1, 2, 3, 4, 5].map((i) => note(i)), [[5, 4, 3, 2], [1]]],
-    ['a continuation card holds seven short notes', Array.from({ length: 12 }, (_, i) => note(i + 1)), [[12, 11, 10, 9], [8, 7, 6, 5, 4, 3, 2], [1]]],
-    ['a long note counts as collapsed: one on the back with a short one, then more', [note(1), long(2), note(3), long(4)], [[4, 3], [2, 1]]],
+    ['no pencil notes: the back alone, empty', [], [[]]],
+    ['a few short pencil notes fit on the back, newest first', [note(1), note(2), note(3)], [[3, 2, 1]]],
+    ['the back holds four short pencil notes, the next go on a continuation card', [1, 2, 3, 4, 5].map((i) => note(i)), [[5, 4, 3, 2], [1]]],
+    ['a continuation card holds seven short pencil notes', Array.from({ length: 12 }, (_, i) => note(i + 1)), [[12, 11, 10, 9], [8, 7, 6, 5, 4, 3, 2], [1]]],
+    ['a long pencil note counts as collapsed: one on the back with a short one, then more', [note(1), long(2), note(3), long(4)], [[4, 3], [2, 1]]],
     ['the order comes from the dates, not the order Vikunja sent', [note(3), note(1), note(2)], [[3, 2, 1]]],
   ])('%s', (_, notes, expected) => {
-    expect(ids(notePages(notes))).toEqual(expected)
+    expect(ids(continuationCards(notes))).toEqual(expected)
+  })
+})
+
+describe('toPencilNote', () => {
+  const comment = (name: string) => ({ id: 7, comment: '<p>hi</p>', created: '2026-06-01T12:00:00Z', author: { username: 'bot-claude', name } })
+  test.each([
+    ['signed with the author’s display name', comment('Claude'), 'Claude'],
+    ['signed with the username when there is no display name', comment(''), 'bot-claude'],
+  ])('%s', (_, c, author) => {
+    expect(toPencilNote(c)).toEqual({ id: 7, html: '<p>hi</p>', created: '2026-06-01T12:00:00Z', author })
   })
 })

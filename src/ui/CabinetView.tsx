@@ -85,7 +85,12 @@ function OpenCabinet({ state, catalogue }: { state: CatalogueReady; catalogue: C
   // The card that is turned over, if any: going to another card shows its front.
   const [turnedId, setTurnedId] = useState<number | null>(null)
   const turned = card !== null && turnedId === card.id
-  const turn = () => setTurnedId(turned ? null : (card?.id ?? null))
+  // The card being turned right now, for the flip: a card that merely comes forward doesn't flip.
+  const [turningId, setTurningId] = useState<number | null>(null)
+  const turn = () => {
+    setTurnedId(turned ? null : (card?.id ?? null))
+    setTurningId(card?.id ?? null)
+  }
   const tap = useTapToTurn(turn)
   if (!state.drawers) return <p className="status" role="status">Opening the cabinet…</p>
   return (
@@ -109,11 +114,11 @@ function OpenCabinet({ state, catalogue }: { state: CatalogueReady; catalogue: C
           <CardTabs cards={drawer.cards} current={card?.id ?? null} onPick={catalogue.goTo} />
           <div className="desk">
             <div className="card-column">
-              <div className="card-stack" {...tap}>
+              <div className={card && turningId === card.id ? 'card-stack turning' : 'card-stack'} onAnimationEnd={() => setTurningId(null)} {...tap}>
                 <div className="card-behind card-behind-2" aria-hidden="true" />
                 <div className="card-behind card-behind-1" aria-hidden="true" />
                 {card && turned ? (
-                  <CardBack key={card.id} card={card} loadNotes={catalogue.loadNotes} loadAttachment={catalogue.loadAttachment} />
+                  <CardBack key={card.id} card={card} loadPencilNotes={catalogue.loadPencilNotes} loadAttachment={catalogue.loadAttachment} />
                 ) : card ? (
                   <CardFront
                     key={card.id}

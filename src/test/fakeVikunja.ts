@@ -44,7 +44,8 @@ export interface TaskSpec {
   description?: string
   priority?: number
   /** Pencil notes by the project's owner, oldest first. */
-  comments?: { comment: string; created: string }[]
+  /** `author` is a username; the project's owner if left out. */
+  comments?: { comment: string; created: string; author?: string }[]
 }
 
 const NEVER = '0001-01-01T00:00:00Z'
@@ -142,7 +143,9 @@ class FakeVikunja {
             created: task.created ?? '2026-01-05T10:00:00Z', updated: task.updated ?? task.created ?? '2026-01-05T10:00:00Z',
             done_at: task.done_at ?? NEVER, labelIds: (task.labels ?? []).map((l) => this.label(l).id),
             description: task.description ?? '', priority: task.priority ?? 0,
-            comments: (task.comments ?? []).map((c) => ({ id: this.id(), ...c, authorId: project.ownerId })),
+            comments: (task.comments ?? []).map(({ author, ...c }) => ({
+              id: this.id(), ...c, authorId: author ? this.users.find((u) => u.username === author)!.id : project.ownerId,
+            })),
           })
         }
       }
@@ -232,6 +235,10 @@ class FakeVikunja {
     }
   }
 
+  private commentsOldestFirst(t: FakeTask): FakeComment[] {
+    return [...t.comments].sort((a, b) => Date.parse(a.created) - Date.parse(b.created))
+  }
+
   private commentJson(c: FakeComment) {
     const author = this.users.find((u) => u.id === c.authorId)
     return { id: c.id, comment: c.comment, created: c.created, updated: c.created, author: { id: c.authorId, username: author?.username ?? '', name: '' } }
@@ -240,7 +247,7 @@ class FakeVikunja {
   /** A task as Vikunja returns it; `expand` as in the bucket call (`comment_count`, `comments`: the first 50, oldest first). */
   private taskJson(t: FakeTask, expand: string[] = []) {
     const labels = t.labelIds.map((id) => this.labels.find((l) => l.id === id)!)
-    const comments = [...t.comments].sort((a, b) => Date.parse(a.created) - Date.parse(b.created)).slice(0, 50)
+    const comments = this.commentsOldestFirst(t).slice(0, 50)
     return {
       id: t.id, index: t.index, title: t.title, project_id: t.project_id, bucket_id: t.bucket_id, position: t.position, description: t.description, priority: t.priority,
       done: t.done_at !== NEVER, done_at: t.done_at, created: t.created, updated: t.updated, labels: labels.length ? labels : null,
@@ -403,7 +410,7 @@ class FakeVikunja {
         const url = new URL(request.url)
         const page = Number(url.searchParams.get('page') ?? 1)
         const perPage = Number(url.searchParams.get('per_page') ?? 50)
-        const all = [...task.comments].sort((a, b) => Date.parse(a.created) - Date.parse(b.created))
+        const all = this.commentsOldestFirst(task)
         const items = all.slice((page - 1) * perPage, page * perPage).map((c) => this.commentJson(c))
         return HttpResponse.json({ items, page, per_page: perPage, total: all.length, total_pages: Math.max(1, Math.ceil(all.length / perPage)) })
       })),

@@ -45,7 +45,7 @@ Decisions for the Vikunja Card Catalogue that go beyond the design spec (`Vikunj
 ### Comments (2026-12-11)
 
 - The front of the card shows only the beginning of the newest comment as the pencil note, e.g. its first line.
-- **Every comment must be readable in full from the card.** How the back handles many or long comments is still open (see below).
+- **Every comment must be readable in full from the card.** The back shows them all, on continuation cards (see The back of the card, 2026-12-22).
 
 ### From the API check (2026-12-11)
 
@@ -132,7 +132,9 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Turning over:** the Turn over button (it reads Front on the back) and, on touch screens, a tap on the card. A mouse click on the card doesn't turn it, and a tap on a control (link, button, field, checkbox) is the control's. Going to another card shows its front.
 - **Notes are read when the back is turned**, all of them, with `comments(taskId)` (Vikunja pages them, 50 a page, oldest first; checked on the real instance). If they can't be read, the back says so and still shows the date stamps.
 - **Room on the back is reckoned in handwritten lines**, not measured, so the split is the same on every screen and testable: about 40 characters a line; a note longer than 4 lines collapses with "read more" and counts as 4; each note takes one more line for its date. The back holds 8 lines of notes (it also holds the date stamps), each continuation card 14. A note always goes on a card, however long.
-- **Notes are shown as their HTML**, sanitised like the description; checklists in notes are read-only.
+- **Pencil notes are shown as their HTML**, sanitised like the description; checklists in them are read-only. Each is signed with its author (display name, else username) and date; all are in the same pencil hand.
+- **The flip** plays only when the card is turned over, not when another card comes forward, and not with Reduce Motion. If the line estimate runs over on a narrow card, the back scrolls inside the card.
+- **Swipe between continuation cards and the iPhone bottom bar** come with the iPhone layout (issue #15).
 
 ## Open questions
 

@@ -1,45 +1,45 @@
 import { useEffect, useState } from 'react'
-import { failureReason, formatStampDate, isLongNote, notePages } from '../catalogue/mapping'
+import { continuationCards, failureReason, formatStampDate, isLongPencilNote } from '../catalogue/mapping'
 import type { LoadAttachment } from '../catalogue/store'
-import type { Card } from '../catalogue/types'
-import type { Comment } from '../vikunja/types'
+import type { Card, PencilNote } from '../catalogue/types'
 import { Description } from './Description'
 
 interface Props {
   card: Card
-  loadNotes(cardId: number): Promise<Comment[]>
+  loadPencilNotes(cardId: number): Promise<PencilNote[]>
   loadAttachment: LoadAttachment
 }
 
-type Notes = { status: 'reading' } | { status: 'failed'; reason: string } | { status: 'read'; pages: Comment[][] }
+type PencilNotes = { status: 'reading' } | { status: 'failed'; reason: string } | { status: 'read'; cards: PencilNote[][] }
 
 /**
- * The back of the card: "Card #index", its date stamps and every pencil note, newest first. Notes
- * that don't fit go on continuation cards stapled behind it, turned with ‹ › ("Card 2 of 3").
+ * The back of the card: "Card #index", its date stamps and every pencil note, newest first. Pencil
+ * notes that don't fit go on continuation cards stapled behind it, turned with ‹ › ("Card 2 of 3").
  */
-export function CardBack({ card, loadNotes, loadAttachment }: Props) {
-  const [notes, setNotes] = useState<Notes>({ status: 'reading' })
-  const [page, setPage] = useState(0)
+export function CardBack({ card, loadPencilNotes, loadAttachment }: Props) {
+  const [pencilNotes, setPencilNotes] = useState<PencilNotes>({ status: 'reading' })
+  // Which card of the back is on top: 0 is the back itself, then its continuation cards.
+  const [onTop, setOnTop] = useState(0)
 
   useEffect(() => {
     let live = true
-    loadNotes(card.id).then(
-      (comments) => live && setNotes({ status: 'read', pages: notePages(comments) }),
-      (error: unknown) => live && setNotes({ status: 'failed', reason: failureReason(error) }),
+    loadPencilNotes(card.id).then(
+      (notes) => live && setPencilNotes({ status: 'read', cards: continuationCards(notes) }),
+      (error: unknown) => live && setPencilNotes({ status: 'failed', reason: failureReason(error) }),
     )
     return () => {
       live = false
     }
-  }, [card.id, loadNotes])
+  }, [card.id, loadPencilNotes])
 
-  const pages = notes.status === 'read' ? notes.pages : [[]]
-  const shown = pages[Math.min(page, pages.length - 1)]
-  const first = page === 0
+  const cards = pencilNotes.status === 'read' ? pencilNotes.cards : [[]]
+  const shown = cards[Math.min(onTop, cards.length - 1)]
+  const isBack = onTop === 0
 
   return (
     <article className="card-face card-back ruled" aria-label={`Card #${card.number}, back`}>
       <h2 className="back-title">Card #{card.number}</h2>
-      {first ? (
+      {isBack && (
         <ul className="date-stamps" aria-label="Date stamps">
           {card.dateStamps.map((s) => (
             <li key={s.label}>
@@ -48,27 +48,27 @@ export function CardBack({ card, loadNotes, loadAttachment }: Props) {
             </li>
           ))}
         </ul>
-      ) : null}
+      )}
       <p className="back-heading">Pencil notes</p>
-      {notes.status === 'reading' && <p className="back-status">Reading the pencil notes…</p>}
-      {notes.status === 'failed' && <p className="back-status">The pencil notes couldn’t be read: {notes.reason}.</p>}
-      {notes.status === 'read' && pages[0].length === 0 && <p className="pencil no-notes">no notes yet</p>}
+      {pencilNotes.status === 'reading' && <p className="back-status">Reading the pencil notes…</p>}
+      {pencilNotes.status === 'failed' && <p className="back-status">The pencil notes couldn’t be read: {pencilNotes.reason}.</p>}
+      {pencilNotes.status === 'read' && cards[0].length === 0 && <p className="pencil no-notes">no notes yet</p>}
       {shown.length > 0 && (
-        <ol className="notes" aria-label="Pencil notes">
+        <ol className="pencil-notes" aria-label="Pencil notes">
           {shown.map((n) => (
-            <Note key={n.id} note={n} loadAttachment={loadAttachment} />
+            <PencilNoteItem key={n.id} note={n} loadAttachment={loadAttachment} />
           ))}
         </ol>
       )}
-      {pages.length > 1 && (
+      {cards.length > 1 && (
         <div className="continuation-nav">
-          <button type="button" className="btn btn-small" aria-label="Previous continuation card" disabled={first} onClick={() => setPage((p) => p - 1)}>
+          <button type="button" className="btn btn-small" aria-label="Previous continuation card" disabled={isBack} onClick={() => setOnTop((i) => i - 1)}>
             ‹
           </button>
           <span>
-            Card {page + 1} of {pages.length}
+            Card {onTop + 1} of {cards.length}
           </span>
-          <button type="button" className="btn btn-small" aria-label="Next continuation card" disabled={page >= pages.length - 1} onClick={() => setPage((p) => p + 1)}>
+          <button type="button" className="btn btn-small" aria-label="Next continuation card" disabled={onTop >= cards.length - 1} onClick={() => setOnTop((i) => i + 1)}>
             ›
           </button>
         </div>
@@ -77,15 +77,15 @@ export function CardBack({ card, loadNotes, loadAttachment }: Props) {
   )
 }
 
-/** One pencil note, handwritten, with its date; a long note collapses with "read more". */
-function Note({ note, loadAttachment }: { note: Comment; loadAttachment: LoadAttachment }) {
-  const long = isLongNote(note.comment)
+/** One pencil note, handwritten, signed with its author and date; a long one collapses with "read more". */
+function PencilNoteItem({ note, loadAttachment }: { note: PencilNote; loadAttachment: LoadAttachment }) {
+  const long = isLongPencilNote(note.html)
   const [open, setOpen] = useState(false)
   return (
-    <li className={long && !open ? 'note note-collapsed' : 'note'}>
-      <Description html={note.comment} loadAttachment={loadAttachment} className="description note-text" />
-      <span className="note-date" data-testid="note-date">
-        {formatStampDate(note.created)}
+    <li className={long && !open ? 'pencil-note pencil-note-collapsed' : 'pencil-note'}>
+      <Description html={note.html} loadAttachment={loadAttachment} className="description pencil-note-text" />
+      <span className="pencil-note-signature" data-testid="pencil-note-signature">
+        {note.author}, {formatStampDate(note.created)}
       </span>
       {long && (
         <button type="button" className="read-more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>

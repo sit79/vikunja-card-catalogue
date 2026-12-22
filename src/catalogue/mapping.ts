@@ -4,7 +4,7 @@
  * input → output lives here.
  */
 import type { AttachmentRef, Bucket, Comment, Label, Project, ProjectView, Task } from '../vikunja/types'
-import type { Cabinet, Drawer, Priority, CabinetWithDrawers, Place } from './types'
+import type { Cabinet, CabinetWithDrawers, DateStamp, Drawer, PencilNote, Place, Priority } from './types'
 import { VikunjaError } from '../vikunja/client'
 
 /** The project's kanban view: the one the catalogue shows as drawers. */
@@ -299,7 +299,7 @@ export function cardAfterRefile(cards: { id: number }[], refiledId: number): num
 }
 
 /** The date stamps on the back: received, last changed and, once set, completed. */
-export function dateStamps(task: Pick<Task, 'created' | 'updated' | 'done_at'>): { label: string; date: string }[] {
+export function dateStamps(task: Pick<Task, 'created' | 'updated' | 'done_at'>): DateStamp[] {
   return [
     { label: 'Received', date: formatStampDate(task.created) },
     { label: 'Last changed', date: formatStampDate(task.updated) },
@@ -307,46 +307,51 @@ export function dateStamps(task: Pick<Task, 'created' | 'updated' | 'done_at'>):
   ]
 }
 
+/** A Vikunja comment as a pencil note. */
+export function toPencilNote(comment: Comment): PencilNote {
+  return { id: comment.id, html: comment.comment, created: comment.created, author: comment.author.name || comment.author.username }
+}
+
 /**
  * How the back's room is reckoned, in handwritten lines (an estimate: the catalogue can't measure
  * text in advance, and the split has to stay the same on every screen).
  */
-const NOTE_CHARS_PER_LINE = 40
-/** A note longer than this collapses with "read more". */
-const NOTE_LINES_SHOWN = 4
-/** The first back card also holds the date stamps; continuation cards hold only notes. */
-const FIRST_CARD_LINES = 8
+const PENCIL_CHARS_PER_LINE = 40
+/** A pencil note longer than this collapses with "read more". */
+const PENCIL_NOTE_LINES_SHOWN = 4
+/** The back also holds the date stamps; continuation cards hold only pencil notes. */
+const BACK_LINES = 8
 const CONTINUATION_CARD_LINES = 14
 
-function noteLines(html: string): number {
+function handwrittenLines(html: string): number {
   return htmlToText(html)
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean)
-    .reduce((sum, l) => sum + Math.ceil(l.length / NOTE_CHARS_PER_LINE), 0)
+    .reduce((sum, l) => sum + Math.ceil(l.length / PENCIL_CHARS_PER_LINE), 0)
 }
 
-/** A note too long to show whole on the back: it collapses with "read more". */
-export function isLongNote(html: string): boolean {
-  return noteLines(html) > NOTE_LINES_SHOWN
+/** A pencil note too long to show whole on the back: it collapses with "read more". */
+export function isLongPencilNote(html: string): boolean {
+  return handwrittenLines(html) > PENCIL_NOTE_LINES_SHOWN
 }
 
 /**
  * The pencil notes, newest first, split over the back and its continuation cards: each card holds
- * as many notes as fit, a long note counting as collapsed, plus a line for each note's date.
+ * as many as fit, a long one counting as collapsed, plus a line for each one's signature.
  */
-export function notePages<N extends Pick<Comment, 'comment' | 'created'>>(notes: N[]): N[][] {
+export function continuationCards<N extends Pick<PencilNote, 'html' | 'created'>>(notes: N[]): N[][] {
   const newestFirst = [...notes].sort((a, b) => Date.parse(b.created) - Date.parse(a.created))
-  const pages: N[][] = [[]]
-  let room = FIRST_CARD_LINES
+  const cards: N[][] = [[]]
+  let room = BACK_LINES
   for (const note of newestFirst) {
-    const cost = Math.min(noteLines(note.comment), NOTE_LINES_SHOWN) + 1
-    if (cost > room && pages[pages.length - 1].length > 0) {
-      pages.push([])
+    const lines = Math.min(handwrittenLines(note.html), PENCIL_NOTE_LINES_SHOWN) + 1
+    if (lines > room && cards[cards.length - 1].length > 0) {
+      cards.push([])
       room = CONTINUATION_CARD_LINES
     }
-    pages[pages.length - 1].push(note)
-    room -= cost
+    cards[cards.length - 1].push(note)
+    room -= lines
   }
-  return pages
+  return cards
 }
