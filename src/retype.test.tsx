@@ -1,8 +1,9 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
 import { logIn as logInAsAda } from './test/logIn'
+import { putCursorAfter, selectText } from './test/typing'
 
 async function logIn() {
   const user = await logInAsAda()
@@ -27,29 +28,8 @@ const cancel = () => within(card()).getByRole('button', { name: 'Cancel' })
 const TITLE = 'Replace the silicone seal around the bathtub.'
 const DESCRIPTION = '<p>Old seal is greying at the corners.</p>'
 
-/** Selects text in the description, from the start of one piece to the end of another (or the same). */
-function select(from: string, to = from) {
-  const texts: Text[] = []
-  const walker = document.createTreeWalker(description(), NodeFilter.SHOW_TEXT)
-  // A checkbox has a hidden label with its item's text; that isn't the text typed.
-  while (walker.nextNode()) if (!walker.currentNode.parentElement!.closest('label')) texts.push(walker.currentNode as Text)
-  const start = texts.find((t) => t.data.includes(from))!
-  const end = texts.find((t) => t.data.includes(to))!
-  act(() => {
-    description().focus()
-    window.getSelection()!.setBaseAndExtent(start, start.data.indexOf(from), end, end.data.indexOf(to) + to.length)
-    document.dispatchEvent(new Event('selectionchange'))
-  })
-}
-
-/** Puts the cursor right after this text. */
-function cursorAfter(text: string) {
-  select(text)
-  act(() => {
-    window.getSelection()!.collapseToEnd()
-    document.dispatchEvent(new Event('selectionchange'))
-  })
-}
+const select = (from: string, to?: string) => selectText(description(), from, to)
+const cursorAfter = (text: string) => putCursorAfter(description(), text)
 
 const stored = () => fake.tasks[0].description
 

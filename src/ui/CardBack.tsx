@@ -4,6 +4,7 @@ import { continuationCards, failureReason, formatStampDate, isCrossedOut, isLong
 import type { LoadAttachment } from '../catalogue/store'
 import type { Card, PencilNote } from '../catalogue/types'
 import { Description } from './Description'
+import { EditPencilNote } from './EditPencilNote'
 
 interface Props {
   card: Card
@@ -15,6 +16,12 @@ interface Props {
   onAdd(html: string): Promise<boolean>
   /** Crosses out a pencil note or uncrosses it. */
   onToggleCrossedOut(note: PencilNote): void
+  /** The user's own pencil note that is in the typewriter, if any. */
+  editing: PencilNote | null
+  /** Puts a pencil note in the typewriter, or takes it out again (null). */
+  onEditing(note: PencilNote | null): void
+  /** Saves an edited pencil note (null: nothing was typed); resolves to whether it now says so. */
+  onSaveEdited(note: PencilNote, typed: string | null): Promise<boolean>
   /** Goes up whenever a pencil note was saved: they are read again. */
   saves: number
   /** A change is on its way to Vikunja: the controls wait. */
@@ -29,16 +36,16 @@ export interface PencilNoteDraft {
 }
 export const NO_DRAFT: PencilNoteDraft = { text: '', replyTo: null }
 
-type PencilNotes = { status: 'reading' } | { status: 'failed'; reason: string } | { status: 'read'; notes: PencilNote[] }
+type PencilNotes = { status: 'reading' } | { status: 'failed'; reason: string } | { status: 'read'; notes: PencilNote[]; saves: number }
 
 /**
  * The back of the card: "Card #index", its date stamps and every pencil note, newest first. Pencil
  * notes that don't fit go on continuation cards stapled behind it, turned with ‹ › ("Card 2 of 3").
  */
-export function CardBack({ card, loadPencilNotes, loadAttachment, draft, onDraft, onAdd, onToggleCrossedOut, saves, saving }: Props) {
+export function CardBack({ card, loadPencilNotes, loadAttachment, draft, onDraft, onAdd, onToggleCrossedOut, editing, onEditing, onSaveEdited, saves, saving }: Props) {
   const [pencilNotes, setPencilNotes] = useState<PencilNotes>({ status: 'reading' })
-  // Which card of the back is on top: 0 is the back itself, then its continuation cards.
-  const [onTop, setOnTop] = useState(0)
+  // Which card of the back was turned to: 0 is the back itself, then its continuation cards.
+  const [turnedTo, setTurnedTo] = useState(0)
 
   const fieldId = useId()
   const field = useRef<HTMLInputElement>(null)
@@ -46,7 +53,7 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, draft, onDraft
   useEffect(() => {
     let live = true
     loadPencilNotes(card.id).then(
-      (notes) => live && setPencilNotes({ status: 'read', notes }),
+      (notes) => live && setPencilNotes({ status: 'read', notes, saves }),
       (error: unknown) => live && setPencilNotes({ status: 'failed', reason: failureReason(error) }),
     )
     return () => {
@@ -66,13 +73,22 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, draft, onDraft
     // Drawn at once, so that the field gets the focus within the tap; otherwise an iPhone shows no keyboard.
     flushSync(() => {
       onDraft({ ...draft, replyTo })
-      setOnTop(0)
+      setTurnedTo(0)
     })
     field.current?.focus()
   }
 
+  // Drawn from here, so that the back is still at the same continuation card afterwards.
+  if (editing) {
+    return <EditPencilNote card={card} note={editing} loadAttachment={loadAttachment} onSave={onSaveEdited} onClose={() => onEditing(null)} saving={saving} />
+  }
+
   const cards = pencilNotes.status === 'read' ? continuationCards(pencilNotes.notes) : [[]]
-  const shown = cards[Math.min(onTop, cards.length - 1)]
+  // An edited pencil note can need fewer continuation cards than before.
+  const onTop = Math.min(turnedTo, cards.length - 1)
+  const shown = cards[onTop]
+  // After a save, the pencil notes on screen are out of date until they are read again.
+  const outOfDate = pencilNotes.status === 'read' && pencilNotes.saves !== saves
   const isBack = onTop === 0
 
   return (
@@ -129,21 +145,22 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, draft, onDraft
               note={n}
               loadAttachment={loadAttachment}
               onReply={() => setReplyTo(n)}
+              onEdit={() => onEditing(n)}
               onToggleCrossedOut={() => onToggleCrossedOut(n)}
-              saving={saving}
+              waiting={saving || outOfDate}
             />
           ))}
         </ol>
       )}
       {cards.length > 1 && (
         <div className="continuation-nav">
-          <button type="button" className="btn btn-small" aria-label="Previous continuation card" disabled={isBack} onClick={() => setOnTop((i) => i - 1)}>
+          <button type="button" className="btn btn-small" aria-label="Previous continuation card" disabled={isBack} onClick={() => setTurnedTo(onTop - 1)}>
             ‹
           </button>
           <span>
             Card {onTop + 1} of {cards.length}
           </span>
-          <button type="button" className="btn btn-small" aria-label="Next continuation card" disabled={onTop >= cards.length - 1} onClick={() => setOnTop((i) => i + 1)}>
+          <button type="button" className="btn btn-small" aria-label="Next continuation card" disabled={onTop >= cards.length - 1} onClick={() => setTurnedTo(onTop + 1)}>
             ›
           </button>
         </div>
@@ -156,15 +173,17 @@ interface PencilNoteItemProps {
   note: PencilNote
   loadAttachment: LoadAttachment
   onReply(): void
+  onEdit(): void
   onToggleCrossedOut(): void
-  saving: boolean
+  /** A change is on its way, or the pencil notes are being read again: the buttons wait. */
+  waiting: boolean
 }
 
 /**
  * One pencil note, handwritten, signed with its author and date; a long one collapses with "read more".
- * The user's own can be crossed out, those by others replied to: Vikunja lets only its author change a comment.
+ * The user's own can be edited and crossed out, those by others replied to: Vikunja lets only its author change a comment.
  */
-function PencilNoteItem({ note, loadAttachment, onReply, onToggleCrossedOut, saving }: PencilNoteItemProps) {
+function PencilNoteItem({ note, loadAttachment, onReply, onEdit, onToggleCrossedOut, waiting }: PencilNoteItemProps) {
   const long = isLongPencilNote(note.html)
   const [open, setOpen] = useState(false)
   return (
@@ -175,11 +194,16 @@ function PencilNoteItem({ note, loadAttachment, onReply, onToggleCrossedOut, sav
           {note.author}, {formatStampDate(note.created)}
         </span>
         {note.own ? (
-          <button type="button" className="pencil-note-action" disabled={saving} onClick={onToggleCrossedOut}>
-            {isCrossedOut(note.html) ? 'Uncross' : 'Cross out'}
-          </button>
+          <>
+            <button type="button" className="pencil-note-action" disabled={waiting} onClick={onEdit}>
+              Edit
+            </button>
+            <button type="button" className="pencil-note-action" disabled={waiting} onClick={onToggleCrossedOut}>
+              {isCrossedOut(note.html) ? 'Uncross' : 'Cross out'}
+            </button>
+          </>
         ) : (
-          <button type="button" className="pencil-note-action" disabled={saving} onClick={onReply}>
+          <button type="button" className="pencil-note-action" disabled={waiting} onClick={onReply}>
             Reply
           </button>
         )}

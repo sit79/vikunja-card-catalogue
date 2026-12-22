@@ -13,6 +13,8 @@ interface Props {
   /** The id of the editor's label. */
   labelledBy: string
   loadAttachment: LoadAttachment
+  /** Starts with the cursor at the end of the text. */
+  autoFocus?: boolean
   /** A change is on its way to Vikunja: the editor waits. */
   saving: boolean
 }
@@ -21,13 +23,14 @@ interface Props {
 const withoutBlankEnd = (html: string) => html.replace(/(<p><\/p>)+$/, '')
 
 /** The rich-text editor for Vikunja's HTML: a row of typewriter keys above the typed text. */
-export function TypewriterEditor({ html, onChange, labelledBy, loadAttachment, saving }: Props) {
+export function TypewriterEditor({ html, onChange, labelledBy, loadAttachment, autoFocus = false, saving }: Props) {
   const [extensions] = useState(() => editorExtensions(loadAttachment))
   // The HTML at the start as the editor itself writes it, which can differ from the stored HTML in ways nobody typed.
   const atStart = useRef<string | null>(null)
   const editor = useEditor({
     extensions,
     content: html,
+    autofocus: autoFocus && 'end',
     parseOptions: { preserveWhitespace: true },
     editorProps: { attributes: { class: 'description typed-page', role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': labelledBy } },
     onCreate({ editor }) {

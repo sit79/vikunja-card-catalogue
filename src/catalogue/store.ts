@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SessionEndedError, type TaskChanges, type VikunjaClient } from '../vikunja/client'
 import type { AttachmentRef, Bucket, Comment, Task } from '../vikunja/types'
-import { cardAfterRefile, ChangedMeanwhileError, checklist, crossOut, failureReason, isCabinet, isCrossedOut, kanbanView, PRIORITY_NAMES, retypedFields, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, type Retyped } from './mapping'
+import { cardAfterRefile, ChangedMeanwhileError, checklist, crossOut, editedPencilNote, failureReason, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, PRIORITY_NAMES, retypedFields, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, type Retyped } from './mapping'
 import type { Cabinet, CabinetWithDrawers, Card, Drawer, PencilNote, Place } from './types'
 
 export interface CatalogueReady {
@@ -81,6 +81,11 @@ export interface Catalogue {
   addPencilNote(html: string): Promise<boolean>
   /** Crosses out one of the user's own pencil notes on the card on view, or uncrosses it. */
   toggleCrossedOut(note: PencilNote): void
+  /**
+   * Saves what was typed (as HTML; null: nothing) into one of the user's own pencil notes on the card
+   * on view. Resolves to whether the pencil note now says so.
+   */
+  editPencilNote(note: PencilNote, typed: string | null): Promise<boolean>
 }
 
 /** Downloads a card's attachment, such as an image in its description. */
@@ -498,5 +503,26 @@ export function useCatalogue(
     [client, savePencilNote],
   )
 
-  return { state, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, retype, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut }
+  const editPencilNote = useCallback(
+    async (note: PencilNote, typed: string | null) => {
+      if (typed === null) return true
+      if (isEmptyPencilNote(typed)) {
+        update((s) => ({ ...s, slip: slip('error', 'Pencil note not edited: it is empty; cross it out to take it back.') }))
+        return false
+      }
+      return savePencilNote(async (card) => {
+        // A change made elsewhere since the back was turned isn't overwritten.
+        const { comment } = await client.comment(card.id, note.id)
+        if (comment !== note.html) throw new ChangedMeanwhileError()
+        return client.updateComment(card.id, note.id, editedPencilNote(comment, typed))
+      }, {
+        changed: 'pencil note',
+        confirmation: 'Pencil note edited.',
+        failure: 'Pencil note not edited',
+      })
+    },
+    [client, savePencilNote, update],
+  )
+
+  return { state, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, retype, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut, editPencilNote }
 }
