@@ -5,6 +5,10 @@ import { fake, server } from './fakeVikunja'
 
 // jsdom has no layout, so no scrollIntoView; tests spy on this stub.
 Element.prototype.scrollIntoView ??= function scrollIntoView() {}
+// Nor measures of text or what is at a point, which the rich-text editor asks for.
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList
+Range.prototype.getBoundingClientRect ??= () => new DOMRect()
+document.elementFromPoint ??= () => null
 // Nor object URLs, which images loaded as attachments use.
 let objectUrls = 0
 URL.createObjectURL ??= () => `blob:fake/${++objectUrls}`

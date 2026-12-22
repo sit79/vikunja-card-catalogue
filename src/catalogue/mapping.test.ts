@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote } from './mapping'
+import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, retypedFields, linkAddress, imageAddress, ChangedMeanwhileError } from './mapping'
 import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -260,6 +260,7 @@ describe('failureReason', () => {
     ['the card is gone', new VikunjaError(404, 2002, 'The task does not exist.'), 'Vikunja no longer has this card'],
     ['any other refusal gives Vikunja’s own words', new VikunjaError(400, 2001, 'Invalid task data'), 'Vikunja said: Invalid task data'],
     ['the network is down', new TypeError('Failed to fetch'), 'Vikunja can’t be reached'],
+    ['the card was changed elsewhere', new ChangedMeanwhileError(), 'the card was changed in Vikunja meanwhile; copy your text and reload the page'],
     ['anything else', new Error('boom'), 'something went wrong'],
   ])('%s', (_name, error, expected) => {
     expect(failureReason(error)).toBe(expected)
@@ -574,5 +575,45 @@ describe('typedPencilNote', () => {
     ['nothing typed', '   ', ''],
   ])('%s', (_, text, html) => {
     expect(typedPencilNote(text)).toBe(html)
+  })
+})
+
+describe('retypedFields', () => {
+  const card = { title: 'Oil the boards.', description: '<p>Twice.</p>' }
+  test.each([
+    ['nothing typed', { title: 'Oil the boards.', description: null }, {}],
+    ['a new title', { title: 'Wax the boards.', description: null }, { title: 'Wax the boards.' }],
+    ['spaces around the title', { title: '  Wax the boards. ', description: null }, { title: 'Wax the boards.' }],
+    ['only spaces added', { title: 'Oil the boards.  ', description: null }, {}],
+    ['a new description', { title: 'Oil the boards.', description: '<p>Once.</p>' }, { description: '<p>Once.</p>' }],
+    ['the same description', { title: 'Oil the boards.', description: '<p>Twice.</p>' }, {}],
+    ['a cleared description', { title: 'Oil the boards.', description: '<p></p>' }, { description: '<p></p>' }],
+    ['both', { title: 'Wax.', description: '<p>Once.</p>' }, { title: 'Wax.', description: '<p>Once.</p>' }],
+  ])('%s', (_name, typed, expected) => {
+    expect(retypedFields(card, typed)).toEqual(expected)
+  })
+})
+
+describe('imageAddress', () => {
+  test.each([
+    ['attached with Vikunja’s editor', 'http://tasks.example/api/v1/tasks/7/attachments/3', '#', 'http://tasks.example/api/v1/tasks/7/attachments/3'],
+    ['from the web', null, 'https://example.org/shelf.png', 'https://example.org/shelf.png'],
+    ['no address at all', null, null, ''],
+  ])('%s', (_name, dataSrc, src, expected) => {
+    expect(imageAddress(dataSrc, src)).toBe(expected)
+  })
+})
+
+describe('linkAddress', () => {
+  test.each([
+    ['example.org/seal', 'https://example.org/seal'],
+    [' http://example.org ', 'http://example.org'],
+    ['localhost:3000', 'https://localhost:3000'],
+    ['obsidian://open?vault=a', 'obsidian://open?vault=a'],
+    ['mailto:ada@example.org', 'mailto:ada@example.org'],
+    ['/tasks/12', '/tasks/12'],
+    ['  ', ''],
+  ])('“%s” → “%s”', (typed, expected) => {
+    expect(linkAddress(typed)).toBe(expected)
   })
 })

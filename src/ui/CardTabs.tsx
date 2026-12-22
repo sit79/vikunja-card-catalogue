@@ -8,10 +8,12 @@ interface Props {
   /** Id of the card on view. */
   current: number | null
   onPick(cardId: number): void
+  /** The card on view is being retyped: the tabs wait. */
+  disabled: boolean
 }
 
 /** The row of card tabs along the drawer edge; it scrolls sideways and keeps the current tab in view. */
-export function CardTabs({ cards, current, onPick }: Props) {
+export function CardTabs({ cards, current, onPick, disabled }: Props) {
   const currentTab = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     currentTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -26,6 +28,7 @@ export function CardTabs({ cards, current, onPick }: Props) {
           type="button"
           className={c.id === current ? 'tab tab-current' : 'tab'}
           aria-current={c.id === current ? 'true' : undefined}
+          disabled={disabled}
           onClick={() => onPick(c.id)}
         >
           <SignalClip priority={c.priority} className="tab-clip" />

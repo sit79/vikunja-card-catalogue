@@ -39,7 +39,7 @@ describe('refiling within a cabinet', () => {
     await openDrawer(user, 'Open')
 
     expect(panel().getByText('Refile to a drawer in “Board”')).toBeInTheDocument()
-    expect(panel().getAllByRole('button').map((b) => b.textContent)).toEqual(['Inbox', 'Open · here', 'Doing', 'Done'])
+    expect(panel().getAllByRole('button').map((b) => b.textContent)).toEqual(['Inbox', 'Open · here', 'Doing', 'Done', 'Retype title & description'])
     expect(panel().getByRole('button', { name: 'Open · here' })).toHaveAttribute('aria-disabled', 'true')
   })
 

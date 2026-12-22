@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SessionEndedError, type TaskChanges, type VikunjaClient } from '../vikunja/client'
 import type { AttachmentRef, Bucket, Comment, Task } from '../vikunja/types'
-import { cardAfterRefile, checklist, crossOut, failureReason, isCabinet, isCrossedOut, kanbanView, PRIORITY_NAMES, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross } from './mapping'
+import { cardAfterRefile, ChangedMeanwhileError, checklist, crossOut, failureReason, isCabinet, isCrossedOut, kanbanView, PRIORITY_NAMES, retypedFields, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, type Retyped } from './mapping'
 import type { Cabinet, CabinetWithDrawers, Card, Drawer, PencilNote, Place } from './types'
 
 export interface CatalogueReady {
@@ -69,6 +69,11 @@ export interface Catalogue {
    * `text` is the item's text as shown, so a click never ticks a different item than the one it named.
    */
   toggleChecklistItem(index: number, text: string): void
+  /**
+   * Retypes the card on view, sending only what changed; an empty title is refused. Resolves to
+   * whether the card now says what was typed.
+   */
+  retype(typed: Retyped): Promise<boolean>
   loadAttachment: LoadAttachment
   /** Reads all pencil notes of a card. */
   loadPencilNotes(cardId: number): Promise<PencilNote[]>
@@ -289,10 +294,14 @@ export function useCatalogue(
     [onSessionEnded, state, update],
   )
 
-  /** Changes some of the card's fields; the card is rebuilt from the task Vikunja returns. */
+  /**
+   * Changes some of the card's fields; the card is rebuilt from the task Vikunja returns. `check`
+   * runs before the change is sent, and stops it by throwing.
+   */
   const saveCard = useCallback(
-    (changes: TaskChanges, slips: Slips) =>
+    (changes: TaskChanges, slips: Slips, check?: (card: Card) => Promise<void>) =>
       changeCard(async (card) => {
+        await check?.(card)
         const saved = await client.patchTask(card.id, changes)
         return { apply: (s) => (s.buckets ? withBuckets(s, withTask(s.buckets, saved)) : s) }
       }, slips),
@@ -402,6 +411,29 @@ export function useCatalogue(
     [saveCard, state, update],
   )
 
+  const retype = useCallback(
+    async (typed: Retyped) => {
+      if (state.status !== 'ready' || state.saving) return false
+      const onViewCard = onView(state).card
+      if (!onViewCard) return false
+      if (!typed.title.trim()) {
+        update((s) => ({ ...s, slip: slip('error', 'Card not retyped: the title is empty.') }))
+        return false
+      }
+      const changes = retypedFields(onViewCard, typed)
+      if (Object.keys(changes).length === 0) return true
+      return saveCard(changes, { confirmation: 'Retyped.', failure: 'Card not retyped' }, async (card) => {
+        // The card may have been read long ago: a change made elsewhere since then isn't overwritten.
+        const now = await client.task(card.id)
+        const overwrites =
+          (changes.title !== undefined && now.title !== card.title) ||
+          (changes.description !== undefined && (now.description ?? '') !== card.description)
+        if (overwrites) throw new ChangedMeanwhileError()
+      })
+    },
+    [client, saveCard, state, update],
+  )
+
   /** A read for the screen to show: if it fails because the session ended, the user is sent to log in. */
   const reading = useCallback(
     <T,>(read: Promise<T>) =>
@@ -466,5 +498,5 @@ export function useCatalogue(
     [client, savePencilNote],
   )
 
-  return { state, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut }
+  return { state, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, retype, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut }
 }
