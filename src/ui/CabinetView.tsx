@@ -1,6 +1,6 @@
 import { filingCabinets, onView, type Catalogue, type CatalogueReady } from '../catalogue/store'
 import { useRef, useState } from 'react'
-import { CardBack } from './CardBack'
+import { CardBack, NO_DRAFT, type PencilNoteDraft } from './CardBack'
 import { CardFront, EmptyCard } from './CardFront'
 import { CardTabs } from './CardTabs'
 import { FilePanel } from './FilePanel'
@@ -91,6 +91,8 @@ function OpenCabinet({ state, catalogue }: { state: CatalogueReady; catalogue: C
     setTurnedId(turned ? null : (card?.id ?? null))
     setTurningId(card?.id ?? null)
   }
+  // Pencil notes being typed, by card: kept here so that turning the card doesn't lose one.
+  const [drafts, setDrafts] = useState<Record<number, PencilNoteDraft>>({})
   const tap = useTapToTurn(turn)
   if (!state.drawers) return <p className="status" role="status">Opening the cabinet…</p>
   return (
@@ -118,7 +120,17 @@ function OpenCabinet({ state, catalogue }: { state: CatalogueReady; catalogue: C
                 <div className="card-behind card-behind-2" aria-hidden="true" />
                 <div className="card-behind card-behind-1" aria-hidden="true" />
                 {card && turned ? (
-                  <CardBack key={card.id} card={card} loadPencilNotes={catalogue.loadPencilNotes} loadAttachment={catalogue.loadAttachment} />
+                  <CardBack
+                    key={card.id}
+                    card={card}
+                    loadPencilNotes={catalogue.loadPencilNotes}
+                    loadAttachment={catalogue.loadAttachment}
+                    draft={drafts[card.id] ?? NO_DRAFT}
+                    onDraft={(draft) => setDrafts((all) => ({ ...all, [card.id]: draft }))}
+                    onAdd={catalogue.addPencilNote}
+                    onToggleCrossedOut={catalogue.toggleCrossedOut}
+                    saving={state.saving}
+                  />
                 ) : card ? (
                   <CardFront
                     key={card.id}

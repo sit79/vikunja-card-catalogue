@@ -48,8 +48,13 @@ export interface VikunjaClient {
   bucketsWithTasks(projectId: number, viewId: number): Promise<Bucket[]>
   /** The buckets of a kanban view, without their tasks. */
   buckets(projectId: number, viewId: number): Promise<Omit<Bucket, 'tasks'>[]>
+  task(id: number): Promise<Task>
   /** All of a task's comments, oldest first (Vikunja pages them). */
   comments(taskId: number): Promise<Comment[]>
+  /** Adds a comment by the logged-in user, written as HTML. */
+  addComment(taskId: number, html: string): Promise<Comment>
+  /** Replaces a comment's text with this HTML. Vikunja lets only its author do that. */
+  updateComment(taskId: number, commentId: number, html: string): Promise<Comment>
   /** A task's attachment, e.g. an image in its description. */
   attachment(ref: AttachmentRef): Promise<Blob>
   /**
@@ -174,6 +179,9 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
       await call('PUT', `/projects/${projectId}/views/${viewId}/buckets/${bucketId}/tasks`, { task_id: taskId })
     },
     patchTask: (id, changes) => call<Task>('PATCH', `/tasks/${id}`, changes, MERGE_PATCH),
+    task: (id) => call<Task>('GET', `/tasks/${id}`),
+    addComment: (taskId, html) => call<Comment>('POST', `/tasks/${taskId}/comments`, { comment: html }),
+    updateComment: (taskId, commentId, html) => call<Comment>('PATCH', `/tasks/${taskId}/comments/${commentId}`, { comment: html }, MERGE_PATCH),
     comments: (taskId) => paginate<Comment>(`/tasks/${taskId}/comments`),
     attachment: async ({ taskId, attachmentId }) => (await authenticated('GET', `/tasks/${taskId}/attachments/${attachmentId}`)).blob(),
   }

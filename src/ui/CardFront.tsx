@@ -50,7 +50,7 @@ export function CardFront({ card, loadAttachment, onSetPriority, onToggleItem, s
       {card.priority.doNow && <div className="stamp-do-now">DO NOW</div>}
       {card.pencilNote && (
         <p className="pencil front-note" data-testid="pencil-note">
-          {card.pencilNote}
+          {card.pencilNote.crossedOut ? <s>{card.pencilNote.text}</s> : card.pencilNote.text}
         </p>
       )}
       <div data-testid="stamp" className={card.withdrawn ? 'stamp stamp-withdrawn' : 'stamp'}>

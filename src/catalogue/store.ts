@@ -1,12 +1,14 @@
 /** The catalogue store: app state and actions on top of the Vikunja client and the mapping. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SessionEndedError, type TaskChanges, type VikunjaClient } from '../vikunja/client'
-import type { AttachmentRef, Bucket, Task } from '../vikunja/types'
-import { cardAfterRefile, checklist, failureReason, isCabinet, kanbanView, PRIORITY_NAMES, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote } from './mapping'
+import type { AttachmentRef, Bucket, Comment, Task } from '../vikunja/types'
+import { cardAfterRefile, checklist, crossOut, failureReason, isCabinet, isCrossedOut, kanbanView, PRIORITY_NAMES, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross } from './mapping'
 import type { Cabinet, CabinetWithDrawers, Card, Drawer, PencilNote, Place } from './types'
 
 export interface CatalogueReady {
   status: 'ready'
+  /** The logged-in user's id, to tell their own pencil notes from others'. */
+  userId: number
   cabinets: Cabinet[]
   /** The user's withdrawal cabinet, by project id; null when they have none. */
   withdrawalCabinetId: number | null
@@ -61,6 +63,10 @@ export interface Catalogue {
   loadAttachment: LoadAttachment
   /** Reads all pencil notes of a card. */
   loadPencilNotes(cardId: number): Promise<PencilNote[]>
+  /** Adds a pencil note (as HTML) to the card on view. Resolves to it once Vikunja has it, or to null if it wasn't added. */
+  addPencilNote(html: string): Promise<PencilNote | null>
+  /** Crosses out one of the user's own pencil notes on the card on view, or uncrosses it. Resolves as `addPencilNote` does. */
+  toggleCrossedOut(note: PencilNote): Promise<PencilNote | null>
 }
 
 /** Downloads a card's attachment, such as an image in its description. */
@@ -129,6 +135,13 @@ function withTask(buckets: Bucket[], saved: Task): Bucket[] {
   }))
 }
 
+/** The buckets with a comment Vikunja returned: in place of the one it had, or after a task's other comments. */
+function withComment(buckets: Bucket[], taskId: number, saved: Comment): Bucket[] {
+  const add = (comments: Comment[]) =>
+    comments.some((c) => c.id === saved.id) ? comments.map((c) => (c.id === saved.id ? saved : c)) : [...comments, saved]
+  return buckets.map((b) => ({ ...b, tasks: b.tasks?.map((t) => (t.id === taskId ? { ...t, comments: add(t.comments ?? []) } : t)) ?? null }))
+}
+
 /** What Vikunja accepted: how to show it, and a slip other than the usual confirmation if need be. */
 interface Accepted {
   apply(s: CatalogueReady): CatalogueReady
@@ -178,7 +191,7 @@ export function useCatalogue(
       if (!live.current) return
       const cabinetDrawers = Object.fromEntries(cabinets.map((c, i) => [c.id, drawerLists[i].map((b) => ({ id: b.id, name: b.title }))]))
       const empty: CatalogueReady = {
-        status: 'ready', cabinets, withdrawalCabinetId, cabinetDrawers, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null, saving: false, slip: null,
+        status: 'ready', userId: user.id, cabinets, withdrawalCabinetId, cabinetDrawers, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null, saving: false, slip: null,
       }
       setState(openedAt(empty, buckets))
     })().catch(fail)
@@ -244,20 +257,23 @@ export function useCatalogue(
    * Sends a change of the card on view to Vikunja. Nothing on screen changes until Vikunja has
    * accepted it; then `send`'s result applies Vikunja's answer and a confirmation slip shows. If
    * Vikunja refuses or can't be reached, an error slip says why and the card stays as it is.
+   * Resolves to whether Vikunja accepted it.
    */
   const changeCard = useCallback(
-    (send: (card: Card) => Promise<Accepted>, slips: { confirmation: string; failure: string }) => {
-      if (state.status !== 'ready' || state.saving) return
+    (send: (card: Card) => Promise<Accepted>, slips: { confirmation: string; failure: string }): Promise<boolean> => {
+      if (state.status !== 'ready' || state.saving) return Promise.resolve(false)
       const { card } = onView(state)
-      if (!card) return
+      if (!card) return Promise.resolve(false)
       update((s) => ({ ...s, saving: true }))
-      send(card).then(
-        (accepted) =>
-          live.current &&
-          update((s) => ({ ...accepted.apply(s), saving: false, slip: accepted.slip ?? slip('confirmation', slips.confirmation) })),
+      return send(card).then(
+        (accepted) => {
+          if (live.current) update((s) => ({ ...accepted.apply(s), saving: false, slip: accepted.slip ?? slip('confirmation', slips.confirmation) }))
+          return true
+        },
         (error: unknown) => {
-          if (!live.current || onSessionEnded(error)) return
+          if (!live.current || onSessionEnded(error)) return false
           update((s) => ({ ...s, saving: false, slip: slip('error', `${slips.failure}: ${failureReason(error)}.`) }))
+          return false
         },
       )
     },
@@ -389,10 +405,54 @@ export function useCatalogue(
 
   const loadAttachment = useCallback((ref: AttachmentRef) => reading(client.attachment(ref)), [client, reading])
 
+  const userId = state.status === 'ready' ? state.userId : 0
   const loadPencilNotes = useCallback(
-    async (cardId: number) => (await reading(client.comments(cardId))).map(toPencilNote),
-    [client, reading],
+    async (cardId: number) => (await reading(client.comments(cardId))).map((c) => toPencilNote(c, userId)),
+    [client, reading, userId],
   )
 
-  return { state, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, loadAttachment, loadPencilNotes }
+  /** Writes a pencil note of the card on view, then reads the card again: Vikunja moves its last change. */
+  const savePencilNote = useCallback(
+    async (send: (card: Card) => Promise<Comment>, slips: { confirmation: string; failure: string }) => {
+      let saved: Comment | null = null
+      await changeCard(async (card) => {
+        const comment = await send(card)
+        const task = await client.task(card.id).catch((error: unknown) => {
+          // The pencil note is saved all the same; the card's dates catch up when the drawers are next read.
+          if (onSessionEnded(error)) throw error
+          return null
+        })
+        saved = comment
+        return {
+          apply: (s) => (s.buckets ? withBuckets(s, withComment(task ? withTask(s.buckets, task) : s.buckets, card.id, comment)) : s),
+        }
+      }, slips)
+      return saved && toPencilNote(saved, userId)
+    },
+    [changeCard, client, onSessionEnded, userId],
+  )
+
+  const cardNumber = state.status === 'ready' ? onView(state).card?.number : undefined
+  const addPencilNote = useCallback(
+    (html: string) =>
+      savePencilNote((card) => client.addComment(card.id, html), {
+        confirmation: `Pencil note added to card #${cardNumber}.`,
+        failure: 'Pencil note not added',
+      }),
+    [cardNumber, client, savePencilNote],
+  )
+
+  const toggleCrossedOut = useCallback(
+    (note: PencilNote) => {
+      const crossed = isCrossedOut(note.html)
+      const html = crossed ? uncross(note.html) : crossOut(note.html)
+      return savePencilNote((card) => client.updateComment(card.id, note.id, html), {
+        confirmation: crossed ? 'Pencil note uncrossed.' : 'Pencil note crossed out.',
+        failure: crossed ? 'Pencil note not uncrossed' : 'Pencil note not crossed out',
+      })
+    },
+    [client, savePencilNote],
+  )
+
+  return { state, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut }
 }

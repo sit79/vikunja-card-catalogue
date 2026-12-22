@@ -187,6 +187,9 @@ class FakeVikunja {
    */
   fail(method: string, path: RegExp, how: number | 'network') { this.failures.push({ method, path, how }) }
 
+  /** Calls made to fail with `fail` work again. */
+  stopFailing() { this.failures = [] }
+
   /** Holds every matching call until `release()`, to look at the app while it waits for Vikunja. */
   delay(method: string, path: RegExp) {
     let open = () => {}
@@ -413,6 +416,38 @@ class FakeVikunja {
         const all = this.commentsOldestFirst(task)
         const items = all.slice((page - 1) * perPage, page * perPage).map((c) => this.commentJson(c))
         return HttpResponse.json({ items, page, per_page: perPage, total: all.length, total_pages: Math.max(1, Math.ceil(all.length / perPage)) })
+      })),
+
+      http.get(`${BASE}/tasks/:task`, withUser((user, { params }) => {
+        const task = this.tasks.find((t) => t.id === Number(params.task))
+        const project = this.projects.find((p) => p.id === task?.project_id)
+        if (!task || !project || !this.canSee(user, project)) return problem(404, 2002, 'The task does not exist.')
+        return HttpResponse.json(this.taskJson(task))
+      })),
+
+      // A new comment is the logged-in user's, and moves the task's `updated` (as on the real instance).
+      http.post(`${BASE}/tasks/:task/comments`, withUser(async (user, { request, params }) => {
+        const task = this.tasks.find((t) => t.id === Number(params.task))
+        const project = this.projects.find((p) => p.id === task?.project_id)
+        if (!task || !project || !this.canSee(user, project)) return problem(404, 2002, 'The task does not exist.')
+        const { comment } = (await request.json()) as { comment: string }
+        const created = { id: this.id(), comment, created: new Date().toISOString(), authorId: user.id }
+        task.comments.push(created)
+        task.updated = created.created
+        return HttpResponse.json(this.commentJson(created), { status: 201 })
+      })),
+
+      // Only its author may update a comment (from Vikunja 2.8's API description).
+      http.patch(`${BASE}/tasks/:task/comments/:comment`, withUser(async (user, { request, params }) => {
+        const task = this.tasks.find((t) => t.id === Number(params.task))
+        const project = this.projects.find((p) => p.id === task?.project_id)
+        const comment = task?.comments.find((c) => c.id === Number(params.comment))
+        if (!task || !comment || !project || !this.canSee(user, project)) return problem(404, 4002, 'The task comment does not exist.')
+        if (comment.authorId !== user.id) return problem(403, 0, 'Forbidden')
+        if (request.headers.get('Content-Type') !== 'application/merge-patch+json') return problem(415, 0, 'PATCH takes application/merge-patch+json or application/json-patch+json.')
+        const changes = (await request.json()) as { comment?: string }
+        if (changes.comment !== undefined) comment.comment = changes.comment
+        return HttpResponse.json(this.commentJson(comment))
       })),
 
       http.get(`${BASE}/tasks/:task/attachments/:attachment`, withUser((user, { params }) => {

@@ -46,7 +46,8 @@ Reading a task does not mark it as read; that is a separate `PUT /tasks/{id}/rea
 | Priority | `PATCH /tasks/{id}`, body `{"priority": n}` | |
 | Retype | `PATCH /tasks/{id}` with header `X-Vikunja-Format: markdown`, body `{"title": …, "description": …}` | Query parameters are dropped on merge-patch, hence the header |
 | Tick a checklist item | `PATCH /tasks/{id}`, body `{"description": <HTML with the item's data-checked changed>}` | Keeps all other formatting |
-| Add a comment | `POST /tasks/{id}/comments?format=markdown`, body `{"comment": …}` | Author is the logged-in user |
+| Add a comment | `POST /tasks/{id}/comments`, body `{"comment": <HTML>}` | Author is the logged-in user. 201 with the whole comment, `author` included (from the API description). Moves the task's `updated` (seen in the real data: `updated` is never older than the newest comment and often equals it) |
+| Change a comment (cross out, uncross) | `PATCH /tasks/{id}/comments/{comment}`, merge-patch `{"comment": <HTML>}` | **Only its author may** (from the API description, not tried). 200 with the whole comment |
 | Relate two tasks (later) | `POST /tasks/{id}/relations`, body `{"other_task_id": …, "relation_kind": …}` | The inverse relation is created automatically |
 
 `PATCH` accepts JSON Merge Patch (`application/merge-patch+json`) and JSON Patch (`application/json-patch+json`). Checked on a test card (2026-12-21): a merge-patch of `{"priority": n}` returns 200 with the whole task, description still HTML, but **without `comments`** (no field at all) and with **`bucket_id: 0`**; take a card's drawer from where it was read, not from the reply. The reply does carry the task's `labels`, each with its `description` (so the call number survives a save). `POST /tasks/{id}/labels` with `{"label_id": n}` puts a label on a task (201). A description is stored byte for byte as sent: checked on a test card with a TipTap checklist, ticking one item by a merge-patch of the whole description; the PATCH reply, `GET /tasks/{id}` and the bucket call all returned exactly the HTML sent. `POST /projects/{id}/tasks` creates a task (its reply also has `bucket_id: 0`); `POST /tasks/{id}/comments` without a format stores HTML.
@@ -93,6 +94,6 @@ There is no task-history or activity endpoint, and no schema for one. Only `crea
 | `projects_views` | `read_all`, `read_one` |
 | `projects_views_tasks` | `read_all` |
 | `tasks` | `read_all`, `read_one`, `update` |
-| `tasks_comments` | `read_all`, `read_one`, `create` |
+| `tasks_comments` | `read_all`, `read_one`, `create`, `update` |
 | `labels` | `read_all`, `read_one` |
 | `tasks_relations` | `create` (later, for related tasks) |

@@ -194,6 +194,19 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .pencil-note-text p, .pencil-note-text.description p { margin: 0; text-indent: 0; }
 .pencil-note-collapsed .pencil-note-text { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .pencil-note-signature { font-size: 12px; line-height: 22px; color: #5d5850; }
+.pencil-note-text > s:only-child { display: block; text-decoration-thickness: 1.5px; }
+.pencil-note-text blockquote { margin: 0; padding-left: 8px; border-left: 2px solid #a8977a; color: #6b665d; }
+/* The signature and the note's button share one ruled line; the button's touch area reaches over the lines around it. */
+.pencil-note-foot { display: flex; align-items: center; gap: 14px; height: 22px; }
+.pencil-note-action { position: relative; min-height: 44px; margin: -11px 0; padding: 0 4px; background: none; border: none; font-family: var(--typewriter); font-size: 13px; color: #2d4f7c; text-decoration: underline; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pencil-note-action:disabled { opacity: 0.6; cursor: progress; }
+.pencil-note-action:focus-visible, .read-more:focus-visible { outline: 3px solid #f0c75e; outline-offset: -8px; }
+.add-pencil-note { margin-top: 22px; display: flex; flex-direction: column; gap: 8px; }
+.add-pencil-note > label { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+.add-pencil-note-row { display: flex; gap: 8px; }
+.add-pencil-note-row .field { flex: 1 1 auto; min-width: 0; font-family: var(--pencil); font-size: 24px; }
+.add-pencil-note-row .btn { flex: 0 0 auto; }
+.reply-to { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .read-more { min-height: 44px; padding: 0; background: none; border: none; font-family: var(--typewriter); font-size: 13px; color: #2d4f7c; text-decoration: underline; cursor: pointer; }
-.continuation-nav { margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 13px; letter-spacing: 0.06em; }
+.continuation-nav { margin-top: auto; padding-top: 11px; display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 13px; letter-spacing: 0.06em; }
 .btn-small { min-width: 44px; padding: 0 10px; }
