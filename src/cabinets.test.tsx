@@ -69,6 +69,29 @@ describe('the File panel across cabinets', () => {
   })
 })
 
+describe('when drawers can’t be read', () => {
+  test('a cabinet whose drawers can’t be read at the start is left out of the File panel; the rest works', async () => {
+    const garden = fake.addProject({ title: 'Allotment', buckets: [{ title: 'Plot', tasks: [] }] })
+    fake.fail('GET', new RegExp(`/projects/${garden.id}/views/\\d+/buckets$`), 403)
+    render(<App withdrawalCabinet={withDropped} />)
+    await logIn()
+
+    expect(panel().queryByRole('group', { name: 'Refile to a drawer in “Allotment”' })).not.toBeInTheDocument()
+    expect(panel().getByRole('group', { name: 'Refile to a drawer in “Garden”' })).toBeInTheDocument()
+  })
+
+  test('refiling within the cabinet on view uses the drawers just read, even if the start couldn’t list them', async () => {
+    fake.fail('GET', /\/projects\/\d+\/views\/\d+\/buckets$/, 500)
+    render(<App withdrawalCabinet={withDropped} />)
+    const user = await logIn()
+
+    await user.click(group('Refile to a drawer in “Board”').getByRole('button', { name: 'Doing' }))
+
+    expect(await screen.findByText('Refiled to Doing.')).toBeInTheDocument()
+    expect(fake.whereIs('Fix the balcony lamp.')).toMatchObject({ project: 'Board', bucket: 'Doing' })
+  })
+})
+
 describe('refiling to another cabinet', () => {
   test('into its default drawer: the card changes cabinet, gets a new card number, and the next card comes forward', async () => {
     render(<App withdrawalCabinet={withDropped} />)
@@ -137,7 +160,7 @@ describe('withdrawing', () => {
     expect(screen.getByTestId('stamp')).toHaveClass('stamp-withdrawn')
   })
 
-  test('a done card stays done when it is withdrawn, as Vikunja keeps it', async () => {
+  test('a done card stays done when it is withdrawn (the fake’s assumption until checked on Vikunja)', async () => {
     render(<App withdrawalCabinet={withDropped} />)
     const user = await logIn()
     await openDrawer(user, 'Done')
@@ -156,6 +179,7 @@ describe('withdrawing', () => {
     await user.click(panel().getByRole('button', { name: 'Withdraw to “Dropped”' }))
     expect(panel().getByRole('button', { name: 'Withdraw to “Dropped”' })).toBeDisabled()
     expect(group('Refile to a drawer in “Garden”').getByRole('button', { name: 'Beds' })).toBeDisabled()
+    expect(within(screen.getByRole('group', { name: 'Cabinets' })).getByRole('button', { name: 'Garden' })).toBeDisabled()
     fake.release()
 
     await screen.findByText('Withdrawn to Dropped.')

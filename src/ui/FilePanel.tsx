@@ -1,13 +1,14 @@
 import { useId } from 'react'
 import { fileTargets, type FileGroup } from '../catalogue/mapping'
+import type { CabinetWithDrawers, Place } from '../catalogue/types'
 
 interface Props {
   /** Every cabinet with its drawers, in the user's order. */
-  cabinets: { id: number; name: string; drawers: { id: number; name: string }[] }[]
+  cabinets: CabinetWithDrawers[]
   /** Where the card on view is. */
-  where: { cabinetId: number; drawerId: number }
+  where: Place
   withdrawalCabinetId: number | null
-  onRefile(target: { cabinetId: number; drawerId: number }): void
+  onRefile(target: Place): void
   onWithdraw(): void
   /** A change is on its way to Vikunja: the buttons wait. */
   saving: boolean

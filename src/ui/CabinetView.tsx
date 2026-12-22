@@ -1,4 +1,4 @@
-import { onView, type Catalogue, type CatalogueReady } from '../catalogue/store'
+import { filingCabinets, onView, type Catalogue, type CatalogueReady } from '../catalogue/store'
 import { CardFront, EmptyCard } from './CardFront'
 import { CardTabs } from './CardTabs'
 import { FilePanel } from './FilePanel'
@@ -36,6 +36,7 @@ function Header({ state, catalogue, onLogout }: { state: CatalogueReady | null; 
                 type="button"
                 className={c.id === state.cabinet?.id ? 'seg seg-current' : 'seg'}
                 aria-pressed={c.id === state.cabinet?.id}
+                disabled={state.saving}
                 onClick={() => catalogue.openCabinet(c.id)}
               >
                 {c.name}
@@ -97,14 +98,10 @@ function OpenCabinet({ state, catalogue }: { state: CatalogueReady; catalogue: C
                 </div>
               )}
             </div>
-            {card && (
+            {card && state.cabinet && (
               <FilePanel
-                cabinets={state.cabinets.map((c) => ({
-                  id: c.id,
-                  name: c.name,
-                  drawers: c.id === state.cabinet?.id && state.drawers ? state.drawers : (state.cabinetDrawers[c.id] ?? []),
-                }))}
-                where={{ cabinetId: state.cabinet!.id, drawerId: drawer.id }}
+                cabinets={filingCabinets(state)}
+                where={{ cabinetId: state.cabinet.id, drawerId: drawer.id }}
                 withdrawalCabinetId={state.withdrawalCabinetId}
                 onRefile={catalogue.refile}
                 onWithdraw={catalogue.withdraw}

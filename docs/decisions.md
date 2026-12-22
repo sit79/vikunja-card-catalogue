@@ -116,9 +116,15 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Every change waits for Vikunja.** While a change is on its way, the card stays as it is and its controls are disabled. When Vikunja accepts, the card is rebuilt from the task Vikunja returns (so its dates, and later its number, are Vikunja's); a change to a card's fields never changes its notes, so the card keeps the notes read with the drawer, whatever the reply holds. When Vikunja refuses or can't be reached, an error slip says why and the card stays as Vikunja has it.
 - **Slips:** a confirmation slip shows for 2.8 seconds ("Priority set to Urgent."). An error slip names what didn't happen and why ("Priority not changed: you don't have permission to change this card.") and stays for 6 seconds, so there is time to read it.
 - **Changes** go as `PATCH /tasks/{id}` with `application/merge-patch+json` and only the changed fields.
-- **Refiling across cabinets, withdrawing, restoring** (2026-12-22): the File panel lists the current cabinet's drawers, then each other cabinet's under "Refile to a drawer in “X”"; the withdrawal cabinet appears only as the red "Withdraw to “X”" button. A withdrawn card offers "Restore to a drawer in “X”" for every other cabinet. Another cabinet's drawers are read once at startup with the bucket list (no cards). Changing cabinet is `PATCH {project_id}` (the card lands in that cabinet's default drawer with a new number), then a bucket move if the chosen drawer is another; withdrawing goes to the default drawer. Slips name the cabinet when it changes: "Refiled to Garden › Beds.", "Restored to Board › Open.", "Withdrawn to Dropped." If the cabinet changed but the drawer couldn't: "Restored to Board › Inbox, but not into Open: …".
 - **Refiling** moves the card with the bucket call and then reads the cabinet's drawers again, so counts, order and `done` are Vikunja's (the catalogue never sends `done`). The next card in the drawer comes forward; after the last card, the one before it. If the drawers can't be read again, the slip says the card was refiled but the drawers couldn't be read. If the user moved to another card or drawer while the refile was on its way, they stay where they went.
 - **The signal clip** sits at the middle of the card's top edge, since the priority dropdown takes the top right.
+
+### Refiling across cabinets, withdrawing, restoring (2026-12-22)
+
+- the File panel lists the current cabinet's drawers, then each other cabinet's under "Refile to a drawer in “X”"; the withdrawal cabinet appears only as the red "Withdraw to “X”" button. A withdrawn card offers "Restore to a drawer in “X”" for every other cabinet.
+- Another cabinet's drawers are read once at startup with the bucket list (no cards).
+- Changing cabinet is `PATCH {project_id}` (the card lands in that cabinet's default drawer with a new number), then a bucket move if the chosen drawer is another; withdrawing goes to the default drawer.
+- Slips name the cabinet when it changes: "Refiled to Garden › Beds.", "Restored to Board › Open.", "Withdrawn to Dropped." If the cabinet changed but the drawer couldn't: "Restored to Board › Inbox, but not into Open: …".
 
 ## Open questions
 

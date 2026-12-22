@@ -47,7 +47,7 @@ export interface VikunjaClient {
   /** All buckets with all their tasks, each task with its comment count and first 50 comments. */
   bucketsWithTasks(projectId: number, viewId: number): Promise<Bucket[]>
   /** The buckets of a kanban view, without their tasks. */
-  buckets(projectId: number, viewId: number): Promise<Bucket[]>
+  buckets(projectId: number, viewId: number): Promise<Omit<Bucket, 'tasks'>[]>
   /** A task's attachment, e.g. an image in its description. */
   attachment(ref: AttachmentRef): Promise<Blob>
   /**
@@ -165,7 +165,7 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
     },
     // Not paged: Vikunja 2.8 sends every bucket whatever the page, so paging would repeat them.
     async buckets(projectId, viewId) {
-      const result = await call<{ items: Bucket[] | null }>('GET', `/projects/${projectId}/views/${viewId}/buckets`)
+      const result = await call<{ items: Omit<Bucket, 'tasks'>[] | null }>('GET', `/projects/${projectId}/views/${viewId}/buckets`)
       return result.items ?? []
     },
     async moveToBucket(projectId, viewId, bucketId, taskId) {

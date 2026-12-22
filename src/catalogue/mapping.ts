@@ -4,7 +4,7 @@
  * input → output lives here.
  */
 import type { AttachmentRef, Bucket, Comment, Label, Project, ProjectView, Task } from '../vikunja/types'
-import type { Cabinet, Drawer, Priority } from './types'
+import type { Cabinet, Drawer, Priority, CabinetWithDrawers, Place } from './types'
 import { VikunjaError } from '../vikunja/client'
 
 /** The project's kanban view: the one the catalogue shows as drawers. */
@@ -262,14 +262,14 @@ export interface FileGroup { cabinetId: number; cabinetName: string; verb: 'Refi
  * withdrawn card is restored to the drawers of all other cabinets instead.
  */
 export function fileTargets(
-  where: { cabinetId: number; drawerId: number },
-  cabinets: { id: number; name: string; drawers: { id: number; name: string }[] }[],
+  where: Place,
+  cabinets: CabinetWithDrawers[],
   withdrawalCabinetId: number | null,
 ): { groups: FileGroup[]; withdrawTo: { cabinetId: number; name: string } | null } {
   const withdrawal = cabinets.find((c) => c.id === withdrawalCabinetId) ?? null
   const withdrawn = withdrawal?.id === where.cabinetId
   const current = cabinets.filter((c) => c.id === where.cabinetId && !withdrawn)
-  const others = cabinets.filter((c) => c.id !== where.cabinetId && c !== withdrawal)
+  const others = cabinets.filter((c) => c.id !== where.cabinetId && c !== withdrawal && c.drawers.length > 0)
   const groups = [...current, ...others].map((c) => ({
     cabinetId: c.id,
     cabinetName: c.name,
@@ -290,6 +290,7 @@ export function withdrawalCabinetFor(config: unknown, username: string): number 
   return Number.isInteger(id) && (id as number) > 0 ? (id as number) : null
 }
 
+/** The card that comes forward when a card leaves its drawer: the next one, or after the last card the one before it. */
 export function cardAfterRefile(cards: { id: number }[], refiledId: number): number | null {
   const i = cards.findIndex((c) => c.id === refiledId)
   const rest = cards.filter((c) => c.id !== refiledId)

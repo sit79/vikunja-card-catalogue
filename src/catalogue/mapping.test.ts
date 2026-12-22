@@ -419,6 +419,11 @@ describe('fileTargets', () => {
       { groups: [{ ...boardRefile(null), verb: 'Restore' }, gardenAs('Restore')], withdrawTo: null },
     ],
     [
+      'another cabinet whose drawers aren’t known is left out',
+      { cabinetId: 1, drawerId: 7 }, [board, { ...garden, drawers: [] }], null,
+      { groups: [boardRefile(7)], withdrawTo: null },
+    ],
+    [
       'a withdrawal cabinet that isn’t one of the cabinets is no withdrawal cabinet',
       { cabinetId: 1, drawerId: 1 }, [board, garden], 2,
       { groups: [boardRefile(1), gardenAs('Refile')], withdrawTo: null },
