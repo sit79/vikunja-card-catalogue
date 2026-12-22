@@ -142,7 +142,7 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **What crossing out writes:** `<s>` around the whole stored HTML, and nothing else; Uncross takes exactly that off. A strike-through inside a pencil note is not crossing out. If a crossed-out pencil note is edited in Vikunja's own editor, that editor may move the strike-through inside the paragraphs; it then still looks struck through but offers Cross out.
 - **Reply** turns the "Add a pencil note" field into "Reply to …" with the quote above it and Cancel reply. The quote is a `<blockquote>` with the first line of the answered pencil note, cut at a word to at most 60 characters.
 - **Quotes don't count as the first line:** the front (and a quote of a reply) shows a reply's own words, not the quote it starts with. A crossed-out newest pencil note is struck through on the front too.
-- **After a pencil note is added, crossed out or uncrossed** the card is read again, because adding a comment moves the task's `updated`. If that read fails, the pencil note still counts as saved.
+- **After a pencil note is added, crossed out or uncrossed** the card is read again, because adding or changing a comment moves the task's `updated`. If that read fails, the pencil note still counts as saved.
 - **The back reads its pencil notes again after every save,** so it is right even if the card was turned meanwhile. Cross out and Uncross first read the pencil note as Vikunja has it now, so an edit made elsewhere since the back was turned isn't overwritten.
 - **Text typed in the field stays** when the card is turned or Vikunja refuses it, until it is added or the page is reloaded.
 

@@ -442,18 +442,19 @@ class FakeVikunja {
 
       http.get(`${BASE}/tasks/:task/comments/:comment`, withUser((user, { params }) => {
         const comment = this.visibleTask(user, params.task)?.comments.find((c) => c.id === Number(params.comment))
-        return comment ? HttpResponse.json(this.commentJson(comment)) : problem(404, 4002, 'The task comment does not exist.')
+        return comment ? HttpResponse.json(this.commentJson(comment)) : problem(404, 4015, 'The task comment does not exist.')
       })),
 
-      // Only its author may update a comment (from Vikunja 2.8's API description).
+      // Only its author may update a comment (from Vikunja 2.8's API description); a change moves the task's `updated` too (checked on a test card).
       http.patch(`${BASE}/tasks/:task/comments/:comment`, withUser(async (user, { request, params }) => {
         const task = this.visibleTask(user, params.task)
         const comment = task?.comments.find((c) => c.id === Number(params.comment))
-        if (!task || !comment) return problem(404, 4002, 'The task comment does not exist.')
+        if (!task || !comment) return problem(404, 4015, 'The task comment does not exist.')
         if (comment.authorId !== user.id) return problem(403, 0, 'Forbidden')
         if (request.headers.get('Content-Type') !== 'application/merge-patch+json') return problem(415, 0, 'PATCH takes application/merge-patch+json or application/json-patch+json.')
         const changes = (await request.json()) as { comment?: string }
         if (changes.comment !== undefined) comment.comment = changes.comment
+        task.updated = new Date().toISOString()
         return HttpResponse.json(this.commentJson(comment))
       })),
 
