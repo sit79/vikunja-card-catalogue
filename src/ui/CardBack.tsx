@@ -11,10 +11,12 @@ interface Props {
   loadAttachment: LoadAttachment
   draft: PencilNoteDraft
   onDraft(draft: PencilNoteDraft): void
-  /** Adds a pencil note, as HTML; resolves to null if Vikunja didn't take it. */
-  onAdd(html: string): Promise<PencilNote | null>
-  /** Crosses out a pencil note or uncrosses it; resolves to null if Vikunja didn't take it. */
-  onToggleCrossedOut(note: PencilNote): Promise<PencilNote | null>
+  /** Adds a pencil note, as HTML; resolves to whether Vikunja took it. */
+  onAdd(html: string): Promise<boolean>
+  /** Crosses out a pencil note or uncrosses it. */
+  onToggleCrossedOut(note: PencilNote): void
+  /** Goes up whenever a pencil note was saved: they are read again. */
+  saves: number
   /** A change is on its way to Vikunja: the controls wait. */
   saving: boolean
 }
@@ -33,12 +35,10 @@ type PencilNotes = { status: 'reading' } | { status: 'failed'; reason: string } 
  * The back of the card: "Card #index", its date stamps and every pencil note, newest first. Pencil
  * notes that don't fit go on continuation cards stapled behind it, turned with ‹ › ("Card 2 of 3").
  */
-export function CardBack({ card, loadPencilNotes, loadAttachment, draft, onDraft, onAdd, onToggleCrossedOut, saving }: Props) {
+export function CardBack({ card, loadPencilNotes, loadAttachment, draft, onDraft, onAdd, onToggleCrossedOut, saves, saving }: Props) {
   const [pencilNotes, setPencilNotes] = useState<PencilNotes>({ status: 'reading' })
   // Which card of the back is on top: 0 is the back itself, then its continuation cards.
   const [onTop, setOnTop] = useState(0)
-  // Goes up to read the pencil notes again.
-  const [reading, setReading] = useState(0)
 
   const fieldId = useId()
   const field = useRef<HTMLInputElement>(null)
@@ -52,22 +52,13 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, draft, onDraft
     return () => {
       live = false
     }
-  }, [card.id, loadPencilNotes, reading])
+  }, [card.id, loadPencilNotes, saves])
 
   async function add(event: React.FormEvent) {
     event.preventDefault()
     const html = typedPencilNote(draft.text)
-    if (!html || saving || pencilNotes.status === 'reading') return
-    const added = await onAdd(draft.replyTo ? replyQuote(draft.replyTo) + html : html)
-    if (!added) return
-    onDraft(NO_DRAFT)
-    if (pencilNotes.status === 'failed') setReading((n) => n + 1)
-    else setPencilNotes((p) => (p.status === 'read' ? { ...p, notes: [...p.notes, added] } : p))
-  }
-
-  async function toggleCrossedOut(note: PencilNote) {
-    const saved = await onToggleCrossedOut(note)
-    if (saved) setPencilNotes((p) => (p.status === 'read' ? { ...p, notes: p.notes.map((n) => (n.id === saved.id ? saved : n)) } : p))
+    if (!html || saving) return
+    if (await onAdd(draft.replyTo ? replyQuote(draft.replyTo) + html : html)) onDraft(NO_DRAFT)
   }
 
   /** Makes the field a reply to a pencil note, or an ordinary pencil note again, and goes to it. */
@@ -120,7 +111,7 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, draft, onDraft
               readOnly={saving}
               onChange={(e) => onDraft({ ...draft, text: e.target.value })}
             />
-            <button type="submit" className="btn" disabled={saving || pencilNotes.status === 'reading'}>
+            <button type="submit" className="btn" disabled={saving}>
               Add
             </button>
           </div>
@@ -138,7 +129,7 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, draft, onDraft
               note={n}
               loadAttachment={loadAttachment}
               onReply={() => setReplyTo(n)}
-              onToggleCrossedOut={() => toggleCrossedOut(n)}
+              onToggleCrossedOut={() => onToggleCrossedOut(n)}
               saving={saving}
             />
           ))}

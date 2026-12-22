@@ -30,7 +30,7 @@ These IDs are from the instance the API was checked against; they are examples, 
 | All drawers with their cards | `GET /projects/{p}/views/{v}/buckets/tasks`, not paginated. The reply is `{items, total}`; each bucket's tasks are sorted by `position`, smallest first, and an empty bucket has no `tasks` field at all. Useful options: `expand=comment_count`, `expand=comments` (first 50, oldest first; `null` when there are none; both can be given together), `format=markdown` |
 | One task | `GET /tasks/{id}`, includes `labels` and `related_tasks` (grouped by kind, e.g. `blocking`) |
 | A task by its per-project number | `GET /projects/{p}/tasks/by-index/{index}` |
-| Comments | `GET /tasks/{id}/comments` |
+| Comments | `GET /tasks/{id}/comments`; one of them: `GET /tasks/{id}/comments/{comment}` |
 
 Task fields of interest: `id` (global), `index` (per project, shown in Vikunja as `#index`), `title`, `description`, `priority`, `done`, `done_at`, `created`, `updated`, `labels`, `bucket_id`, `project_id`, `related_tasks`.
 

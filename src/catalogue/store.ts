@@ -24,6 +24,8 @@ export interface CatalogueReady {
   cardId: number | null
   /** A change is on its way to Vikunja; the card stays as it is until Vikunja accepts it. */
   saving: boolean
+  /** Goes up whenever a pencil note was saved, so that a back in view reads its pencil notes again. */
+  pencilNoteSaves: number
   slip: Slip | null
 }
 
@@ -32,6 +34,13 @@ export interface Slip {
   id: number
   kind: 'confirmation' | 'error'
   text: string
+}
+
+/** What the slip says when Vikunja accepts a change and when it doesn't; `changed` is what was changed, a card if left out. */
+interface Slips {
+  confirmation: string
+  failure: string
+  changed?: 'pencil note'
 }
 
 export const CONFIRMATION_MS = 2800
@@ -63,10 +72,10 @@ export interface Catalogue {
   loadAttachment: LoadAttachment
   /** Reads all pencil notes of a card. */
   loadPencilNotes(cardId: number): Promise<PencilNote[]>
-  /** Adds a pencil note (as HTML) to the card on view. Resolves to it once Vikunja has it, or to null if it wasn't added. */
-  addPencilNote(html: string): Promise<PencilNote | null>
-  /** Crosses out one of the user's own pencil notes on the card on view, or uncrosses it. Resolves as `addPencilNote` does. */
-  toggleCrossedOut(note: PencilNote): Promise<PencilNote | null>
+  /** Adds a pencil note (as HTML) to the card on view. Resolves to whether Vikunja took it. */
+  addPencilNote(html: string): Promise<boolean>
+  /** Crosses out one of the user's own pencil notes on the card on view, or uncrosses it. */
+  toggleCrossedOut(note: PencilNote): void
 }
 
 /** Downloads a card's attachment, such as an image in its description. */
@@ -191,7 +200,7 @@ export function useCatalogue(
       if (!live.current) return
       const cabinetDrawers = Object.fromEntries(cabinets.map((c, i) => [c.id, drawerLists[i].map((b) => ({ id: b.id, name: b.title }))]))
       const empty: CatalogueReady = {
-        status: 'ready', userId: user.id, cabinets, withdrawalCabinetId, cabinetDrawers, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null, saving: false, slip: null,
+        status: 'ready', userId: user.id, cabinets, withdrawalCabinetId, cabinetDrawers, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null, saving: false, pencilNoteSaves: 0, slip: null,
       }
       setState(openedAt(empty, buckets))
     })().catch(fail)
@@ -260,7 +269,7 @@ export function useCatalogue(
    * Resolves to whether Vikunja accepted it.
    */
   const changeCard = useCallback(
-    (send: (card: Card) => Promise<Accepted>, slips: { confirmation: string; failure: string }): Promise<boolean> => {
+    (send: (card: Card) => Promise<Accepted>, slips: Slips): Promise<boolean> => {
       if (state.status !== 'ready' || state.saving) return Promise.resolve(false)
       const { card } = onView(state)
       if (!card) return Promise.resolve(false)
@@ -272,7 +281,7 @@ export function useCatalogue(
         },
         (error: unknown) => {
           if (!live.current || onSessionEnded(error)) return false
-          update((s) => ({ ...s, saving: false, slip: slip('error', `${slips.failure}: ${failureReason(error)}.`) }))
+          update((s) => ({ ...s, saving: false, slip: slip('error', `${slips.failure}: ${failureReason(error, slips.changed)}.`) }))
           return false
         },
       )
@@ -282,7 +291,7 @@ export function useCatalogue(
 
   /** Changes some of the card's fields; the card is rebuilt from the task Vikunja returns. */
   const saveCard = useCallback(
-    (changes: TaskChanges, slips: { confirmation: string; failure: string }) =>
+    (changes: TaskChanges, slips: Slips) =>
       changeCard(async (card) => {
         const saved = await client.patchTask(card.id, changes)
         return { apply: (s) => (s.buckets ? withBuckets(s, withTask(s.buckets, saved)) : s) }
@@ -413,23 +422,22 @@ export function useCatalogue(
 
   /** Writes a pencil note of the card on view, then reads the card again: Vikunja moves its last change. */
   const savePencilNote = useCallback(
-    async (send: (card: Card) => Promise<Comment>, slips: { confirmation: string; failure: string }) => {
-      let saved: Comment | null = null
-      await changeCard(async (card) => {
+    (send: (card: Card) => Promise<Comment>, slips: Slips) =>
+      changeCard(async (card) => {
         const comment = await send(card)
         const task = await client.task(card.id).catch((error: unknown) => {
           // The pencil note is saved all the same; the card's dates catch up when the drawers are next read.
           if (onSessionEnded(error)) throw error
           return null
         })
-        saved = comment
         return {
-          apply: (s) => (s.buckets ? withBuckets(s, withComment(task ? withTask(s.buckets, task) : s.buckets, card.id, comment)) : s),
+          apply: (s) => ({
+            ...(s.buckets ? withBuckets(s, withComment(task ? withTask(s.buckets, task) : s.buckets, card.id, comment)) : s),
+            pencilNoteSaves: s.pencilNoteSaves + 1,
+          }),
         }
-      }, slips)
-      return saved && toPencilNote(saved, userId)
-    },
-    [changeCard, client, onSessionEnded, userId],
+      }, slips),
+    [changeCard, client, onSessionEnded],
   )
 
   const cardNumber = state.status === 'ready' ? onView(state).card?.number : undefined
@@ -445,8 +453,12 @@ export function useCatalogue(
   const toggleCrossedOut = useCallback(
     (note: PencilNote) => {
       const crossed = isCrossedOut(note.html)
-      const html = crossed ? uncross(note.html) : crossOut(note.html)
-      return savePencilNote((card) => client.updateComment(card.id, note.id, html), {
+      void savePencilNote(async (card) => {
+        // As Vikunja has it now: it may have been edited since the back was turned.
+        const { comment } = await client.comment(card.id, note.id)
+        return client.updateComment(card.id, note.id, crossed ? uncross(comment) : crossOut(comment))
+      }, {
+        changed: 'pencil note',
         confirmation: crossed ? 'Pencil note uncrossed.' : 'Pencil note crossed out.',
         failure: crossed ? 'Pencil note not uncrossed' : 'Pencil note not crossed out',
       })

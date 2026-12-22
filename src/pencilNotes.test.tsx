@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { formatStampDate } from './catalogue/mapping'
@@ -18,6 +18,8 @@ const card = () => screen.getByRole('article')
 const field = () => within(card()).getByRole('textbox', { name: 'Add a pencil note' })
 const add = () => within(card()).getByRole('button', { name: 'Add' })
 const pencilNotes = () => within(screen.getByRole('list', { name: 'Pencil notes' })).getAllByRole('listitem')
+/** Waits until the back, which reads its pencil notes again after a save, shows this many. */
+const showsPencilNotes = (n: number) => waitFor(() => expect(pencilNotes()).toHaveLength(n))
 const pencilNoteWith = (text: string) => pencilNotes().find((li) => li.textContent?.includes(text))!
 const stored = (title: string) => fake.task(title).comments.map((c) => c.comment)
 const today = () => formatStampDate(new Date().toISOString())
@@ -64,6 +66,7 @@ describe('adding a pencil note', () => {
     await user.click(add())
 
     expect(await screen.findByRole('status')).toHaveTextContent('Pencil note added to card #1.')
+    await showsPencilNotes(3)
     expect(pencilNotes()[0]).toHaveTextContent(`ask <Bob> & Eve firstada, ${today()}`)
     expect(field()).toHaveValue('')
     expect(fake.writes).toEqual([
@@ -91,8 +94,8 @@ describe('adding a pencil note', () => {
 
     await user.type(field(), 'linseed oil{Enter}')
 
-    await screen.findByRole('status')
-    expect(pencilNotes()).toHaveLength(1)
+    await screen.findByRole('list', { name: 'Pencil notes' })
+    await showsPencilNotes(1)
     expect(screen.queryByText('no notes yet')).not.toBeInTheDocument()
   })
 
@@ -114,7 +117,7 @@ describe('adding a pencil note', () => {
 
     fake.release()
     await screen.findByRole('status')
-    expect(pencilNotes()).toHaveLength(3)
+    await showsPencilNotes(3)
     expect(add()).toBeEnabled()
   })
 
@@ -138,7 +141,7 @@ describe('adding a pencil note', () => {
     await user.type(field(), 'ask Bob{Enter}')
 
     expect(await screen.findByRole('status')).toHaveTextContent('Pencil note added to card #1.')
-    expect(pencilNotes()).toHaveLength(3)
+    await showsPencilNotes(3)
   })
 
   test('typed text survives turning the card', async () => {
@@ -147,6 +150,19 @@ describe('adding a pencil note', () => {
     await user.click(screen.getByRole('button', { name: 'Front' }))
     await user.click(screen.getByRole('button', { name: 'Turn over' }))
     expect(field()).toHaveValue('ask Bob')
+  })
+
+  test('added while the card is turned over and back, it appears on the back', async () => {
+    fake.delay('POST', /\/comments$/)
+    const user = await atTheLampsBack()
+    await user.type(field(), 'ask Bob{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Front' }))
+    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+    await screen.findByRole('list', { name: 'Pencil notes' })
+    fake.release()
+
+    await showsPencilNotes(3)
+    expect(field()).toHaveValue('')
   })
 
   test('the field is only on the back itself, not on its continuation cards', async () => {
@@ -176,7 +192,7 @@ describe('replying to a pencil note', () => {
 
     await screen.findByRole('status')
     expect(stored(LAMP).at(-1)).toBe('<blockquote><p>E27 is in stock</p></blockquote><p>then buy two</p>')
-    expect(pencilNotes()).toHaveLength(3)
+    await showsPencilNotes(3)
     expect(within(pencilNotes()[0]).getByText('E27 is in stock').closest('blockquote')).not.toBeNull()
     expect(field()).toHaveValue('')
 
@@ -220,13 +236,45 @@ describe('crossing out a pencil note', () => {
     expect(stored(LAMP)).toEqual([`<s>${original}</s>`, other])
     expect(pencilNotes()).toHaveLength(2)
     expect(pencilNotes()[1]).toBe(pencilNoteWith('measure'))
+    await within(pencilNoteWith('measure')).findByRole('button', { name: 'Uncross' })
     expect(within(pencilNoteWith('measure')).getByText('socket').closest('s')).not.toBeNull()
 
     await user.click(button('Uncross'))
     expect(await screen.findByText('Pencil note uncrossed.')).toBeInTheDocument()
     expect(stored(LAMP)).toEqual([original, other])
+    await within(pencilNoteWith('measure')).findByRole('button', { name: 'Cross out' })
     expect(within(pencilNoteWith('measure')).getByText('socket').closest('s')).toBeNull()
     expect(fake.writes.map((w) => w.method)).toEqual(['PATCH', 'PATCH'])
+  })
+
+  test('Cross out keeps an edit made in Vikunja since the back was turned', async () => {
+    const user = await atTheLampsBack()
+    fake.task(LAMP).comments[0].comment = '<p>measure the socket twice</p>'
+
+    await user.click(button('Cross out'))
+    await screen.findByText('Pencil note crossed out.')
+
+    expect(stored(LAMP)[0]).toBe('<s><p>measure the socket twice</p></s>')
+    await waitFor(() => expect(pencilNoteWith('measure')).toHaveTextContent('socket twice'))
+  })
+
+  test('a pencil note that is gone from Vikunja is named in the error slip', async () => {
+    const user = await atTheLampsBack()
+    fake.task(LAMP).comments.shift()
+    await user.click(button('Cross out'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pencil note not crossed out: Vikunja no longer has this pencil note.')
+  })
+
+  test('crossed out while the card is turned over and back, it shows struck through', async () => {
+    fake.delay('PATCH', /\/comments\/\d+$/)
+    const user = await atTheLampsBack()
+    await user.click(button('Cross out'))
+    await user.click(screen.getByRole('button', { name: 'Front' }))
+    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+    await screen.findByRole('list', { name: 'Pencil notes' })
+    fake.release()
+
+    expect(await within(card()).findByRole('button', { name: 'Uncross' })).toBeInTheDocument()
   })
 
   test('only the user’s own pencil notes can be crossed out: Vikunja lets nobody else change them', async () => {
@@ -237,7 +285,7 @@ describe('crossing out a pencil note', () => {
   test('a crossed-out newest pencil note is struck through on the front too', async () => {
     const user = await atTheLampsBack()
     await user.type(field(), 'ask Bob{Enter}')
-    await screen.findByText(/^Pencil note added/)
+    await showsPencilNotes(3)
     await user.click(within(pencilNotes()[0]).getByRole('button', { name: 'Cross out' }))
     await screen.findByText('Pencil note crossed out.')
 
@@ -246,7 +294,7 @@ describe('crossing out a pencil note', () => {
   })
 
   test.each([
-    ['without permission', 403, 'you don’t have permission to change this card'],
+    ['without permission', 403, 'you don’t have permission to change this pencil note'],
     ['when the network is down', 'network', 'Vikunja can’t be reached'],
   ] as const)('%s an error slip shows and the pencil note stays as it is', async (_, how, reason) => {
     fake.fail('PATCH', /\/comments\/\d+$/, how)
@@ -270,5 +318,5 @@ test('when the pencil notes couldn’t be read, adding one reads them again', as
   await user.type(field(), 'ask Bob{Enter}')
 
   expect(await screen.findByRole('list', { name: 'Pencil notes' })).toBeInTheDocument()
-  expect(pencilNotes()).toHaveLength(3)
+  await showsPencilNotes(3)
 })

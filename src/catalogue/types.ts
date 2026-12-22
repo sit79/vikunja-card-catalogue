@@ -41,6 +41,13 @@ export interface PencilNote {
   own: boolean
 }
 
+/** The newest pencil note as the front shows it. */
+export interface FrontPencilNote {
+  /** Its first line. */
+  text: string
+  crossedOut: boolean
+}
+
 export interface Card {
   /** Vikunja's global task id: how the app identifies a card. */
   id: number
@@ -58,8 +65,7 @@ export interface Card {
   description: string
   /** e.g. `1. Home. I. Title.` */
   tracings: string
-  /** First line of the newest pencil note. */
-  pencilNote: { text: string; crossedOut: boolean } | null
+  pencilNote: FrontPencilNote | null
   priority: Priority
   /** In the withdrawal cabinet. */
   withdrawn: boolean

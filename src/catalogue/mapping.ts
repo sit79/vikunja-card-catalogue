@@ -4,7 +4,7 @@
  * input → output lives here.
  */
 import type { AttachmentRef, Bucket, Comment, Label, Project, ProjectView, Task } from '../vikunja/types'
-import type { Cabinet, CabinetWithDrawers, Card, DateStamp, Drawer, PencilNote, Place, Priority } from './types'
+import type { Cabinet, CabinetWithDrawers, DateStamp, Drawer, FrontPencilNote, PencilNote, Place, Priority } from './types'
 import { VikunjaError } from '../vikunja/client'
 
 /** The project's kanban view: the one the catalogue shows as drawers. */
@@ -176,7 +176,7 @@ function firstLine(html: string): string | null {
 }
 
 /** The pencil note on the front: the first line of the newest comment, and whether it is crossed out. */
-export function pencilNote(comments: Comment[] | null | undefined): Card['pencilNote'] {
+export function pencilNote(comments: Comment[] | null | undefined): FrontPencilNote | null {
   if (!comments?.length) return null
   const newest = comments.reduce((a, b) => (Date.parse(b.created) > Date.parse(a.created) ? b : a))
   const text = firstLine(newest.comment)
@@ -193,7 +193,7 @@ export function isCrossedOut(html: string): boolean {
   return childNodes.length === 1 && childNodes[0].nodeName === 'S'
 }
 
-/** Strikes a whole pencil note through; the note itself stays as Vikunja stored it. */
+/** Strikes a whole pencil note through; what it says stays as Vikunja stored it. */
 export function crossOut(html: string): string {
   return isCrossedOut(html) ? html : CROSSED_OUT.start + html + CROSSED_OUT.end
 }
@@ -244,12 +244,12 @@ export function vikunjaAttachment(src: string): AttachmentRef | null {
   return m ? { taskId: Number(m[1]), attachmentId: Number(m[2]) } : null
 }
 
-/** Why Vikunja refused a change to a card, or couldn't be reached, in words for the error slip. */
-export function failureReason(error: unknown): string {
+/** Why Vikunja refused a change to a card (or a pencil note), or couldn't be reached, in words for the error slip. */
+export function failureReason(error: unknown, changed: 'card' | 'pencil note' = 'card'): string {
   if (error instanceof VikunjaError) {
-    if (error.status === 403) return 'you don’t have permission to change this card'
+    if (error.status === 403) return `you don’t have permission to change this ${changed}`
     if (error.status === 412) return 'the drawer is full'
-    if (error.status === 404) return 'Vikunja no longer has this card'
+    if (error.status === 404) return `Vikunja no longer has this ${changed}`
     return `Vikunja said: ${error.message}`
   }
   // fetch rejects with a TypeError when the network or the server can't be reached.

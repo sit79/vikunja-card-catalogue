@@ -129,6 +129,7 @@ function OpenCabinet({ state, catalogue }: { state: CatalogueReady; catalogue: C
                     onDraft={(draft) => setDrafts((all) => ({ ...all, [card.id]: draft }))}
                     onAdd={catalogue.addPencilNote}
                     onToggleCrossedOut={catalogue.toggleCrossedOut}
+                    saves={state.pencilNoteSaves}
                     saving={state.saving}
                   />
                 ) : card ? (

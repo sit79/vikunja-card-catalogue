@@ -138,11 +138,12 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 
 ### Adding, replying to and crossing out pencil notes (2026-12-22)
 
-- **Cross out / Uncross only on your own pencil notes.** Vikunja lets only a comment's author change it, so on pencil notes by others the button could never work; they show Reply instead. This replaces "every note" in issues #1 and #10. A pencil note its author crossed out shows struck through for everyone.
+- **Cross out / Uncross only on your own pencil notes.** Vikunja lets only a comment's author change it, so on pencil notes by others the button could never work; they show Reply instead. This replaces "every note" in issues #1 and #10, and "Each note has a one-click button" and "one button per note" in the decisions of 2026-12-13 above. A pencil note its author crossed out shows struck through for everyone.
 - **What crossing out writes:** `<s>` around the whole stored HTML, and nothing else; Uncross takes exactly that off. A strike-through inside a pencil note is not crossing out. If a crossed-out pencil note is edited in Vikunja's own editor, that editor may move the strike-through inside the paragraphs; it then still looks struck through but offers Cross out.
 - **Reply** turns the "Add a pencil note" field into "Reply to …" with the quote above it and Cancel reply. The quote is a `<blockquote>` with the first line of the answered pencil note, cut at a word to at most 60 characters.
 - **Quotes don't count as the first line:** the front (and a quote of a reply) shows a reply's own words, not the quote it starts with. A crossed-out newest pencil note is struck through on the front too.
 - **After a pencil note is added, crossed out or uncrossed** the card is read again, because adding a comment moves the task's `updated`. If that read fails, the pencil note still counts as saved.
+- **The back reads its pencil notes again after every save,** so it is right even if the card was turned meanwhile. Cross out and Uncross first read the pencil note as Vikunja has it now, so an edit made elsewhere since the back was turned isn't overwritten.
 - **Text typed in the field stays** when the card is turned or Vikunja refuses it, until it is added or the page is reloaded.
 
 ## Open questions

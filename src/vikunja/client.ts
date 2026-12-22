@@ -51,6 +51,7 @@ export interface VikunjaClient {
   task(id: number): Promise<Task>
   /** All of a task's comments, oldest first (Vikunja pages them). */
   comments(taskId: number): Promise<Comment[]>
+  comment(taskId: number, commentId: number): Promise<Comment>
   /** Adds a comment by the logged-in user, written as HTML. */
   addComment(taskId: number, html: string): Promise<Comment>
   /** Replaces a comment's text with this HTML. Vikunja lets only its author do that. */
@@ -180,6 +181,7 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
     },
     patchTask: (id, changes) => call<Task>('PATCH', `/tasks/${id}`, changes, MERGE_PATCH),
     task: (id) => call<Task>('GET', `/tasks/${id}`),
+    comment: (taskId, commentId) => call<Comment>('GET', `/tasks/${taskId}/comments/${commentId}`),
     addComment: (taskId, html) => call<Comment>('POST', `/tasks/${taskId}/comments`, { comment: html }),
     updateComment: (taskId, commentId, html) => call<Comment>('PATCH', `/tasks/${taskId}/comments/${commentId}`, { comment: html }, MERGE_PATCH),
     comments: (taskId) => paginate<Comment>(`/tasks/${taskId}/comments`),
