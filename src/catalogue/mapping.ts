@@ -251,14 +251,45 @@ function verified(original: string, index: number, edited: string): string {
   return ok ? edited : original
 }
 
-export interface FileTarget { drawerId: number; name: string; here: boolean }
+/** A drawer the card can be filed into. */
+export interface FileTarget { cabinetId: number; drawerId: number; name: string; here: boolean }
+/** The drawers of one cabinet in the File panel: refile into them, or restore a withdrawn card into them. */
+export interface FileGroup { cabinetId: number; cabinetName: string; verb: 'Refile' | 'Restore'; targets: FileTarget[] }
 
-/** The drawers a card can be refiled to, in the cabinet's order; the one it is in is marked "here". */
-export function fileTargets(drawers: { id: number; name: string }[], currentDrawerId: number): FileTarget[] {
-  return drawers.map((d) => ({ drawerId: d.id, name: d.name, here: d.id === currentDrawerId }))
+/**
+ * What the File panel offers for a card: the current cabinet's drawers first (the current drawer
+ * marked here), then the other cabinets' drawers; the withdrawal cabinet only as Withdraw. A
+ * withdrawn card is restored to the drawers of all other cabinets instead.
+ */
+export function fileTargets(
+  where: { cabinetId: number; drawerId: number },
+  cabinets: { id: number; name: string; drawers: { id: number; name: string }[] }[],
+  withdrawalCabinetId: number | null,
+): { groups: FileGroup[]; withdrawTo: { cabinetId: number; name: string } | null } {
+  const withdrawal = cabinets.find((c) => c.id === withdrawalCabinetId) ?? null
+  const withdrawn = withdrawal?.id === where.cabinetId
+  const current = cabinets.filter((c) => c.id === where.cabinetId && !withdrawn)
+  const others = cabinets.filter((c) => c.id !== where.cabinetId && c !== withdrawal)
+  const groups = [...current, ...others].map((c) => ({
+    cabinetId: c.id,
+    cabinetName: c.name,
+    verb: withdrawn ? ('Restore' as const) : ('Refile' as const),
+    targets: c.drawers.map((d) => ({ cabinetId: c.id, drawerId: d.id, name: d.name, here: c.id === where.cabinetId && d.id === where.drawerId })),
+  }))
+  return { groups, withdrawTo: withdrawal && !withdrawn ? { cabinetId: withdrawal.id, name: withdrawal.name } : null }
 }
 
-/** The card that comes forward when a card leaves its drawer: the next one, or after the last card the one before it. */
+/**
+ * The user's withdrawal cabinet from the deploy-time configuration
+ * (`{"withdrawalCabinets": {"<username>": <project id>}}`); null without a valid entry.
+ */
+export function withdrawalCabinetFor(config: unknown, username: string): number | null {
+  const cabinets = (config as { withdrawalCabinets?: unknown } | null)?.withdrawalCabinets
+  if (typeof cabinets !== 'object' || cabinets === null || Array.isArray(cabinets) || !Object.hasOwn(cabinets, username)) return null
+  const id = (cabinets as Record<string, unknown>)[username]
+  return Number.isInteger(id) && (id as number) > 0 ? (id as number) : null
+}
+
 export function cardAfterRefile(cards: { id: number }[], refiledId: number): number | null {
   const i = cards.findIndex((c) => c.id === refiledId)
   const rest = cards.filter((c) => c.id !== refiledId)

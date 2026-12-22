@@ -10,6 +10,8 @@ export interface CatalogueReady {
   cabinets: Cabinet[]
   /** The user's withdrawal cabinet, by project id; null when they have none. */
   withdrawalCabinetId: number | null
+  /** Every cabinet's drawers by cabinet id, as read at the start: where a card can be filed. */
+  cabinetDrawers: Record<number, { id: number; name: string }[]>
   cabinet: Cabinet | null
   /** The cabinet's buckets with their tasks as Vikunja last returned them; null while they are being read. */
   buckets: Bucket[] | null
@@ -42,8 +44,13 @@ export interface Catalogue {
   next(): void
   previous(): void
   goTo(cardId: number): void
-  /** Refiles the card on view to another drawer of this cabinet; the next card in the drawer comes forward. */
-  refile(drawerId: number): void
+  /**
+   * Refiles the card on view to a drawer of any cabinet (out of the withdrawal cabinet, that is
+   * restoring it); the next card in the drawer comes forward.
+   */
+  refile(target: { cabinetId: number; drawerId: number }): void
+  /** Withdraws the card on view to the withdrawal cabinet's default drawer. */
+  withdraw(): void
   /** Sets the priority of the card on view (0 Unset … 5 DO NOW). */
   setPriority(value: number): void
   /**
@@ -136,10 +143,14 @@ export function useCatalogue(
         return { id: p.id, name: p.title, view: { id, default_bucket_id, done_bucket_id } }
       })
       const cabinet = cabinets[0] ?? null
-      const buckets = cabinet ? await client.bucketsWithTasks(cabinet.id, cabinet.view.id) : []
+      const [buckets, drawerLists] = await Promise.all([
+        cabinet ? client.bucketsWithTasks(cabinet.id, cabinet.view.id) : [],
+        Promise.all(cabinets.map((c) => client.buckets(c.id, c.view.id))),
+      ])
       if (!live.current) return
+      const cabinetDrawers = Object.fromEntries(cabinets.map((c, i) => [c.id, drawerLists[i].map((b) => ({ id: b.id, name: b.title }))]))
       const empty: CatalogueReady = {
-        status: 'ready', cabinets, withdrawalCabinetId, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null, saving: false, slip: null,
+        status: 'ready', cabinets, withdrawalCabinetId, cabinetDrawers, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null, saving: false, slip: null,
       }
       setState(openedAt(empty, buckets))
     })().catch(fail)
@@ -235,43 +246,85 @@ export function useCatalogue(
     [changeCard, client],
   )
 
-  const refile = useCallback(
-    (drawerId: number) => {
+  /**
+   * Files the card on view into a drawer of a cabinet (`drawer` null: the cabinet's default drawer).
+   * Within the cabinet that is a bucket move. Into another cabinet the card changes project, which
+   * puts it in that cabinet's default drawer with a new number, and then moves to the drawer if it is
+   * another one. Then the drawers are read again so that counts, order, numbers and done are Vikunja's.
+   */
+  const fileCard = useCallback(
+    (to: Cabinet, drawer: { id: number; name: string } | null) => {
       if (state.status !== 'ready' || !state.cabinet) return
-      const { drawer } = onView(state)
-      const target = state.drawers?.find((d) => d.id === drawerId)
-      if (!drawer || !target || target.id === drawer.id) return
       const cabinet = state.cabinet
+      const { drawer: from } = onView(state)
+      if (!from || (to.id === cabinet.id && (!drawer || drawer.id === from.id))) return
+      const defaultDrawer = state.cabinetDrawers[to.id]?.find((d) => d.id === to.view.default_bucket_id) ?? { id: to.view.default_bucket_id, name: to.name }
+      const withdrawing = to.id === state.withdrawalCabinetId
+      const restoring = cabinet.id === state.withdrawalCabinetId
+      const verb = withdrawing ? 'Withdrawn' : restoring ? 'Restored' : 'Refiled'
+      const place = (d: { name: string }) => (withdrawing ? to.name : to.id === cabinet.id ? d.name : `${to.name} › ${d.name}`)
+      const target = drawer ?? defaultDrawer
       changeCard(
         async (card) => {
-          await client.moveToBucket(cabinet.id, cabinet.view.id, target.id, card.id)
-          const next = cardAfterRefile(drawer.cards, card.id)
+          let partly: Slip | undefined
+          if (to.id === cabinet.id) {
+            await client.moveToBucket(cabinet.id, cabinet.view.id, target.id, card.id)
+          } else {
+            await client.patchTask(card.id, { project_id: to.id })
+            if (target.id !== defaultDrawer.id) {
+              try {
+                await client.moveToBucket(to.id, to.view.id, target.id, card.id)
+              } catch (error) {
+                if (onSessionEnded(error)) throw error
+                partly = slip('error', `${verb} to ${place(defaultDrawer)}, but not into ${target.name}: ${failureReason(error)}.`)
+              }
+            }
+          }
+          const done = partly ? `${verb} to ${place(defaultDrawer)}` : `${verb} to ${place(target)}`
+          const next = cardAfterRefile(from.cards, card.id)
           // Read the drawers again so that counts, order and done are Vikunja's.
           let buckets: Bucket[]
           try {
             buckets = await client.bucketsWithTasks(cabinet.id, cabinet.view.id)
           } catch (error) {
             if (onSessionEnded(error)) throw error
-            return {
-              apply: (s) => s,
-              slip: slip('error', `Refiled to ${target.name}, but the drawers couldn’t be read again: ${failureReason(error)}.`),
-            }
+            return { apply: (s) => s, slip: slip('error', `${done}, but the drawers couldn’t be read again: ${failureReason(error)}.`) }
           }
           return {
             apply: (s) => {
               if (s.cabinet?.id !== cabinet.id) return s
               // Bring the next card forward only if the refiled card is still on view; if the user moved
               // on meanwhile (another card or drawer), they stay where they went.
-              const stillOnIt = s.drawerId === drawer.id && s.cardId === card.id
+              const stillOnIt = s.drawerId === from.id && s.cardId === card.id
               return { ...withBuckets(s, buckets), cardId: stillOnIt ? next : s.cardId }
             },
+            slip: partly,
           }
         },
-        { confirmation: `Refiled to ${target.name}.`, failure: 'Card not refiled' },
+        {
+          confirmation: `${verb} to ${place(target)}.`,
+          failure: withdrawing ? 'Card not withdrawn' : restoring ? 'Card not restored' : 'Card not refiled',
+        },
       )
     },
     [changeCard, client, onSessionEnded, state],
   )
+
+  const refile = useCallback(
+    ({ cabinetId, drawerId }: { cabinetId: number; drawerId: number }) => {
+      if (state.status !== 'ready') return
+      const to = state.cabinets.find((c) => c.id === cabinetId)
+      const drawer = state.cabinetDrawers[cabinetId]?.find((d) => d.id === drawerId)
+      if (to && drawer) fileCard(to, drawer)
+    },
+    [fileCard, state],
+  )
+
+  const withdraw = useCallback(() => {
+    if (state.status !== 'ready') return
+    const to = state.cabinets.find((c) => c.id === state.withdrawalCabinetId)
+    if (to) fileCard(to, null)
+  }, [fileCard, state])
 
   const setPriority = useCallback(
     (value: number) =>
@@ -304,5 +357,5 @@ export function useCatalogue(
     [client, onSessionEnded],
   )
 
-  return { state, openCabinet, openDrawer, next, previous, goTo, refile, setPriority, toggleChecklistItem, loadAttachment }
+  return { state, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, loadAttachment }
 }

@@ -98,7 +98,18 @@ function OpenCabinet({ state, catalogue }: { state: CatalogueReady; catalogue: C
               )}
             </div>
             {card && (
-              <FilePanel cabinetName={state.cabinet?.name ?? ''} drawers={state.drawers} current={drawer.id} onRefile={catalogue.refile} saving={state.saving} />
+              <FilePanel
+                cabinets={state.cabinets.map((c) => ({
+                  id: c.id,
+                  name: c.name,
+                  drawers: c.id === state.cabinet?.id && state.drawers ? state.drawers : (state.cabinetDrawers[c.id] ?? []),
+                }))}
+                where={{ cabinetId: state.cabinet!.id, drawerId: drawer.id }}
+                withdrawalCabinetId={state.withdrawalCabinetId}
+                onRefile={catalogue.refile}
+                onWithdraw={catalogue.withdraw}
+                saving={state.saving}
+              />
             )}
           </div>
         </>

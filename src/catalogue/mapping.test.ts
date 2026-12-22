@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile } from './mapping'
+import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor } from './mapping'
 import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -384,21 +384,64 @@ describe('toggleChecklistItem', () => {
 
 describe('fileTargets', () => {
   const drawer = (id: number, name: string) => ({ id, name })
+  const board = { id: 1, name: 'Board', drawers: [drawer(1, 'Inbox'), drawer(7, 'Open'), drawer(2, 'Doing'), drawer(3, 'Done')] }
+  const garden = { id: 5, name: 'Garden', drawers: [drawer(20, 'Beds'), drawer(21, 'Shed')] }
+  const dropped = { id: 2, name: 'Dropped', drawers: [drawer(11, 'Dropped ideas')] }
+  const target = (cabinetId: number, drawerId: number, name: string, here = false) => ({ cabinetId, drawerId, name, here })
+  const boardRefile = (here: number | null) => ({
+    cabinetId: 1, cabinetName: 'Board', verb: 'Refile',
+    targets: [target(1, 1, 'Inbox', here === 1), target(1, 7, 'Open', here === 7), target(1, 2, 'Doing', here === 2), target(1, 3, 'Done', here === 3)],
+  })
+  const gardenAs = (verb: string) => ({ cabinetId: 5, cabinetName: 'Garden', verb, targets: [target(5, 20, 'Beds'), target(5, 21, 'Shed')] })
+
   test.each([
     [
-      'every drawer of the cabinet, in the cabinet’s order, the current one marked here',
-      [drawer(1, 'Inbox'), drawer(7, 'Open'), drawer(2, 'Doing'), drawer(3, 'Done')],
-      7,
-      [
-        { drawerId: 1, name: 'Inbox', here: false },
-        { drawerId: 7, name: 'Open', here: true },
-        { drawerId: 2, name: 'Doing', here: false },
-        { drawerId: 3, name: 'Done', here: false },
-      ],
+      'one cabinet and no withdrawal cabinet: its drawers in order, the current one here, no Withdraw',
+      { cabinetId: 1, drawerId: 7 }, [board], null,
+      { groups: [boardRefile(7)], withdrawTo: null },
     ],
-    ['a cabinet with a single drawer offers only “here”', [drawer(8, 'Dropped')], 8, [{ drawerId: 8, name: 'Dropped', here: true }]],
-  ])('%s', (_name, drawers, current, expected) => {
-    expect(fileTargets(drawers, current)).toEqual(expected)
+    [
+      'the current cabinet first, then the other cabinets; the withdrawal cabinet only as Withdraw',
+      { cabinetId: 1, drawerId: 7 }, [board, dropped, garden], 2,
+      { groups: [boardRefile(7), gardenAs('Refile')], withdrawTo: { cabinetId: 2, name: 'Dropped' } },
+    ],
+    [
+      'the current cabinet comes first even when it isn’t the first cabinet',
+      { cabinetId: 5, drawerId: 21 }, [board, dropped, garden], 2,
+      {
+        groups: [{ cabinetId: 5, cabinetName: 'Garden', verb: 'Refile', targets: [target(5, 20, 'Beds'), target(5, 21, 'Shed', true)] }, boardRefile(null)],
+        withdrawTo: { cabinetId: 2, name: 'Dropped' },
+      },
+    ],
+    [
+      'a withdrawn card: Restore to the drawers of all other cabinets, nothing here, no Withdraw',
+      { cabinetId: 2, drawerId: 11 }, [board, dropped, garden], 2,
+      { groups: [{ ...boardRefile(null), verb: 'Restore' }, gardenAs('Restore')], withdrawTo: null },
+    ],
+    [
+      'a withdrawal cabinet that isn’t one of the cabinets is no withdrawal cabinet',
+      { cabinetId: 1, drawerId: 1 }, [board, garden], 2,
+      { groups: [boardRefile(1), gardenAs('Refile')], withdrawTo: null },
+    ],
+  ])('%s', (_, where, cabinets, withdrawalCabinetId, expected) => {
+    expect(fileTargets(where, cabinets, withdrawalCabinetId)).toEqual(expected)
+  })
+})
+
+describe('withdrawalCabinetFor', () => {
+  test.each([
+    ['the user’s entry', { withdrawalCabinets: { ada: 2 } }, 'ada', 2],
+    ['another user’s entry only', { withdrawalCabinets: { grace: 2 } }, 'ada', null],
+    ['no withdrawal cabinets at all', {}, 'ada', null],
+    ['no configuration', null, 'ada', null],
+    ['configuration that isn’t an object', 'ada: 2', 'ada', null],
+    ['a project id given as text', { withdrawalCabinets: { ada: '2' } }, 'ada', null],
+    ['a project id that isn’t a whole positive number', { withdrawalCabinets: { ada: 2.5 } }, 'ada', null],
+    ['project id 0', { withdrawalCabinets: { ada: 0 } }, 'ada', null],
+    ['a list in place of the mapping', { withdrawalCabinets: [2] }, '0', null],
+    ['a name that only exists on every object', { withdrawalCabinets: {} }, 'constructor', null],
+  ])('%s', (_, config, username, expected) => {
+    expect(withdrawalCabinetFor(config, username)).toBe(expected)
   })
 })
 

@@ -141,6 +141,9 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .file-targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .file-targets .btn { padding: 0 8px; overflow-wrap: anywhere; }
 .btn-here { background: #cbbd98; color: #3d362c; border-style: dashed; box-shadow: none; cursor: default; }
+.btn-red { background: #f4e2d9; color: #8c2a20; border-color: #8c2a20; box-shadow: 0 2px 0 #8c2a20; }
+.btn-red:hover:not(:disabled) { background: #fbeee8; }
+.file-group { display: flex; flex-direction: column; gap: 8px; }
 .btn-here:hover { background: #cbbd98; }
 .btn-here:active { transform: none; }
 

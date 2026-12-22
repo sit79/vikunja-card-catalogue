@@ -6,9 +6,10 @@ import '@fontsource/courier-prime/700.css'
 import '@fontsource/reenie-beanie'
 import './styles.css'
 import { App } from './App'
+import { withdrawalCabinetFromConfig } from './config'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <App withdrawalCabinet={withdrawalCabinetFromConfig} />
   </StrictMode>,
 )

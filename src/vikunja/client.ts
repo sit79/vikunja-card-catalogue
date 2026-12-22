@@ -46,6 +46,8 @@ export interface VikunjaClient {
   listProjects(): Promise<Project[]>
   /** All buckets with all their tasks, each task with its comment count and first 50 comments. */
   bucketsWithTasks(projectId: number, viewId: number): Promise<Bucket[]>
+  /** The buckets of a kanban view, without their tasks. */
+  buckets(projectId: number, viewId: number): Promise<Bucket[]>
   /** A task's attachment, e.g. an image in its description. */
   attachment(ref: AttachmentRef): Promise<Blob>
   /**
@@ -58,7 +60,7 @@ export interface VikunjaClient {
 }
 
 /** The task fields a PATCH may carry (only those sent are changed). */
-export type TaskChanges = Partial<Pick<Task, 'priority' | 'description'>>
+export type TaskChanges = Partial<Pick<Task, 'priority' | 'description' | 'project_id'>>
 
 const MERGE_PATCH = 'application/merge-patch+json'
 
@@ -159,6 +161,11 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
     listProjects: () => paginate<Project>('/projects'),
     async bucketsWithTasks(projectId, viewId) {
       const result = await call<{ items: Bucket[] | null }>('GET', `/projects/${projectId}/views/${viewId}/buckets/tasks?expand=comment_count&expand=comments`)
+      return result.items ?? []
+    },
+    // Not paged: Vikunja 2.8 sends every bucket whatever the page, so paging would repeat them.
+    async buckets(projectId, viewId) {
+      const result = await call<{ items: Bucket[] | null }>('GET', `/projects/${projectId}/views/${viewId}/buckets`)
       return result.items ?? []
     },
     async moveToBucket(projectId, viewId, bucketId, taskId) {
