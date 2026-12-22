@@ -1,6 +1,7 @@
 import { onView, type Catalogue, type CatalogueReady } from '../catalogue/store'
 import { CardFront, EmptyCard } from './CardFront'
 import { CardTabs } from './CardTabs'
+import { FilePanel } from './FilePanel'
 
 interface Props {
   catalogue: Catalogue
@@ -71,24 +72,35 @@ function OpenCabinet({ state, catalogue }: { state: CatalogueReady; catalogue: C
       {drawer && (
         <>
           <CardTabs cards={drawer.cards} current={card?.id ?? null} onPick={catalogue.goTo} />
-          <div className="card-stack">
-            <div className="card-behind card-behind-2" aria-hidden="true" />
-            <div className="card-behind card-behind-1" aria-hidden="true" />
-            {card ? <CardFront
-                key={card.id}
-                card={card}
-                loadAttachment={catalogue.loadAttachment}
-                onSetPriority={catalogue.setPriority}
-                onToggleItem={catalogue.toggleChecklistItem}
-                saving={state.saving}
-              /> : <EmptyCard drawerName={drawer.name} />}
-          </div>
-          {card && (
-            <div className="card-nav">
-              <button type="button" className="btn" aria-label="Previous card" onClick={catalogue.previous}>‹ Previous</button>
-              <button type="button" className="btn" aria-label="Next card" onClick={catalogue.next}>Next ›</button>
+          <div className="desk">
+            <div className="card-column">
+              <div className="card-stack">
+                <div className="card-behind card-behind-2" aria-hidden="true" />
+                <div className="card-behind card-behind-1" aria-hidden="true" />
+                {card ? (
+                  <CardFront
+                    key={card.id}
+                    card={card}
+                    loadAttachment={catalogue.loadAttachment}
+                    onSetPriority={catalogue.setPriority}
+                    onToggleItem={catalogue.toggleChecklistItem}
+                    saving={state.saving}
+                  />
+                ) : (
+                  <EmptyCard drawerName={drawer.name} />
+                )}
+              </div>
+              {card && (
+                <div className="card-nav">
+                  <button type="button" className="btn" aria-label="Previous card" onClick={catalogue.previous}>‹ Previous</button>
+                  <button type="button" className="btn" aria-label="Next card" onClick={catalogue.next}>Next ›</button>
+                </div>
+              )}
             </div>
-          )}
+            {card && (
+              <FilePanel cabinetName={state.cabinet?.name ?? ''} drawers={state.drawers} current={drawer.id} onRefile={catalogue.refile} saving={state.saving} />
+            )}
+          </div>
         </>
       )}
     </>

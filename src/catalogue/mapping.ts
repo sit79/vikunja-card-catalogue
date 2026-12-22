@@ -250,3 +250,17 @@ function verified(original: string, index: number, edited: string): string {
     now.every((item, i) => item.text === was[i].text && item.checked === (i === index ? !was[i].checked : was[i].checked))
   return ok ? edited : original
 }
+
+export interface FileTarget { drawerId: number; name: string; here: boolean }
+
+/** The drawers a card can be refiled to, in the cabinet's order; the one it is in is marked "here". */
+export function fileTargets(drawers: { id: number; name: string }[], currentDrawerId: number): FileTarget[] {
+  return drawers.map((d) => ({ drawerId: d.id, name: d.name, here: d.id === currentDrawerId }))
+}
+
+/** The card that comes forward when a card leaves its drawer: the next one, or after the last card the one before it. */
+export function cardAfterRefile(cards: { id: number }[], refiledId: number): number | null {
+  const i = cards.findIndex((c) => c.id === refiledId)
+  const rest = cards.filter((c) => c.id !== refiledId)
+  return rest[Math.min(Math.max(i, 0), rest.length - 1)]?.id ?? null
+}

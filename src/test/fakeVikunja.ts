@@ -12,10 +12,12 @@ interface FakeUser { id: number; username: string; password: string; totp?: stri
 interface FakeComment { id: number; comment: string; created: string; authorId: number }
 interface FakeTask {
   id: number; index: number; title: string; project_id: number; bucket_id: number; created: string; updated: string; done_at: string
+  /** Vikunja sorts a drawer by position, smallest first; a refiled card keeps its position. */
+  position: number
   labelIds: number[]; description: string; priority: number; comments: FakeComment[]
 }
 interface FakeAttachment { id: number; taskId: number; name: string }
-interface FakeBucket { id: number; title: string; viewId: number }
+interface FakeBucket { id: number; title: string; viewId: number; /** 0: no limit. */ limit: number }
 type FakeView = ProjectView
 interface FakeProject { id: number; title: string; is_archived: boolean; parent_project_id: number; ownerId: number; sharedWith: number[] }
 
@@ -28,7 +30,7 @@ export interface ProjectSpec {
   /** Every project gets list, gantt and table views, and a kanban view unless `kanban: false`. */
   kanban?: boolean
   /** The kanban view's buckets, left to right. The first is the default bucket; one titled Done is the done bucket. */
-  buckets?: { title: string; tasks?: (string | TaskSpec)[] }[]
+  buckets?: { title: string; tasks?: (string | TaskSpec)[]; /** Most tasks the bucket takes; none if left out. */ limit?: number }[]
 }
 
 export interface TaskSpec {
@@ -129,14 +131,14 @@ class FakeVikunja {
       this.views.push(view)
       if (kind !== 'kanban') continue
       for (const b of spec.buckets ?? [{ title: 'To-Do' }]) {
-        const bucket = { id: this.id(), title: b.title, viewId: view.id }
+        const bucket = { id: this.id(), title: b.title, viewId: view.id, limit: b.limit ?? 0 }
         this.buckets.push(bucket)
         for (const t of b.tasks ?? []) {
           const task: TaskSpec = typeof t === 'string' ? { title: t } : { ...t }
           // As in Vikunja, a task in the done bucket is done and has a completion date.
           if (b.title === 'Done' && !task.done_at) task.done_at = task.updated ?? task.created ?? '2026-01-05T10:00:00Z'
           this.tasks.push({
-            id: this.id(), index: index++, title: task.title, project_id: project.id, bucket_id: bucket.id,
+            id: this.id(), index: index++, title: task.title, project_id: project.id, bucket_id: bucket.id, position: (this.tasks.length + 1) * 65536,
             created: task.created ?? '2026-01-05T10:00:00Z', updated: task.updated ?? task.created ?? '2026-01-05T10:00:00Z',
             done_at: task.done_at ?? NEVER, labelIds: (task.labels ?? []).map((l) => this.label(l).id),
             description: task.description ?? '', priority: task.priority ?? 0,
@@ -229,7 +231,7 @@ class FakeVikunja {
     const labels = t.labelIds.map((id) => this.labels.find((l) => l.id === id)!)
     const comments = [...t.comments].sort((a, b) => Date.parse(a.created) - Date.parse(b.created)).slice(0, 50)
     return {
-      id: t.id, index: t.index, title: t.title, project_id: t.project_id, bucket_id: t.bucket_id, description: t.description, priority: t.priority,
+      id: t.id, index: t.index, title: t.title, project_id: t.project_id, bucket_id: t.bucket_id, position: t.position, description: t.description, priority: t.priority,
       done: t.done_at !== NEVER, done_at: t.done_at, created: t.created, updated: t.updated, labels: labels.length ? labels : null,
       ...(expand.includes('comment_count') ? { comment_count: t.comments.length } : {}),
       ...(expand.includes('comments') ? { comments: comments.length ? comments.map((c) => this.commentJson(c)) : null } : {}),
@@ -310,8 +312,9 @@ class FakeVikunja {
         const view = this.views.find((v) => v.id === Number(params.view) && v.project_id === project?.id)
         if (!project || !view || !this.canSee(user, project)) return problem(404, 3001, 'The project does not exist.')
         const items = this.buckets.filter((b) => b.viewId === view.id).map((b) => {
-          const tasks = this.tasks.filter((t) => t.bucket_id === b.id).map((t) => this.taskJson(t, expand))
-          return { id: b.id, title: b.title, project_view_id: view.id, count: tasks.length, tasks }
+          const tasks = this.tasks.filter((t) => t.bucket_id === b.id).sort((x, y) => x.position - y.position).map((t) => this.taskJson(t, expand))
+          // As Vikunja 2.8 does (checked on a test card): an empty bucket has no tasks field at all.
+          return { id: b.id, title: b.title, project_view_id: view.id, count: tasks.length, ...(tasks.length ? { tasks } : {}) }
         })
         return HttpResponse.json({ items, total: items.length })
       })),
@@ -328,6 +331,37 @@ class FakeVikunja {
         task.updated = new Date().toISOString()
         // As Vikunja 2.8 does (checked on a test card): the whole task, without comments and with bucket_id 0.
         return HttpResponse.json({ ...this.taskJson(task), bucket_id: 0 })
+      })),
+
+      // Refile: Vikunja moves the task into the bucket, sets done when it enters the view's done bucket
+      // and clears it when it leaves. A bucket at its limit refuses with 412.
+      http.put(`${BASE}/projects/:project/views/:view/buckets/:bucket/tasks`, withUser(async (user, { request, params }) => {
+        const project = this.projects.find((p) => p.id === Number(params.project))
+        const view = this.views.find((v) => v.id === Number(params.view) && v.project_id === project?.id)
+        const bucket = this.buckets.find((b) => b.id === Number(params.bucket) && b.viewId === view?.id)
+        if (!project || !view || !bucket || !this.canSee(user, project)) return problem(404, 10001, 'The bucket does not exist.')
+        const { task_id } = (await request.json()) as { task_id: number }
+        const task = this.tasks.find((t) => t.id === task_id && t.project_id === project.id)
+        if (!task) return problem(404, 2002, 'The task does not exist.')
+        // As Vikunja 2.8 replies (checked on a test card): the bucket and the task, the task with bucket_id and position 0.
+        const reply = () => {
+          const count = this.tasks.filter((t) => t.bucket_id === bucket.id).length
+          return HttpResponse.json({
+            bucket_id: bucket.id, bucket: { id: bucket.id, title: bucket.title, project_view_id: view.id, limit: bucket.limit ?? 0, count },
+            task_id, project_view_id: view.id, task: { ...this.taskJson(task), bucket_id: 0, position: 0 },
+          })
+        }
+        if (task.bucket_id === bucket.id) return reply()
+        if (bucket.limit && this.tasks.filter((t) => t.bucket_id === bucket.id).length >= bucket.limit) {
+          return problem(412, 10004, 'You cannot add the task to this bucket as it already exceeded the limit of tasks it can hold.')
+        }
+        const now = new Date().toISOString()
+        const leavesDone = task.bucket_id === view.done_bucket_id
+        task.bucket_id = bucket.id
+        task.updated = now
+        if (bucket.id === view.done_bucket_id) task.done_at = now
+        else if (leavesDone) task.done_at = NEVER
+        return reply()
       })),
 
       http.get(`${BASE}/tasks/:task/attachments/:attachment`, withUser((user, { params }) => {

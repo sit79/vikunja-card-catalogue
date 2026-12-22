@@ -62,7 +62,8 @@ export interface Comment {
 export interface Bucket {
   id: number
   title: string
-  tasks: Task[] | null
+  /** Left out when the bucket is empty. */
+  tasks?: Task[] | null
 }
 
 export interface User {
