@@ -158,7 +158,7 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 
 ### Editing pencil notes (2026-12-23)
 
-- **Edit** puts the pencil note in the typewriter, in place of the back: the same editor as Retype, with Cancel and "Save pencil note". Everything that would take the card away waits, as while retyping. Afterwards the back returns at the same continuation card.
+- **Edit** puts the pencil note in the typewriter, in place of the back: the same editor as Retype, with Cancel and "Save pencil note". Everything that would take the card away waits, as while retyping. Afterwards the back returns at the same continuation card, or the last one if there are fewer now. The buttons on the pencil notes wait until the back has read them again.
 - **A crossed-out pencil note stays crossed out:** it is edited without its line, and saving puts the line back around the whole of it.
 - **An emptied pencil note isn't saved;** the error slip points to Cross out. An image or a mention alone counts as something.
 - **Unchanged** works as in Retype: nothing is sent and no slip shows.

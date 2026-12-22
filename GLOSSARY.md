@@ -84,8 +84,8 @@ _Avoid_: delete, erase
 Change what one of the user's own pencil notes says. Pencil notes by others are replied to instead.
 
 **Retype**:
-Edit a card's title and description.
-_Avoid_: edit
+Change a card's title and description.
+_Avoid_: edit (that is for pencil notes)
 
 **Tick**:
 Mark a checklist item in a card's description as done; untick takes the mark off. The catalogue's word for Vikunja's checked task item.

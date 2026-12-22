@@ -159,6 +159,37 @@ describe('editing a pencil note', () => {
     await user.click(cancel())
     expect(screen.getByText(where)).toBeInTheDocument()
   })
+
+  test('shortened so that it needs no continuation card, it is on the back itself', async () => {
+    const own = fake.task(LAMP).comments[0]
+    fake.task(LAMP).comments = [
+      { ...own, id: 9001, comment: `<p>${'newer words '.repeat(30)}</p>`, created: '2026-04-02T12:00:00Z' },
+      { ...own, id: 9002, comment: `<p>${'older words '.repeat(30)}</p>`, created: '2026-04-01T12:00:00Z' },
+    ]
+    const user = await atTheLampsBack()
+    await user.click(screen.getByRole('button', { name: 'Next continuation card' }))
+    await user.click(edit('older'))
+    selectText(editor(), 'older words '.repeat(30).trim())
+    await user.keyboard('short')
+    await user.click(save())
+
+    await waitFor(() => expect(pencilNotes()).toHaveLength(2))
+    expect(screen.getByRole('list', { name: 'Date stamps' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Add a pencil note' })).toBeInTheDocument()
+  })
+
+  test('it can be edited again only once the back has read its new text', async () => {
+    const user = await changeTheNote()
+    fake.delay('GET', /\/comments$/)
+    await user.click(save())
+    await screen.findByText('Pencil note edited.')
+    expect(edit()).toBeDisabled()
+
+    fake.release()
+    await waitFor(() => expect(edit()).toBeEnabled())
+    await user.click(edit())
+    expect(editor().querySelector('em')).toHaveTextContent('measure the')
+  })
 })
 
 describe('Cancel', () => {
