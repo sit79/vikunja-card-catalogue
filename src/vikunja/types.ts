@@ -57,7 +57,7 @@ export interface Comment {
   /** HTML from Vikunja's editor. */
   comment: string
   created: string
-  author: { username: string; name: string }
+  author: { id: number; username: string; name: string }
 }
 
 export interface Bucket {

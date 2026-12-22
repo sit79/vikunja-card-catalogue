@@ -37,6 +37,15 @@ export interface PencilNote {
   created: string
   /** Who wrote it: their display name, or their username. */
   author: string
+  /** The user wrote it: they can cross it out; pencil notes by others they can reply to. */
+  own: boolean
+}
+
+/** The newest pencil note as the front shows it. */
+export interface FrontPencilNote {
+  /** Its first line. */
+  text: string
+  crossedOut: boolean
 }
 
 export interface Card {
@@ -56,8 +65,7 @@ export interface Card {
   description: string
   /** e.g. `1. Home. I. Title.` */
   tracings: string
-  /** First line of the newest pencil note. */
-  pencilNote: string | null
+  pencilNote: FrontPencilNote | null
   priority: Priority
   /** In the withdrawal cabinet. */
   withdrawn: boolean

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote } from './mapping'
+import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote } from './mapping'
 import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -35,7 +35,7 @@ describe('toDrawer', () => {
     created: '2026-03-14T12:00:00Z', updated: '2026-09-02T12:00:00Z', done: false, done_at: '0001-01-01T00:00:00Z',
     labels: [{ id: 5, title: 'Home', description: '' }],
     description: '<p>Old seal is greying.</p>', priority: 3,
-    comments: [{ id: 1, comment: '<p>wait for the sale</p>', created: '2026-09-02T12:00:00Z', author: { username: 'ada', name: '' } }],
+    comments: [{ id: 1, comment: '<p>wait for the sale</p>', created: '2026-09-02T12:00:00Z', author: { id: 1, username: 'ada', name: '' } }],
   }
 
   test('a bucket becomes a drawer; its tasks become cards with everything the front shows', () => {
@@ -46,7 +46,7 @@ describe('toDrawer', () => {
         id: 142, number: 12, title: 'Replace the seal.', callNumber: 'HOME 12 R63', stamp: { word: 'Shelved', date: '02 SEP 2026' },
         dateStamps: [{ label: 'Received', date: '14 MAR 2026' }, { label: 'Last changed', date: '02 SEP 2026' }],
         imprint: 'Board › Open, 2026.', description: '<p>Old seal is greying.</p>', tracings: '1. Home. I. Title.',
-        pencilNote: 'wait for the sale', priority: { value: 3, name: 'High', clip: '#d9822b', doNow: false }, withdrawn: false,
+        pencilNote: { text: 'wait for the sale', crossedOut: false }, priority: { value: 3, name: 'High', clip: '#d9822b', doNow: false }, withdrawn: false,
       }],
     })
   })
@@ -212,7 +212,7 @@ describe('tracings', () => {
 })
 
 describe('pencilNote', () => {
-  const comment = (id: number, comment: string, created: string) => ({ id, comment, created, author: { username: 'ada', name: '' } })
+  const comment = (id: number, comment: string, created: string) => ({ id, comment, created, author: { id: 1, username: 'ada', name: '' } })
   test.each([
     ['no comments', null, null],
     ['an empty list', [], null],
@@ -225,8 +225,14 @@ describe('pencilNote', () => {
     ['only its first line', [comment(1, '<p>Advice from a chat:</p><ul><li><p>a Pi 4 is plenty</p></li></ul>', '2026-11-21T12:00:00Z')], 'Advice from a chat:'],
     ['empty paragraphs are skipped and entities decoded', [comment(1, '<p></p><p>  fish &amp; chips  </p>', '2026-11-21T12:00:00Z')], 'fish & chips'],
     ['a line break inside a paragraph ends the first line', [comment(1, '<p>first<br>second</p>', '2026-11-21T12:00:00Z')], 'first'],
+    ['a reply shows its own words, not the quote it starts with', [comment(1, '<blockquote><p>is it in stock?</p></blockquote><p>from Monday</p>', '2026-11-21T12:00:00Z')], 'from Monday'],
+    ['a pencil note that is only a quote shows the quote', [comment(1, '<blockquote><p>measure twice</p></blockquote>', '2026-11-21T12:00:00Z')], 'measure twice'],
   ])('%s', (_name, comments, expected) => {
-    expect(pencilNote(comments)).toBe(expected)
+    expect(pencilNote(comments)?.text ?? null).toBe(expected)
+  })
+
+  test('says whether the newest pencil note is crossed out', () => {
+    expect(pencilNote([comment(1, '<s><p>not before March!</p></s>', '2026-10-04T12:00:00Z')])).toEqual({ text: 'not before March!', crossedOut: true })
   })
 })
 
@@ -512,11 +518,61 @@ describe('continuationCards', () => {
 })
 
 describe('toPencilNote', () => {
-  const comment = (name: string) => ({ id: 7, comment: '<p>hi</p>', created: '2026-06-01T12:00:00Z', author: { username: 'bot-claude', name } })
+  const comment = (name: string) => ({ id: 7, comment: '<p>hi</p>', created: '2026-06-01T12:00:00Z', author: { id: 3, username: 'bot-claude', name } })
   test.each([
-    ['signed with the author’s display name', comment('Claude'), 'Claude'],
-    ['signed with the username when there is no display name', comment(''), 'bot-claude'],
-  ])('%s', (_, c, author) => {
-    expect(toPencilNote(c)).toEqual({ id: 7, html: '<p>hi</p>', created: '2026-06-01T12:00:00Z', author })
+    ['signed with the author’s display name', comment('Claude'), 1, 'Claude', false],
+    ['signed with the username when there is no display name', comment(''), 1, 'bot-claude', false],
+    ['the user’s own', comment(''), 3, 'bot-claude', true],
+  ])('%s', (_, c, userId, author, own) => {
+    expect(toPencilNote(c, userId)).toEqual({ id: 7, html: '<p>hi</p>', created: '2026-06-01T12:00:00Z', author, own })
+  })
+})
+
+describe('crossing out', () => {
+  test.each([
+    ['a paragraph', '<p>call Bob</p>', '<s><p>call Bob</p></s>'],
+    ['several blocks', '<p>buy:</p><ul><li><p>nails</p></li></ul>', '<s><p>buy:</p><ul><li><p>nails</p></li></ul></s>'],
+    ['words already struck through', '<p><s>Bob</s> Eve</p>', '<s><p><s>Bob</s> Eve</p></s>'],
+    ['a pencil note that begins and ends struck through', '<s>Bob</s> or <s>Eve</s>', '<s><s>Bob</s> or <s>Eve</s></s>'],
+    ['odd spacing and entities', '<p>a &amp;  b</p>\n', '<s><p>a &amp;  b</p>\n</s>'],
+  ])('%s: crossOut wraps the whole pencil note, uncross removes exactly that', (_, html, crossed) => {
+    expect(isCrossedOut(html)).toBe(false)
+    expect(crossOut(html)).toBe(crossed)
+    expect(isCrossedOut(crossed)).toBe(true)
+    expect(uncross(crossed)).toBe(html)
+  })
+
+  test('a crossed-out pencil note isn’t crossed out twice', () => {
+    expect(crossOut('<s><p>call Bob</p></s>')).toBe('<s><p>call Bob</p></s>')
+  })
+
+  test('uncross leaves a pencil note alone that isn’t crossed out', () => {
+    expect(uncross('<p><s>call Bob</s></p>')).toBe('<p><s>call Bob</s></p>')
+    expect(uncross('<s>Bob</s> or <s>Eve</s>')).toBe('<s>Bob</s> or <s>Eve</s>')
+  })
+})
+
+describe('replyQuote', () => {
+  test.each([
+    ['a short pencil note whole', '<p>done with the NAS</p>', 'done with the NAS'],
+    ['only the first line', '<p>Two things:</p><ul><li><p>one</p></li></ul>', 'Two things:'],
+    ['a long line cut at a word', '<p>The balcony lamp needs a new seal before the winter, otherwise the rain gets in.</p>', 'The balcony lamp needs a new seal before the winter,…'],
+    ['a long word cut anywhere', `<p>${'x'.repeat(80)}</p>`, `${'x'.repeat(60)}…`],
+    ['a reply’s own words, not what it quotes', '<blockquote><p>is it in stock?</p></blockquote><p>from Monday</p>', 'from Monday'],
+    ['a crossed-out pencil note without the line', '<s><p>call Bob</p></s>', 'call Bob'],
+    ['text that looks like HTML stays text', '<p>use &lt;b&gt; &amp; co</p>', 'use &lt;b&gt; &amp; co'],
+    ['a pencil note without text', '<p><img src="x"></p>', '…'],
+  ])('%s', (_, html, quote) => {
+    expect(replyQuote({ html })).toBe(`<blockquote><p>${quote}</p></blockquote>`)
+  })
+})
+
+describe('typedPencilNote', () => {
+  test.each([
+    ['typed text as a paragraph', ' ask the neighbours first ', '<p>ask the neighbours first</p>'],
+    ['HTML characters as text', 'a < b & <b>c</b>', '<p>a &lt; b &amp; &lt;b&gt;c&lt;/b&gt;</p>'],
+    ['nothing typed', '   ', ''],
+  ])('%s', (_, text, html) => {
+    expect(typedPencilNote(text)).toBe(html)
   })
 })

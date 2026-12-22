@@ -4,7 +4,7 @@
  * input → output lives here.
  */
 import type { AttachmentRef, Bucket, Comment, Label, Project, ProjectView, Task } from '../vikunja/types'
-import type { Cabinet, CabinetWithDrawers, DateStamp, Drawer, PencilNote, Place, Priority } from './types'
+import type { Cabinet, CabinetWithDrawers, DateStamp, Drawer, FrontPencilNote, PencilNote, Place, Priority } from './types'
 import { VikunjaError } from '../vikunja/client'
 
 /** The project's kanban view: the one the catalogue shows as drawers. */
@@ -167,11 +167,61 @@ export function tracings(labels: Pick<Label, 'title'>[]): string {
   return [...labels.map((l, i) => `${i + 1}. ${entry(l.title)}`), 'I. Title.'].join(' ')
 }
 
-/** The pencil note on the front: the first line of the newest comment. */
-export function pencilNote(comments: Comment[] | null | undefined): string | null {
+/** The first line of a pencil note's own words: what it quotes, as a reply does, counts only if there is nothing else. */
+function firstLine(html: string): string | null {
+  const first = (h: string) => htmlToText(h).split('\n').map((l) => l.trim()).find(Boolean) ?? null
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  doc.body.querySelectorAll('blockquote').forEach((quote) => quote.remove())
+  return first(doc.body.innerHTML) ?? first(html)
+}
+
+/** The pencil note on the front: the first line of the newest comment, and whether it is crossed out. */
+export function pencilNote(comments: Comment[] | null | undefined): FrontPencilNote | null {
   if (!comments?.length) return null
   const newest = comments.reduce((a, b) => (Date.parse(b.created) > Date.parse(a.created) ? b : a))
-  return htmlToText(newest.comment).split('\n').map((l) => l.trim()).find(Boolean) ?? null
+  const text = firstLine(newest.comment)
+  return text === null ? null : { text, crossedOut: isCrossedOut(newest.comment) }
+}
+
+const CROSSED_OUT = { start: '<s>', end: '</s>' }
+
+/** Whether a pencil note is crossed out: one strike-through wraps the whole of it. */
+export function isCrossedOut(html: string): boolean {
+  if (!html.startsWith(CROSSED_OUT.start) || !html.endsWith(CROSSED_OUT.end)) return false
+  // `<s>a</s> or <s>b</s>` starts and ends like the wrapper but isn't one.
+  const { childNodes } = new DOMParser().parseFromString(html, 'text/html').body
+  return childNodes.length === 1 && childNodes[0].nodeName === 'S'
+}
+
+/** Strikes a whole pencil note through; what it says stays as Vikunja stored it. */
+export function crossOut(html: string): string {
+  return isCrossedOut(html) ? html : CROSSED_OUT.start + html + CROSSED_OUT.end
+}
+
+/** Takes the line off a crossed-out pencil note: exactly the wrapper `crossOut` put on. */
+export function uncross(html: string): string {
+  return isCrossedOut(html) ? html.slice(CROSSED_OUT.start.length, -CROSSED_OUT.end.length) : html
+}
+
+/** Plain text as an HTML paragraph. */
+function paragraph(text: string): string {
+  const p = document.createElement('p')
+  p.textContent = text
+  return p.outerHTML
+}
+
+/** What the user typed in the "Add a pencil note" field, as Vikunja's HTML; empty if there is nothing to add. */
+export function typedPencilNote(text: string): string {
+  return text.trim() && paragraph(text.trim())
+}
+
+const MAX_QUOTE = 60
+
+/** The opening of a reply: a short quote of the pencil note it answers. */
+export function replyQuote(note: Pick<PencilNote, 'html'>): string {
+  const line = firstLine(note.html) ?? '…'
+  const cut = line.slice(0, MAX_QUOTE + 1).replace(/\s+\S*$/, '').slice(0, MAX_QUOTE)
+  return `<blockquote>${paragraph(line.length > MAX_QUOTE ? `${cut}…` : line)}</blockquote>`
 }
 
 /** The priority names in Vikunja's order: the index is the priority value. */
@@ -194,12 +244,12 @@ export function vikunjaAttachment(src: string): AttachmentRef | null {
   return m ? { taskId: Number(m[1]), attachmentId: Number(m[2]) } : null
 }
 
-/** Why Vikunja refused a change to a card, or couldn't be reached, in words for the error slip. */
-export function failureReason(error: unknown): string {
+/** Why Vikunja refused a change to a card (or a pencil note), or couldn't be reached, in words for the error slip. */
+export function failureReason(error: unknown, changed: 'card' | 'pencil note' = 'card'): string {
   if (error instanceof VikunjaError) {
-    if (error.status === 403) return 'you don’t have permission to change this card'
+    if (error.status === 403) return `you don’t have permission to change this ${changed}`
     if (error.status === 412) return 'the drawer is full'
-    if (error.status === 404) return 'Vikunja no longer has this card'
+    if (error.status === 404) return `Vikunja no longer has this ${changed}`
     return `Vikunja said: ${error.message}`
   }
   // fetch rejects with a TypeError when the network or the server can't be reached.
@@ -307,9 +357,9 @@ export function dateStamps(task: Pick<Task, 'created' | 'updated' | 'done_at'>):
   ]
 }
 
-/** A Vikunja comment as a pencil note. */
-export function toPencilNote(comment: Comment): PencilNote {
-  return { id: comment.id, html: comment.comment, created: comment.created, author: comment.author.name || comment.author.username }
+/** A Vikunja comment as a pencil note, as the user with this id sees it. */
+export function toPencilNote({ id, comment, created, author }: Comment, userId: number): PencilNote {
+  return { id, html: comment, created, author: author.name || author.username, own: author.id === userId }
 }
 
 /**
