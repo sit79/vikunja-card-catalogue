@@ -345,11 +345,11 @@ export class NoSuchLabelError extends Error {
   }
 }
 
-/** Why Vikunja refused a change to a card (or a pencil note, or a cabinet that a new card goes into), or couldn't be reached, in words for the error slip. */
-export function failureReason(error: unknown, changed: 'card' | 'pencil note' | 'cabinet' = 'card'): string {
+/** Why Vikunja refused a change to a card (or a pencil note, or a cabinet that a new card goes into), or to open a cabinet, or couldn't be reached, in words for the error slip. */
+export function failureReason(error: unknown, changed: 'card' | 'pencil note' | 'cabinet' = 'card', action: 'change' | 'open' = 'change'): string {
   if (error instanceof VikunjaError) {
     if (error.code === ErrorCode.LabelDoesNotExist) return 'Vikunja no longer has this label'
-    if (error.status === 403) return `you don’t have permission to change this ${changed}`
+    if (error.status === 403) return `you don’t have permission to ${action} this ${changed}`
     if (error.status === 412) return 'the drawer is full'
     if (error.status === 404) return `Vikunja no longer has this ${changed}`
     return `Vikunja said: ${error.message}`

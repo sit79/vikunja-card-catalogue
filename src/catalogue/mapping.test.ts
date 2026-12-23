@@ -274,6 +274,10 @@ describe('failureReason', () => {
   ])('a new card refused: %s', (_name, error, expected) => {
     expect(failureReason(error, 'cabinet')).toBe(expected)
   })
+
+  test('a cabinet that may not be opened', () => {
+    expect(failureReason(new VikunjaError(403, 3004, 'Forbidden'), 'cabinet', 'open')).toBe('you don’t have permission to open this cabinet')
+  })
 })
 
 describe('vikunjaAttachment', () => {

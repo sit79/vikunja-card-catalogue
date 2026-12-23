@@ -248,7 +248,12 @@ export function CabinetView({ catalogue, onLogout }: Props) {
     <div ref={page} className={['page', phone && 'phone', !reducedMotion && 'motion'].filter(Boolean).join(' ')}>
       <Header state={ready} catalogue={catalogue} typing={typing} onLogout={onLogout} />
       {state.status === 'loading' && <p className="status" role="status">Opening the catalogue…</p>}
-      {state.status === 'failed' && <p className="status" role="alert">The catalogue could not be loaded from Vikunja.</p>}
+      {state.status === 'failed' && (
+        <div className="status">
+          <p role="alert">The catalogue could not be loaded from Vikunja.</p>
+          <button type="button" className="btn" onClick={catalogue.tryAgain}>Try again</button>
+        </div>
+      )}
       {ready && !ready.cabinet && <p className="status">You have no cabinets yet: no Vikunja project with a kanban view.</p>}
       {ready?.cabinet && <OpenCabinet state={ready} catalogue={catalogue} phone={phone} inTypewriter={inTypewriter} onTypewriter={setInTypewriter} />}
       <div className="slip-holder">

@@ -34,6 +34,7 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .page { max-width: 1040px; margin: 0 auto; padding: max(40px, var(--safe-top)) max(24px, var(--safe-right)) max(48px, var(--safe-bottom)) max(24px, var(--safe-left)); display: flex; flex-direction: column; gap: 22px; }
 .status { margin: 0; padding: calc(40px + var(--safe-top)) 24px 40px; text-align: center; font-size: 15px; color: #d9cbb0; }
 .page .status { padding-top: 40px; }
+.status p { margin: 0 0 16px; }
 
 .btn { min-height: 44px; padding: 0 16px; background: #e9dcb8; color: var(--text); border: 1px solid #8a6d2c; border-radius: 6px; font-family: var(--interface); font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 0 #8a6d2c; -webkit-tap-highlight-color: transparent; }
 .btn:hover { background: #f6eed8; }
