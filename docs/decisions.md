@@ -188,7 +188,7 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Checklist items:** a tap on an item's text on the front only ticks it and doesn't turn the card; a drag that starts there swipes. In pencil notes, where checklists are read-only, it turns the card.
 - **Text on the front can't be selected** in the iPhone layout, so that a drag never selects it.
 - **Home screen:** the manifest is `public/manifest.webmanifest`; the PNG icons are drawn from `public/icon.svg`. There is no service worker. The app expects to be served at the root of its address.
-- **Still to check on a real iPhone** once deployed: the safe areas, and the layout while the on-screen keyboard is open (see issue #15), and that a long press to select text on the back doesn't turn the card. The first two were only tried in an emulated one.
+- **Checked on a real iPhone** (2026-12-23, issue #34), from the home screen: it opens as a standalone app with its icon, and nothing hides under the status bar, the Dynamic Island or the home indicator; with the on-screen keyboard open, the field being typed in, the formatting keys and Cancel and Save stay within reach, on cards and in pencil notes; and a long press to select text on the back doesn't turn the card.
 
 ### Docker image and proxy (2026-12-23)
 
