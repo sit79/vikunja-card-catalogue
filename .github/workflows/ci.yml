@@ -1,4 +1,5 @@
-# Typecheck, build and tests, on every pull request and on main.
+# Typecheck, build and tests, and the Docker image behind the example proxy, on every pull request
+# and on main.
 # The tests run against the in-memory fake Vikunja, so this needs no secrets.
 name: CI
 
@@ -31,3 +32,23 @@ jobs:
       # Includes the typecheck.
       - run: npm run build
       - run: npm test
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COMPOSE_FILE: deploy/compose.example.yml:deploy/smoke-test/compose.yml
+      VIKUNJA_UPSTREAM: vikunja:3456
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # A configuration left in public/ must not end up in the image; the smoke test looks for it.
+      - run: |
+          mkdir deploy/smoke-test/config
+          echo '{"withdrawalCabinets": {"left-over": 1}}' > public/catalogue-config.json
+      - run: docker compose up --detach --build
+      - run: curl -sS -o /dev/null --retry 15 --retry-delay 1 --retry-all-errors --fail http://localhost:8080/
+      - run: deploy/smoke-test/run.sh http://localhost:8080 deploy/smoke-test/config
+      - if: failure()
+        run: docker compose logs
