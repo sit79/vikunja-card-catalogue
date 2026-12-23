@@ -1,13 +1,16 @@
 import { useId, useRef, useState } from 'react'
-import type { Retyped } from '../catalogue/mapping'
+import type { Retyped, TypedLabel } from '../catalogue/mapping'
 import type { LoadAttachment } from '../catalogue/store'
-import type { Card } from '../catalogue/types'
+import type { Card, CardLabel } from '../catalogue/types'
+import { TracingsLine } from './TracingsLine'
 import { TypewriterCard } from './TypewriterCard'
 import { TypewriterEditor } from './TypewriterEditor'
 
 interface Props {
   card: Card
   loadAttachment: LoadAttachment
+  /** Reads the labels to suggest. */
+  loadLabels(): Promise<CardLabel[]>
   /** Saves what was typed; resolves to whether the card now says so. */
   onSave(typed: Retyped): Promise<boolean>
   /** Takes the card out of the typewriter, dropping what wasn't saved. */
@@ -16,15 +19,16 @@ interface Props {
   saving: boolean
 }
 
-/** The Retype view: the card in the typewriter, with its title and description to edit. */
-export function RetypeCard({ card, loadAttachment, onSave, onClose, saving }: Props) {
+/** The Retype view: the card in the typewriter, with its title, description and label to change. */
+export function RetypeCard({ card, loadAttachment, loadLabels, onSave, onClose, saving }: Props) {
   const id = useId()
   const titleField = useRef<HTMLInputElement>(null)
   const [title, setTitle] = useState(card.title)
   const [description, setDescription] = useState<string | null>(null)
+  const [label, setLabel] = useState<TypedLabel | null>(card.labels[0] ?? null)
 
   async function save() {
-    if (await onSave({ title, description })) onClose()
+    if (await onSave({ title, description, label })) onClose()
     else if (!title.trim()) titleField.current?.focus()
   }
 
@@ -47,6 +51,7 @@ export function RetypeCard({ card, loadAttachment, onSave, onClose, saving }: Pr
       </span>
       <TypewriterEditor html={card.description} onChange={setDescription} labelledBy={`${id}-description`} loadAttachment={loadAttachment} saving={saving} />
       <p className="retype-hint">A line starting with “- [ ] ” becomes a checkbox.</p>
+      <TracingsLine card={card} label={label} onChange={setLabel} loadLabels={loadLabels} saving={saving} />
     </TypewriterCard>
   )
 }

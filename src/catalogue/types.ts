@@ -48,6 +48,13 @@ export interface FrontPencilNote {
   crossedOut: boolean
 }
 
+/** A label a card has or can be given. */
+export interface CardLabel {
+  /** Vikunja's label id. */
+  id: number
+  name: string
+}
+
 export interface Card {
   /** Vikunja's global task id: how the app identifies a card. */
   id: number
@@ -65,6 +72,8 @@ export interface Card {
   description: string
   /** e.g. `1. Home. I. Title.` */
   tracings: string
+  /** The card's labels, in Vikunja's order; the first gives the call number. */
+  labels: CardLabel[]
   pencilNote: FrontPencilNote | null
   priority: Priority
   /** In the withdrawal cabinet. */

@@ -217,6 +217,19 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .retype > label, .retype-label, .link-field > label { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 .retype-label { margin-top: 6px; }
 .card-face .retype-hint { font-size: 12px; line-height: 16px; color: #5d5850; }
+/* The Tracings line: the label with × to take it off, or a field whose suggestions open upwards over the editor, so nothing below moves. */
+.retype-tracings { display: flex; flex-direction: column; gap: 4px; }
+.retype-tracing { display: flex; align-items: center; gap: 4px; min-height: 44px; }
+.retype-tracing > span:focus { outline: none; }
+.retype-tracing > span { min-width: 0; overflow-wrap: anywhere; }
+.take-off { flex: 0 0 44px; height: 44px; padding: 0; background: none; border: none; font-family: var(--typewriter); font-size: 22px; line-height: 1; color: #8c2a20; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.take-off:disabled { opacity: 0.6; cursor: progress; }
+.take-off:focus-visible { outline: 3px solid #f0c75e; outline-offset: -4px; }
+.label-field { position: relative; }
+.label-suggestions { position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: 2; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; margin: 0; padding: 0; list-style: none; background: #efe4cc; border: 1px solid #8a6d2c; border-radius: 3px; box-shadow: 0 6px 16px rgba(0,0,0,0.35); }
+.label-suggestions > li { display: flex; align-items: center; min-height: 44px; padding: 0 10px; box-sizing: border-box; overflow-wrap: anywhere; cursor: pointer; }
+.label-suggestions > li:hover { background: #f6eed8; }
+.label-suggestions > li[aria-selected="true"] { background: var(--brass); }
 .retype-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
 .btn-ink { background: var(--text); color: var(--card); border-color: var(--text); box-shadow: 0 2px 0 #000; }
 .btn-ink:hover:not(:disabled) { background: #453d34; }

@@ -1,9 +1,9 @@
 /** The catalogue store: app state and actions on top of the Vikunja client and the mapping. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SessionEndedError, type TaskChanges, type VikunjaClient } from '../vikunja/client'
-import type { AttachmentRef, Bucket, Comment, Task } from '../vikunja/types'
-import { cardAfterRefile, ChangedMeanwhileError, checklist, crossOut, editedPencilNote, failureReason, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, PRIORITY_NAMES, retypedFields, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, type Retyped } from './mapping'
-import type { Cabinet, CabinetWithDrawers, Card, Drawer, PencilNote, Place } from './types'
+import type { AttachmentRef, Bucket, Comment, Label, Task } from '../vikunja/types'
+import { cardAfterRefile, ChangedMeanwhileError, checklist, crossOut, editedPencilNote, failureReason, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, labelChange, labelNamed, NoSuchLabelError, PRIORITY_NAMES, retypedFields, toCardLabel, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, type Retyped, type TypedLabel } from './mapping'
+import type { Cabinet, CabinetWithDrawers, Card, CardLabel, Drawer, PencilNote, Place } from './types'
 
 export interface CatalogueReady {
   status: 'ready'
@@ -70,10 +70,12 @@ export interface Catalogue {
    */
   toggleChecklistItem(index: number, text: string): void
   /**
-   * Retypes the card on view, sending only what changed; an empty title is refused. Resolves to
-   * whether the card now says what was typed.
+   * Retypes the card on view, sending only what changed; an empty title is refused. A label is taken
+   * off or put on with calls of its own. Resolves to whether the card now says what was typed.
    */
   retype(typed: Retyped): Promise<boolean>
+  /** Reads the labels a card can be given. */
+  loadLabels(): Promise<CardLabel[]>
   loadAttachment: LoadAttachment
   /** Reads all pencil notes of a card. */
   loadPencilNotes(cardId: number): Promise<PencilNote[]>
@@ -161,7 +163,16 @@ function withComment(buckets: Bucket[], taskId: number, saved: Comment): Bucket[
   return buckets.map((b) => ({ ...b, tasks: b.tasks?.map((t) => (t.id === taskId ? { ...t, comments: add(t.comments ?? []) } : t)) ?? null }))
 }
 
-/** What Vikunja accepted: how to show it, and a slip other than the usual confirmation if need be. */
+/** Whether a task's labels are still the ones on the card. */
+function hasLabels(task: Task, card: Card): boolean {
+  const ids = (labels: { id: number }[]) => labels.map((l) => l.id).sort((a, b) => a - b).join()
+  return ids(task.labels ?? []) === ids(card.labels)
+}
+
+/**
+ * What Vikunja accepted: how to show it, and a slip other than the usual confirmation if need be;
+ * an error slip when Vikunja accepted only part of the change.
+ */
 interface Accepted {
   apply(s: CatalogueReady): CatalogueReady
   slip?: Slip
@@ -276,7 +287,7 @@ export function useCatalogue(
    * Sends a change of the card on view to Vikunja. Nothing on screen changes until Vikunja has
    * accepted it; then `send`'s result applies Vikunja's answer and a confirmation slip shows. If
    * Vikunja refuses or can't be reached, an error slip says why and the card stays as it is.
-   * Resolves to whether Vikunja accepted it.
+   * Resolves to whether Vikunja accepted all of it.
    */
   const changeCard = useCallback(
     (send: (card: Card) => Promise<Accepted>, slips: Slips): Promise<boolean> => {
@@ -287,7 +298,7 @@ export function useCatalogue(
       return send(card).then(
         (accepted) => {
           if (live.current) update((s) => ({ ...accepted.apply(s), saving: false, slip: accepted.slip ?? slip('confirmation', slips.confirmation) }))
-          return true
+          return accepted.slip?.kind !== 'error'
         },
         (error: unknown) => {
           if (!live.current || onSessionEnded(error)) return false
@@ -300,13 +311,11 @@ export function useCatalogue(
   )
 
   /**
-   * Changes some of the card's fields; the card is rebuilt from the task Vikunja returns. `check`
-   * runs before the change is sent, and stops it by throwing.
+   * Changes some of the card's fields; the card is rebuilt from the task Vikunja returns.
    */
   const saveCard = useCallback(
-    (changes: TaskChanges, slips: Slips, check?: (card: Card) => Promise<void>) =>
+    (changes: TaskChanges, slips: Slips) =>
       changeCard(async (card) => {
-        await check?.(card)
         const saved = await client.patchTask(card.id, changes)
         return { apply: (s) => (s.buckets ? withBuckets(s, withTask(s.buckets, saved)) : s) }
       }, slips),
@@ -416,6 +425,18 @@ export function useCatalogue(
     [saveCard, state, update],
   )
 
+  /** The label to put on a card, as Vikunja has it now; created only if the user asked for a new one and there is none with that name yet. */
+  const labelToPutOn = useCallback(
+    async (typed: TypedLabel): Promise<{ label: Label; created: boolean }> => {
+      const labels = await client.labels()
+      const found = typed.id === null ? labelNamed(labels, typed.name, (l) => l.title) : labels.find((l) => l.id === typed.id)
+      if (found) return { label: found, created: false }
+      if (typed.id === null && typed.isNew) return { label: await client.createLabel(typed.name), created: true }
+      throw new NoSuchLabelError(typed.name)
+    },
+    [client],
+  )
+
   const retype = useCallback(
     async (typed: Retyped) => {
       if (state.status !== 'ready' || state.saving) return false
@@ -426,17 +447,68 @@ export function useCatalogue(
         return false
       }
       const changes = retypedFields(onViewCard, typed)
-      if (Object.keys(changes).length === 0) return true
-      return saveCard(changes, { confirmation: 'Retyped.', failure: 'Card not retyped' }, async (card) => {
-        // The card may have been read long ago: a change made elsewhere since then isn't overwritten.
-        const now = await client.task(card.id)
-        const overwrites =
-          (changes.title !== undefined && now.title !== card.title) ||
-          (changes.description !== undefined && (now.description ?? '') !== card.description)
-        if (overwrites) throw new ChangedMeanwhileError()
-      })
+      const fieldsChanged = Object.keys(changes).length > 0
+      const label = labelChange(onViewCard.labels, typed.label)
+      if (!fieldsChanged && !label) return true
+      return changeCard(
+        async (card) => {
+          // The card may have been read long ago: a change made elsewhere since then isn't overwritten.
+          const now = await client.task(card.id)
+          const overwrites =
+            (changes.title !== undefined && now.title !== card.title) ||
+            (changes.description !== undefined && (now.description ?? '') !== card.description) ||
+            (label !== null && !hasLabels(now, card))
+          if (overwrites) throw new ChangedMeanwhileError()
+
+          // Up to three calls. The label goes first, so that the title and description stay unsaved, and
+          // typed, until everything else is done. `task` is the card as Vikunja has it after each call.
+          let task = now
+          const putOn = label?.putOn ? await labelToPutOn(label.putOn) : null
+          const steps: { done: string; missing: string; send(): Promise<Task> }[] = []
+          if (label?.takeOff) {
+            const { id, name } = label.takeOff
+            steps.push({ done: `“${name}” taken off`, missing: `“${name}” not taken off`, send: async () => {
+              await client.removeLabelFromTask(card.id, id)
+              return { ...task, labels: [] }
+            } })
+          }
+          if (putOn) {
+            const { id, title } = putOn.label
+            steps.push({ done: `“${title}” put on`, missing: `“${title}” not put on`, send: async () => {
+              await client.addLabelToTask(card.id, id)
+              return { ...task, labels: [putOn.label] }
+            } })
+          }
+          if (fieldsChanged) {
+            const fields = Object.keys(changes).join(' and ')
+            steps.push({ done: `${fields} retyped`, missing: `${fields} not retyped`, send: () => client.patchTask(card.id, changes) })
+          }
+          const done = putOn?.created ? [`New label “${putOn.label.title}” created`] : []
+          let partialSlip: Slip | undefined
+          for (const [i, step] of steps.entries()) {
+            try {
+              task = await step.send()
+              done.push(step.done)
+            } catch (error) {
+              if (done.length === 0 || onSessionEnded(error)) throw error
+              const missing = steps.slice(i).map((s) => s.missing)
+              partialSlip = slip('error', `${done.join(', ')}, but ${missing.join(', ')}: ${failureReason(error)}.`)
+              break
+            }
+          }
+          // Label calls don't return the card: read it again for its dates. If that fails, the label is saved all the same.
+          if (partialSlip || !fieldsChanged) {
+            task = await client.task(card.id).catch((error: unknown) => {
+              if (onSessionEnded(error)) throw error
+              return task
+            })
+          }
+          return { apply: (s) => (s.buckets ? withBuckets(s, withTask(s.buckets, task)) : s), slip: partialSlip }
+        },
+        { confirmation: 'Retyped.', failure: 'Card not retyped' },
+      )
     },
-    [client, saveCard, state, update],
+    [changeCard, client, labelToPutOn, onSessionEnded, state, update],
   )
 
   /** A read for the screen to show: if it fails because the session ended, the user is sent to log in. */
@@ -450,6 +522,8 @@ export function useCatalogue(
   )
 
   const loadAttachment = useCallback((ref: AttachmentRef) => reading(client.attachment(ref)), [client, reading])
+
+  const loadLabels = useCallback(async () => (await reading(client.labels())).map(toCardLabel), [client, reading])
 
   const userId = state.status === 'ready' ? state.userId : 0
   const loadPencilNotes = useCallback(
@@ -524,5 +598,5 @@ export function useCatalogue(
     [client, savePencilNote, update],
   )
 
-  return { state, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, retype, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut, editPencilNote }
+  return { state, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, retype, loadLabels, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut, editPencilNote }
 }

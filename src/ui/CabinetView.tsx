@@ -137,6 +137,7 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
                     key={card.id}
                     card={card}
                     loadAttachment={catalogue.loadAttachment}
+                    loadLabels={catalogue.loadLabels}
                     onSave={catalogue.retype}
                     onClose={() => onTypewriter(null)}
                     saving={state.saving}

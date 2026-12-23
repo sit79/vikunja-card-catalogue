@@ -3,13 +3,14 @@
  * nothing about the catalogue. The access token lives only in memory; the refresh token is
  * an HttpOnly cookie that Vikunja sets and the browser sends to the refresh endpoint.
  */
-import type { AttachmentRef, Bucket, Comment, Paginated, Project, Task, User } from './types'
+import type { AttachmentRef, Bucket, Comment, Label, Paginated, Project, Task, User } from './types'
 
 /** Vikunja's error codes the app reacts to (https://vikunja.io/docs/errors/). */
 export const ErrorCode = {
   WrongUsernameOrPassword: 1011,
   InvalidTotpPasscode: 1017,
   AccountDisabled: 1020,
+  LabelDoesNotExist: 8002,
 } as const
 
 export class VikunjaError extends Error {
@@ -63,6 +64,14 @@ export interface VikunjaClient {
    * Patch and never with `X-Vikunja-Format`, so a description is written as HTML.
    */
   patchTask(id: number, changes: TaskChanges): Promise<Task>
+  /** All labels the user can see: their own and those on tasks they can access. */
+  labels(): Promise<Label[]>
+  /** Creates a label without a colour, owned by the logged-in user. */
+  createLabel(title: string): Promise<Label>
+  /** Puts a label on a task. */
+  addLabelToTask(taskId: number, labelId: number): Promise<void>
+  /** Takes a label off a task; the label itself stays in Vikunja. */
+  removeLabelFromTask(taskId: number, labelId: number): Promise<void>
   /** Moves a task into a bucket of a kanban view. Vikunja sets `done` when it enters the done bucket and clears it when it leaves. */
   moveToBucket(projectId: number, viewId: number, bucketId: number, taskId: number): Promise<void>
 }
@@ -180,6 +189,15 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
       await call('PUT', `/projects/${projectId}/views/${viewId}/buckets/${bucketId}/tasks`, { task_id: taskId })
     },
     patchTask: (id, changes) => call<Task>('PATCH', `/tasks/${id}`, changes, MERGE_PATCH),
+    labels: () => paginate<Label>('/labels'),
+    createLabel: (title) => call<Label>('POST', '/labels', { title }),
+    async addLabelToTask(taskId, labelId) {
+      await call('POST', `/tasks/${taskId}/labels`, { label_id: labelId })
+    },
+    // Replies 204 without a body, so there is no JSON to read.
+    async removeLabelFromTask(taskId, labelId) {
+      await authenticated('DELETE', `/tasks/${taskId}/labels/${labelId}`)
+    },
     task: (id) => call<Task>('GET', `/tasks/${id}`),
     comment: (taskId, commentId) => call<Comment>('GET', `/tasks/${taskId}/comments/${commentId}`),
     addComment: (taskId, html) => call<Comment>('POST', `/tasks/${taskId}/comments`, { comment: html }),

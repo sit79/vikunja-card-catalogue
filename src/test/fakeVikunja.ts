@@ -174,6 +174,11 @@ class FakeVikunja {
     }
   }
 
+  /** The titles of the labels on a task, by the task's title. */
+  labelsOn(title: string): string[] {
+    return this.task(title).labelIds.map((id) => this.labels.find((l) => l.id === id)!.title)
+  }
+
   /** Attaches a file to a task and returns the attachment id. */
   addAttachment(taskId: number, name: string): number {
     const a = { id: this.id(), taskId, name }
@@ -457,6 +462,47 @@ class FakeVikunja {
         if (changes.comment !== undefined) comment.comment = changes.comment
         task.updated = new Date().toISOString()
         return HttpResponse.json(this.commentJson(comment))
+      })),
+
+      // The labels a user sees, paged. On the real instance those are their own and the ones on tasks they
+      // can access; the fake doesn't keep owners, so everyone sees all.
+      http.get(`${BASE}/labels`, withUser((_user, { request }) => {
+        const url = new URL(request.url)
+        const page = Number(url.searchParams.get('page') ?? 1)
+        const perPage = Math.min(Number(url.searchParams.get('per_page') ?? 50), 50)
+        const items = this.labels.slice((page - 1) * perPage, page * perPage)
+        return HttpResponse.json({ items, page, per_page: perPage, total: this.labels.length, total_pages: Math.max(1, Math.ceil(this.labels.length / perPage)) })
+      })),
+
+      // Creates a label (201). Vikunja allows several labels with the same title.
+      http.post(`${BASE}/labels`, withUser(async (_user, { request }) => {
+        const { title } = (await request.json()) as { title?: string }
+        if (!title) return problem(422, 0, 'validation failed')
+        const label: Label = { id: this.id(), title, description: '' }
+        this.labels.push(label)
+        return HttpResponse.json(label, { status: 201 })
+      })),
+
+      // Puts a label on a task (201, without the label itself); refused if it is already on it. As on the
+      // real instance (checked on a test card), this and taking it off move the task's `updated`.
+      http.post(`${BASE}/tasks/:task/labels`, withUser(async (user, { request, params }) => {
+        const task = this.visibleTask(user, params.task)
+        if (!task) return problem(404, 2002, 'The task does not exist.')
+        const { label_id } = (await request.json()) as { label_id: number }
+        if (!this.labels.some((l) => l.id === label_id)) return problem(404, 8002, 'This label does not exist.')
+        if (task.labelIds.includes(label_id)) return problem(400, 8001, 'This label already exists on the task.')
+        task.labelIds.push(label_id)
+        task.updated = new Date().toISOString()
+        return HttpResponse.json({ label_id, created: new Date().toISOString() }, { status: 201 })
+      })),
+
+      // Takes a label off a task: 204 without a body. The label itself stays.
+      http.delete(`${BASE}/tasks/:task/labels/:label`, withUser((user, { params }) => {
+        const task = this.visibleTask(user, params.task)
+        if (!task) return problem(404, 2002, 'The task does not exist.')
+        task.labelIds = task.labelIds.filter((id) => id !== Number(params.label))
+        task.updated = new Date().toISOString()
+        return new HttpResponse(null, { status: 204 })
       })),
 
       http.get(`${BASE}/tasks/:task/attachments/:attachment`, withUser((user, { params }) => {
