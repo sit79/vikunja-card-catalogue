@@ -212,6 +212,7 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 
 - **A cabinet that can't be opened** (issue #39): an error slip says why, and the cabinet, drawer and card that were on view come back. If the catalogue can't be loaded at the start, "Try again" reads it again; the iPhone home-screen app has no reload button.
 - **Logging out needs Vikunja** (issue #40): only Vikunja can end the session, because the app can't remove the refresh cookie. If the logout call fails, the user stays logged in and an error slip says so and why.
+- **Mentions** (issue #41) show as "@" and the user's name everywhere a description or pencil note is read, also in the pencil note on the front and in a reply's quote. In that quote the name is plain text, so replying doesn't mention the user again.
 
 ## Open questions
 

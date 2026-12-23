@@ -57,9 +57,21 @@ const NO_LABEL = 'GEN'
 
 const BLOCKS = 'p, div, li, h1, h2, h3, h4, h5, h6, blockquote, pre, br'
 
+/** Vikunja's element for a mention of a user. It holds no text: the user's name is in an attribute. */
+export const MENTION = 'mention-user'
+
+/** Writes "@" and the user's name into every mention inside an element, so that it can be read. */
+export function nameMentions(within: ParentNode): void {
+  for (const mention of within.querySelectorAll(MENTION)) {
+    const name = mention.getAttribute('data-label') || mention.getAttribute('data-id')
+    if (name) mention.textContent = `@${name}`
+  }
+}
+
 /** Text of an HTML snippet, one line per block element. */
 function htmlToText(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html')
+  nameMentions(doc)
   for (const el of doc.body.querySelectorAll(BLOCKS)) el.after('\n')
   return (doc.body.textContent ?? '').replace(/\u00a0/g, ' ')
 }
@@ -145,6 +157,7 @@ export const TASK_ITEM = 'li[data-type="taskItem"]'
 export function checklistItem(li: Element): ChecklistItem {
   const own = li.querySelector(':scope > div')?.cloneNode(true) as Element | undefined
   own?.querySelectorAll('ul, ol').forEach((nested) => nested.remove())
+  if (own) nameMentions(own)
   return { text: (own?.textContent ?? '').trim(), checked: li.getAttribute('data-checked') === 'true' }
 }
 
@@ -229,7 +242,7 @@ export function editedPencilNote(stored: string, typed: string): string {
 /** Whether a pencil note would say nothing: no text, and nothing that shows without text (an image or a mention). */
 export function isEmptyPencilNote(html: string): boolean {
   const { body } = new DOMParser().parseFromString(html, 'text/html')
-  return !body.textContent?.trim() && !body.querySelector('img, mention-user')
+  return !body.textContent?.trim() && !body.querySelector(`img, ${MENTION}`)
 }
 
 const MAX_QUOTE = 60
