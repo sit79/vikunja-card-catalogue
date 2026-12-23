@@ -1,6 +1,6 @@
 import { filingCabinets, onView, type Catalogue, type CatalogueReady } from '../catalogue/store'
 import type { PencilNote } from '../catalogue/types'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CardBack, NO_DRAFT, type PencilNoteDraft } from './CardBack'
 import { CardFront, EmptyCard } from './CardFront'
 import { CardTabs } from './CardTabs'
@@ -8,7 +8,9 @@ import { FilePanel, FilingActions, TypeNewCard } from './FilePanel'
 import { FileSheet } from './FileSheet'
 import { RetypeCard } from './RetypeCard'
 import type { Direction } from './useCardGestures'
-import { usePhone } from './usePhone'
+import { useCardMotion } from './useCardMotion'
+import { useKeepFocus } from './useKeepFocus'
+import { usePhone, useReducedMotion } from './useMedia'
 
 /** What is in the typewriter: the card on view (the Retype view), a new card, one of the card's pencil notes, or nothing. */
 type InTypewriter = 'card' | 'new card' | PencilNote | null
@@ -71,26 +73,34 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter }: {
   onTypewriter(inTypewriter: InTypewriter): void
 }) {
   const typing = inTypewriter !== null
-  const { drawer, card } = onView(state)
+  const { drawer, card, position } = onView(state)
   // The card that is turned over, if any: going to another card shows its front.
   const [turnedId, setTurnedId] = useState<number | null>(null)
   const turned = card !== null && turnedId === card.id
   // Forgotten once it is left, so that it is front up too when the user comes back to it.
   if (turnedId !== null && !turned) setTurnedId(null)
-  // The card being turned right now, for the flip: a card that merely comes forward doesn't flip.
-  const [turningId, setTurningId] = useState<number | null>(null)
+  const motion = useCardMotion(drawer, card)
   const turn = () => {
     setTurnedId(turned ? null : (card?.id ?? null))
-    setTurningId(card?.id ?? null)
+    motion.turning()
+  }
+  const previous = () => {
+    motion.goingBack()
+    catalogue.previous()
+  }
+  const pick = (cardId: number) => {
+    if (drawer && drawer.cards.findIndex((c) => c.id === cardId) < position) motion.goingBack()
+    catalogue.goTo(cardId)
   }
   // Pencil notes being typed, by card: kept here so that turning the card doesn't lose one.
   const [drafts, setDrafts] = useState<Record<number, PencilNoteDraft>>({})
   /** Puts the card on view or a new one in the typewriter. Saved or cancelled, the card on view is front up. */
   const putInTypewriter = (what: 'card' | 'new card') => {
     setTurnedId(null)
+    motion.stop()
     onTypewriter(what)
   }
-  const swipe = (direction: Direction) => (direction === 1 ? catalogue.next() : catalogue.previous())
+  const swipe = (direction: Direction) => (direction === 1 ? catalogue.next() : previous())
   const [sheetOpen, setSheetOpen] = useState(false)
   // Turned on its side, a phone has no File sheet; it doesn't come back by itself either.
   if (sheetOpen && !phone) setSheetOpen(false)
@@ -137,10 +147,10 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter }: {
       </nav>
       {drawer && (
         <>
-          <CardTabs cards={drawer.cards} current={card?.id ?? null} onPick={catalogue.goTo} disabled={typing} />
+          <CardTabs cards={drawer.cards} current={card?.id ?? null} onPick={pick} disabled={typing} />
           <div className="desk">
             <div className="card-column">
-              <div className={card && turningId === card.id ? 'card-stack turning' : 'card-stack'} onAnimationEnd={() => setTurningId(null)}>
+              <div className={motion.moving ? `card-stack ${motion.moving}` : 'card-stack'} onAnimationEnd={motion.stop}>
                 <div className="card-behind card-behind-2" aria-hidden="true" />
                 <div className="card-behind card-behind-1" aria-hidden="true" />
                 {inTypewriter === 'new card' ? (
@@ -193,12 +203,12 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter }: {
                     saving={state.saving}
                   />
                 ) : (
-                  <EmptyCard drawerName={drawer.name} />
+                  <EmptyCard key={drawer.id} drawerName={drawer.name} />
                 )}
               </div>
               {!typing && (card || phone) && (
                 <div className={phone ? 'card-nav bottom-bar' : 'card-nav'}>
-                  <button type="button" className="btn" aria-label="Previous card" disabled={!card} onClick={catalogue.previous}>{phone ? '‹' : '‹ Previous'}</button>
+                  <button type="button" className="btn" aria-label="Previous card" disabled={!card} onClick={previous}>{phone ? '‹' : '‹ Previous'}</button>
                   <button type="button" className="btn" disabled={!card} onClick={turn}>{turned ? 'Front' : 'Turn over'}</button>
                   {phone && <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>File…</button>}
                   <button type="button" className="btn" aria-label="Next card" disabled={!card} onClick={catalogue.next}>{phone ? '›' : 'Next ›'}</button>
@@ -224,9 +234,19 @@ export function CabinetView({ catalogue, onLogout }: Props) {
   const ready = state.status === 'ready' ? state : null
   const [inTypewriter, setInTypewriter] = useState<InTypewriter>(null)
   const phone = usePhone()
+  const reducedMotion = useReducedMotion()
+  const page = useRef<HTMLDivElement>(null)
+  useKeepFocus(page, ready?.saving ?? false)
+  const typing = inTypewriter !== null
+  // When the typewriter is put away, what had the focus is gone: it goes to the card that lies there instead.
+  const wasTyping = useRef(false)
+  useEffect(() => {
+    if (wasTyping.current && !typing) page.current?.querySelector<HTMLElement>('.card-face')?.focus({ preventScroll: true })
+    wasTyping.current = typing
+  }, [typing])
   return (
-    <div className={phone ? 'page phone' : 'page'}>
-      <Header state={ready} catalogue={catalogue} typing={inTypewriter !== null} onLogout={onLogout} />
+    <div ref={page} className={['page', phone && 'phone', !reducedMotion && 'motion'].filter(Boolean).join(' ')}>
+      <Header state={ready} catalogue={catalogue} typing={typing} onLogout={onLogout} />
       {state.status === 'loading' && <p className="status" role="status">Opening the catalogue…</p>}
       {state.status === 'failed' && <p className="status" role="alert">The catalogue could not be loaded from Vikunja.</p>}
       {ready && !ready.cabinet && <p className="status">You have no cabinets yet: no Vikunja project with a kanban view.</p>}

@@ -180,7 +180,7 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 
 ### The iPhone layout (2026-12-23)
 
-- **When:** a screen up to 600 px wide that is used with a finger (`(max-width: 600px) and (pointer: coarse)`), asked in one place (`usePhone.ts`); the styles follow its `phone` class. A phone on its side and a narrow desktop window get the desktop layout.
+- **When:** a screen up to 600 px wide that is used with a finger (`(max-width: 600px) and (pointer: coarse)`), asked in one place (`useMedia.ts`); the styles follow its `phone` class. A phone on its side and a narrow desktop window get the desktop layout.
 - **Bottom bar and File sheet:** the sheet is a modal dialog, "File card #12", with the same filing actions as the desktop panel; Close, Escape or a tap beside it puts it away, and so does every action. The bar stays in an empty drawer with only File… working, as that is the way to type a new card. While something is in the typewriter there is no bar.
 - **Header:** the "Inbox drawer · Card 1 of 3" line is left out, as in the design; it is only read out by a screen reader. Log out stays, smaller.
 - **Swiping** works with a finger in both layouts, like the tap that turns the card; the mouse does neither. The first 10 pt decide whether the finger swipes or scrolls. A second finger ends the swipe.
@@ -197,6 +197,16 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **The refresh cookie depends on Vikunja's `service.publicurl`** (see [vikunja-api.md](vikunja-api.md)); the proxy passes the cookie on unchanged.
 - **Checked on a real Vikunja 2.9.1** (2026-12-23), over plain HTTP with an `http` public URL: logging in through the proxy and staying logged in after a reload; and on a test card typing, priority, ticking, a pencil note, retyping, refiling, withdrawing and restoring.
 - **Smoke test:** `deploy/smoke-test/run.sh` checks the image and the example proxy over HTTP, with a stand-in for Vikunja. CI runs it; it is a third test seam, for what the app's own tests can't see.
+
+### Motion and keyboard (2026-12-23)
+
+- **Which side a card slides in from:** the left when the user goes back in the drawer (Previous, a swipe to the right, a tab further left), otherwise the right, also after filing a card and when another drawer or cabinet is opened. Going around the end of the drawer keeps the side of the button. The first card after logging in is simply there, and Previous and Next don't move a drawer's only card.
+- **Reduce Motion** is asked in one place (`useMedia.ts`), which leaves the `motion` class off the page; the styles animate only inside that class. That covers slides, flips, the File sheet, the slips and the card springing back. A card still follows the finger. The tests load the real stylesheet and check what an element would do.
+- **The focus stays put:** controls wait while a change is saved, which takes the focus off them; the same control, or the same checklist box, gets it back unless the user has gone on; if it is gone, as when a drawer's last card is filed, the card gets it. When the typewriter is put away, the focus goes to the card.
+- **A long front** can be scrolled with the keyboard: its text is a Tab stop of its own.
+- **The focus ring** is brass yellow on wood and blue ink on card stock.
+- **Many drawers:** drawer fronts are at least 44 px wide; those that don't fit go on a second row.
+- **Touch targets** are at least 44 px, measured in Chrome in both layouts. A checklist box counts with its whole row. Links inside a text are the exception: they are as high as the text.
 
 ## Open questions
 

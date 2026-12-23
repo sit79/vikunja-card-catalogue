@@ -6,6 +6,7 @@ import type { Card, PencilNote } from '../catalogue/types'
 import { Description } from './Description'
 import { EditPencilNote } from './EditPencilNote'
 import { useCardGestures, type Direction } from './useCardGestures'
+import { useKeepFocus } from './useKeepFocus'
 
 interface Props {
   card: Card
@@ -94,11 +95,21 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, onTap, onSwipe
   }
   const gestures = useCardGestures({ onTap: () => onTap(), onSwipe: swipe })
 
-  // Each continuation card opens at its top, however far the one before was scrolled.
   const face = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
-    if (face.current) face.current.scrollTop = 0
+    if (!face.current) return
+    // Each continuation card opens at its top, however far the one before was scrolled.
+    face.current.scrollTop = 0
+    // At either end the button just pressed stops working and would lose the focus; the one that turns back takes it.
+    const pressed = document.activeElement
+    if (pressed?.matches('.continuation-nav button:disabled') && face.current.contains(pressed)) {
+      face.current.querySelector<HTMLElement>('.continuation-nav button:enabled')?.focus({ preventScroll: true })
+    }
   }, [onTop])
+
+  // After a save, the pencil notes on screen are out of date until they are read again.
+  const outOfDate = pencilNotes.status === 'read' && pencilNotes.saves !== saves
+  useKeepFocus(face, saving || outOfDate)
 
   // Drawn from here, so that the back is still at the same continuation card afterwards.
   if (editing) {
@@ -106,12 +117,10 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, onTap, onSwipe
   }
 
   const shown = cards[onTop]
-  // After a save, the pencil notes on screen are out of date until they are read again.
-  const outOfDate = pencilNotes.status === 'read' && pencilNotes.saves !== saves
   const isBack = onTop === 0
 
   return (
-    <article ref={face} className="card-face card-back ruled" aria-label={`Card #${card.number}, back`} {...gestures}>
+    <article ref={face} className="card-face card-back ruled" aria-label={`Card #${card.number}, back`} tabIndex={-1} {...gestures}>
       <h2 className="back-title">Card #{card.number}</h2>
       {isBack && (
         <ul className="date-stamps" aria-label="Date stamps">

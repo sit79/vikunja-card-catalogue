@@ -29,9 +29,10 @@ export function CardFront({ card, loadAttachment, onTap, onSwipe, onSetPriority,
     onSwipe,
   })
   return (
-    <article className="card-face card-front" aria-label={`Card #${card.number}`} {...gestures}>
+    <article className="card-face card-front" aria-label={`Card #${card.number}`} tabIndex={-1} {...gestures}>
       <SignalClip priority={card.priority} className="signal-clip" />
-      <div className="card-text ruled">
+      {/* Can take the focus, so that the keyboard can scroll a long text. */}
+      <div className="card-text ruled" role="group" aria-label="Card text" tabIndex={0}>
         <div className="card-top">
           <p className="call-number">{card.callNumber}</p>
           <div className="priority">
@@ -76,7 +77,7 @@ export function CardFront({ card, loadAttachment, onTap, onSwipe, onSetPriority,
 /** The card an empty drawer shows. */
 export function EmptyCard({ drawerName }: { drawerName: string }) {
   return (
-    <div className="card-face ruled empty-card">
+    <div className="card-face ruled empty-card" tabIndex={-1}>
       <p className="empty-drawer-name">{drawerName}</p>
       <p>This drawer is empty.</p>
       <p className="pencil empty-note">nothing filed here yet</p>
