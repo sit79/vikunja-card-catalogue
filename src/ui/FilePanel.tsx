@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { fileTargets, type FileGroup } from '../catalogue/mapping'
 import type { CabinetWithDrawers, Place } from '../catalogue/types'
 
@@ -12,22 +12,32 @@ interface Props {
   onWithdraw(): void
   /** Puts the card on view in the typewriter. */
   onRetype(): void
+  retypeLabel: string
   /** Puts a blank card in the typewriter. */
   onTypeNew(): void
   /** A change is on its way to Vikunja, or a card is in the typewriter: the buttons wait. */
   disabled: boolean
 }
 
-/**
- * The desktop "File this card" panel beside the card: refile to any drawer of this cabinet, then of
- * the other cabinets; withdraw to the withdrawal cabinet, or restore a withdrawn card out of it;
- * retype the card; type a new one.
- */
-export function FilePanel({ cabinets, where, withdrawalCabinetId, onRefile, onWithdraw, onRetype, onTypeNew, disabled }: Props) {
-  const { groups, withdrawTo } = fileTargets(where, cabinets, withdrawalCabinetId)
+/** The desktop panel beside the card, with the filing actions. */
+export function FilePanel({ title, children }: { title: string; children: ReactNode }) {
   return (
     <aside className="file-panel" aria-labelledby="file-panel-title">
-      <h2 id="file-panel-title">File this card</h2>
+      <h2 id="file-panel-title">{title}</h2>
+      {children}
+    </aside>
+  )
+}
+
+/**
+ * What can be done with the card on view: refile to any drawer of this cabinet, then of the other
+ * cabinets; withdraw to the withdrawal cabinet, or restore a withdrawn card out of it; retype the
+ * card; type a new one.
+ */
+export function FilingActions({ cabinets, where, withdrawalCabinetId, onRefile, onWithdraw, onRetype, retypeLabel, onTypeNew, disabled }: Props) {
+  const { groups, withdrawTo } = fileTargets(where, cabinets, withdrawalCabinetId)
+  return (
+    <>
       {groups.map((g) => (
         <DrawerGroup key={g.cabinetId} group={g} onRefile={onRefile} disabled={disabled} />
       ))}
@@ -38,24 +48,15 @@ export function FilePanel({ cabinets, where, withdrawalCabinetId, onRefile, onWi
       )}
       <hr className="file-panel-rule" />
       <button type="button" className="btn" disabled={disabled} onClick={onRetype}>
-        Retype title & description
+        {retypeLabel}
       </button>
       <TypeNewCard onTypeNew={onTypeNew} disabled={disabled} />
-    </aside>
+    </>
   )
 }
 
-/** What an empty drawer has instead of the File this card panel: there is no card to file, only a new one to type. */
-export function NewCardPanel({ onTypeNew, disabled }: Pick<Props, 'onTypeNew' | 'disabled'>) {
-  return (
-    <aside className="file-panel" aria-labelledby="file-panel-title">
-      <h2 id="file-panel-title">File a card</h2>
-      <TypeNewCard onTypeNew={onTypeNew} disabled={disabled} />
-    </aside>
-  )
-}
-
-function TypeNewCard({ onTypeNew, disabled }: Pick<Props, 'onTypeNew' | 'disabled'>) {
+/** All an empty drawer offers instead of the filing actions: there is no card to file, only a new one to type. */
+export function TypeNewCard({ onTypeNew, disabled }: Pick<Props, 'onTypeNew' | 'disabled'>) {
   return (
     <button type="button" className="btn" disabled={disabled} onClick={onTypeNew}>
       Type a new card

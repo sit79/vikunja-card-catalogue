@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { cleanup } from '@testing-library/react'
 import { fake, server } from './fakeVikunja'
+import { fakeMatchMedia, resetMedia } from './media'
 
 // jsdom has no layout, so no scrollIntoView; tests spy on this stub.
 Element.prototype.scrollIntoView ??= function scrollIntoView() {}
@@ -9,6 +10,15 @@ Element.prototype.scrollIntoView ??= function scrollIntoView() {}
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList
 Range.prototype.getBoundingClientRect ??= () => new DOMRect()
 document.elementFromPoint ??= () => null
+// Nor media queries.
+window.matchMedia ??= fakeMatchMedia
+// Nor modal dialogs: this opens one, but doesn't keep the rest of the page from being used.
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
+  this.open = true
+}
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
+  this.open = false
+}
 // Nor object URLs, which images loaded as attachments use.
 let objectUrls = 0
 URL.createObjectURL ??= () => `blob:fake/${++objectUrls}`
@@ -17,6 +27,7 @@ URL.revokeObjectURL ??= () => {}
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
+  resetMedia()
   const violations = fake.takeViolations()
   fake.reset()
   server.resetHandlers()

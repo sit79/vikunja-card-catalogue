@@ -1,11 +1,13 @@
 import { filingCabinets, onView, type Catalogue, type CatalogueReady } from '../catalogue/store'
 import type { PencilNote } from '../catalogue/types'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { CardBack, NO_DRAFT, type PencilNoteDraft } from './CardBack'
 import { CardFront, EmptyCard } from './CardFront'
 import { CardTabs } from './CardTabs'
-import { FilePanel, NewCardPanel } from './FilePanel'
+import { FilePanel, FilingActions, TypeNewCard } from './FilePanel'
+import { FileSheet } from './FileSheet'
 import { RetypeCard } from './RetypeCard'
+import { usePhone } from './usePhone'
 
 /** What is in the typewriter: the card on view (the Retype view), a new card, one of the card's pencil notes, or nothing. */
 type InTypewriter = 'card' | 'new card' | PencilNote | null
@@ -16,33 +18,6 @@ interface Props {
 }
 
 const cardCount = (n: number) => (n === 1 ? '1 card' : `${n} cards`)
-
-/** A tap on these never turns the card over. */
-const CONTROLS = 'a, button, input, select, option, textarea, label, summary, [role="button"]'
-/** A touch that moves further than this is a drag, not a tap. */
-const TAP_SLOP = 10
-
-/**
- * A tap with a finger on the card turns it over (on a desk, the Turn over button does). Taps on the
- * card's controls are theirs.
- */
-function useTapToTurn(turn: () => void) {
-  const start = useRef<{ x: number; y: number } | null>(null)
-  return {
-    onPointerDown(event: React.PointerEvent) {
-      const target = event.target as Element
-      start.current = event.pointerType === 'touch' && target.closest('article') && !target.closest(CONTROLS) ? { x: event.clientX, y: event.clientY } : null
-    },
-    onPointerUp(event: React.PointerEvent) {
-      const from = start.current
-      start.current = null
-      if (from && Math.abs(event.clientX - from.x) < TAP_SLOP && Math.abs(event.clientY - from.y) < TAP_SLOP) turn()
-    },
-    onPointerCancel() {
-      start.current = null
-    },
-  }
-}
 
 function Header({ state, catalogue, typing, onLogout }: { state: CatalogueReady | null; catalogue: Catalogue; typing: boolean; onLogout(): void }) {
   const { drawer, position } = state ? onView(state) : { drawer: null, position: 0 }
@@ -85,9 +60,11 @@ function Header({ state, catalogue, typing, onLogout }: { state: CatalogueReady 
 }
 
 /** The open cabinet: drawer fronts, the open drawer's card tabs, the card on view and the buttons to browse. */
-function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
+function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter }: {
   state: CatalogueReady
   catalogue: Catalogue
+  /** The iPhone layout: a bottom bar and a File sheet instead of the panel. */
+  phone: boolean
   /** While something is in the typewriter, everything that would take it away waits until it is saved or cancelled. */
   inTypewriter: InTypewriter
   onTypewriter(inTypewriter: InTypewriter): void
@@ -97,6 +74,8 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
   // The card that is turned over, if any: going to another card shows its front.
   const [turnedId, setTurnedId] = useState<number | null>(null)
   const turned = card !== null && turnedId === card.id
+  // Forgotten once it is left, so that it is front up too when the user comes back to it.
+  if (turnedId !== null && !turned) setTurnedId(null)
   // The card being turned right now, for the flip: a card that merely comes forward doesn't flip.
   const [turningId, setTurningId] = useState<number | null>(null)
   const turn = () => {
@@ -110,8 +89,32 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
     setTurnedId(null)
     onTypewriter(what)
   }
-  const tap = useTapToTurn(() => !typing && turn())
+  const swipe = (direction: 1 | -1) => (direction === 1 ? catalogue.next() : catalogue.previous())
+  const [sheetOpen, setSheetOpen] = useState(false)
   if (!state.drawers) return <p className="status" role="status">Opening the cabinet…</p>
+
+  /** Does a filing action and puts the File sheet away, if it is open. */
+  const file = <Args extends unknown[]>(action: (...args: Args) => void) => (...args: Args) => {
+    setSheetOpen(false)
+    action(...args)
+  }
+  const waiting = state.saving || typing
+  const typeNew = file(() => putInTypewriter('new card'))
+  const filingActions = card && drawer && state.cabinet ? (
+    <FilingActions
+      cabinets={filingCabinets(state)}
+      where={{ cabinetId: state.cabinet.id, drawerId: drawer.id }}
+      withdrawalCabinetId={state.withdrawalCabinetId}
+      onRefile={file(catalogue.refile)}
+      onWithdraw={file(catalogue.withdraw)}
+      onRetype={file(() => putInTypewriter('card'))}
+      retypeLabel={phone ? 'Retype card' : 'Retype title & description'}
+      onTypeNew={typeNew}
+      disabled={waiting}
+    />
+  ) : (
+    <TypeNewCard onTypeNew={typeNew} disabled={waiting} />
+  )
   return (
     <>
       <nav aria-label="Drawers" className="drawers">
@@ -134,7 +137,7 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
           <CardTabs cards={drawer.cards} current={card?.id ?? null} onPick={catalogue.goTo} disabled={typing} />
           <div className="desk">
             <div className="card-column">
-              <div className={card && turningId === card.id ? 'card-stack turning' : 'card-stack'} onAnimationEnd={() => setTurningId(null)} {...tap}>
+              <div className={card && turningId === card.id ? 'card-stack turning' : 'card-stack'} onAnimationEnd={() => setTurningId(null)}>
                 <div className="card-behind card-behind-2" aria-hidden="true" />
                 <div className="card-behind card-behind-1" aria-hidden="true" />
                 {inTypewriter === 'new card' ? (
@@ -163,6 +166,8 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
                     card={card}
                     loadPencilNotes={catalogue.loadPencilNotes}
                     loadAttachment={catalogue.loadAttachment}
+                    onTap={turn}
+                    onSwipe={swipe}
                     draft={drafts[card.id] ?? NO_DRAFT}
                     onDraft={(draft) => setDrafts((all) => ({ ...all, [card.id]: draft }))}
                     onAdd={catalogue.addPencilNote}
@@ -178,6 +183,8 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
                     key={card.id}
                     card={card}
                     loadAttachment={catalogue.loadAttachment}
+                    onTap={turn}
+                    onSwipe={swipe}
                     onSetPriority={catalogue.setPriority}
                     onToggleItem={catalogue.toggleChecklistItem}
                     saving={state.saving}
@@ -186,26 +193,20 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
                   <EmptyCard drawerName={drawer.name} />
                 )}
               </div>
-              {card && !typing && (
-                <div className="card-nav">
-                  <button type="button" className="btn" aria-label="Previous card" onClick={catalogue.previous}>‹ Previous</button>
-                  <button type="button" className="btn" onClick={turn}>{turned ? 'Front' : 'Turn over'}</button>
-                  <button type="button" className="btn" aria-label="Next card" onClick={catalogue.next}>Next ›</button>
+              {!typing && (card || phone) && (
+                <div className={phone ? 'card-nav bottom-bar' : 'card-nav'}>
+                  <button type="button" className="btn" aria-label="Previous card" disabled={!card} onClick={catalogue.previous}>{phone ? '‹' : '‹ Previous'}</button>
+                  <button type="button" className="btn" disabled={!card} onClick={turn}>{turned ? 'Front' : 'Turn over'}</button>
+                  {phone && <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>File…</button>}
+                  <button type="button" className="btn" aria-label="Next card" disabled={!card} onClick={catalogue.next}>{phone ? '›' : 'Next ›'}</button>
                 </div>
               )}
             </div>
-            {!card && <NewCardPanel onTypeNew={() => putInTypewriter('new card')} disabled={state.saving || typing} />}
-            {card && state.cabinet && (
-              <FilePanel
-                cabinets={filingCabinets(state)}
-                where={{ cabinetId: state.cabinet.id, drawerId: drawer.id }}
-                withdrawalCabinetId={state.withdrawalCabinetId}
-                onRefile={catalogue.refile}
-                onWithdraw={catalogue.withdraw}
-                onRetype={() => putInTypewriter('card')}
-                onTypeNew={() => putInTypewriter('new card')}
-                disabled={state.saving || typing}
-              />
+            {!phone && <FilePanel title={card ? 'File this card' : 'File a card'}>{filingActions}</FilePanel>}
+            {phone && sheetOpen && (
+              <FileSheet title={card ? `File card #${card.number}` : 'File a card'} onClose={() => setSheetOpen(false)}>
+                {filingActions}
+              </FileSheet>
             )}
           </div>
         </>
@@ -219,13 +220,14 @@ export function CabinetView({ catalogue, onLogout }: Props) {
   const { state } = catalogue
   const ready = state.status === 'ready' ? state : null
   const [inTypewriter, setInTypewriter] = useState<InTypewriter>(null)
+  const phone = usePhone()
   return (
-    <div className="page">
+    <div className={phone ? 'page phone' : 'page'}>
       <Header state={ready} catalogue={catalogue} typing={inTypewriter !== null} onLogout={onLogout} />
       {state.status === 'loading' && <p className="status" role="status">Opening the catalogue…</p>}
       {state.status === 'failed' && <p className="status" role="alert">The catalogue could not be loaded from Vikunja.</p>}
       {ready && !ready.cabinet && <p className="status">You have no cabinets yet: no Vikunja project with a kanban view.</p>}
-      {ready?.cabinet && <OpenCabinet state={ready} catalogue={catalogue} inTypewriter={inTypewriter} onTypewriter={setInTypewriter} />}
+      {ready?.cabinet && <OpenCabinet state={ready} catalogue={catalogue} phone={phone} inTypewriter={inTypewriter} onTypewriter={setInTypewriter} />}
       <div className="slip-holder">
         {ready?.slip && (
           <p key={ready.slip.id} role={ready.slip.kind === 'error' ? 'alert' : 'status'} className={`slip slip-${ready.slip.kind}`}>
