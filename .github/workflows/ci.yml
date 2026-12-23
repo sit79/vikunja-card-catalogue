@@ -48,8 +48,8 @@ jobs:
           mkdir deploy/smoke-test/config
           echo '{"withdrawalCabinets": {"left-over": 1}}' > public/catalogue-config.json
       - run: docker compose up --detach --build
-      - run: curl -sS -o /dev/null --retry 15 --retry-delay 1 --retry-all-errors --fail http://localhost:8080/
+      - run: curl -sS -o /dev/null --retry 15 --retry-delay 1 --retry-all-errors --fail http://localhost:8001/
       - run: docker compose exec -T catalogue sh -c 'test -e /srv/index.html && test ! -e /srv/catalogue-config.json'
-      - run: deploy/smoke-test/run.sh http://localhost:8080 deploy/smoke-test/config
+      - run: deploy/smoke-test/run.sh http://localhost:8001 deploy/smoke-test/config
       - if: failure()
         run: docker compose logs

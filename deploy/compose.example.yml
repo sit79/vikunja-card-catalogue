@@ -17,7 +17,7 @@ services:
     depends_on:
       - catalogue
     ports:
-      - "${CATALOGUE_PORT:-8080}:80"
+      - "${CATALOGUE_PORT:-8001}:80"
     environment:
       VIKUNJA_UPSTREAM: ${VIKUNJA_UPSTREAM:?set it to the host and port of your Vikunja}
     extra_hosts:

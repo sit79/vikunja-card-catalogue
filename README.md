@@ -54,14 +54,14 @@ echo 'VIKUNJA_UPSTREAM=host.docker.internal:3456' > deploy/.env
 docker compose -f deploy/compose.example.yml up -d --build
 ```
 
-Then open `http://localhost:8080` and log in with your Vikunja account.
+Then open `http://localhost:8001` and log in with your Vikunja account.
 
 Settings go in `deploy/.env` (gitignored):
 
 | Variable | What it is |
 | --- | --- |
 | `VIKUNJA_UPSTREAM` | Host and port where the proxy reaches Vikunja. `host.docker.internal:3456` is a port published on the same machine (on Linux not one published only on `127.0.0.1`); if the proxy shares a Docker network with Vikunja, use its container name, e.g. `vikunja:3456`. Not `localhost`: inside the proxy's container that is the container itself. |
-| `CATALOGUE_PORT` | The port to open the catalogue on (default 8080). |
+| `CATALOGUE_PORT` | The port to open the catalogue on (default 8001). |
 
 Already have a reverse proxy? Then run only the image:
 
