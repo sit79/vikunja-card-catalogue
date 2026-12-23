@@ -371,14 +371,14 @@ class FakeVikunja {
       http.post(`${BASE}/projects/:project/tasks`, withUser(async (user, { request, params }) => {
         const project = this.projects.find((p) => p.id === Number(params.project))
         if (!project || !this.canSee(user, project)) return problem(404, 3001, 'The project does not exist.')
-        const { title, description, priority } = (await request.json()) as { title?: string; description?: string; priority?: number }
+        const { title, description } = (await request.json()) as { title?: string; description?: string }
         if (!title) return problem(422, 0, 'validation failed')
         const view = this.views.find((v) => v.project_id === project.id && v.view_kind === 'kanban')
         const now = new Date().toISOString()
         const task: FakeTask = {
           id: this.id(), index: this.nextIndex(project.id), title, project_id: project.id, bucket_id: view?.default_bucket_id ?? 0,
           position: Math.max(0, ...this.tasks.map((t) => t.position)) + 65536,
-          created: now, updated: now, done_at: NEVER, labelIds: [], description: description ?? '', priority: priority ?? 0, comments: [],
+          created: now, updated: now, done_at: NEVER, labelIds: [], description: description ?? '', priority: 0, comments: [],
         }
         this.tasks.push(task)
         return HttpResponse.json({ ...this.taskJson(task), bucket_id: 0 }, { status: 201 })

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
@@ -112,7 +112,7 @@ describe('typing a new card', () => {
 })
 
 describe('where Vikunja puts it', () => {
-  test('a card Vikunja puts in another drawer is moved to the default drawer', async () => {
+  test('a card Vikunja puts in another drawer is refiled to the default drawer', async () => {
     const user = await openBlank()
     // Vikunja puts new tasks in Open, though Inbox is the default drawer the catalogue knows.
     const view = fake.views.find((v) => v.project_id === board && v.view_kind === 'kanban')!
@@ -229,13 +229,13 @@ describe('when Vikunja refuses', () => {
     expect(fake.tasks.filter((t) => t.title === NEW)).toHaveLength(1)
   })
 
-  test('not moved to the default drawer: it is shown where Vikunja put it, with its label', async () => {
+  test('not refiled to the default drawer: it is shown where Vikunja put it, with its label', async () => {
     fake.fail('PUT', /\/buckets\/\d+\/tasks$/, 412)
     const user = await typeWithLabel()
     fake.views.find((v) => v.project_id === board && v.view_kind === 'kanban')!.default_bucket_id = fake.buckets.find((b) => b.title === 'Open')!.id
     await user.click(save())
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Card #3 typed and filed in Open, but not moved to Inbox: the drawer is full.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Card #3 typed and filed in Open, but not refiled to Inbox: the drawer is full.')
     expect(card()).toHaveAccessibleName('Card #3')
     expect(card()).toHaveTextContent('1. Garden. I. Title.')
     expect(drawer('Open')).toHaveAttribute('aria-current', 'true')
@@ -249,6 +249,19 @@ describe('when Vikunja refuses', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Card #3 typed, but the drawers couldn’t be read again: Vikunja can’t be reached.')
     expect(card()).toHaveAccessibleName('Card #2')
     expect(fake.labelsOn(NEW)).toEqual(['Garden'])
+  })
+
+  test('the drawers can’t be read a second time: the card is shown as first read', async () => {
+    const user = await typeWithLabel()
+    fake.delay('POST', TASK_LABELS)
+    await user.click(save())
+    await waitFor(() => expect(fake.writes).toHaveLength(2))
+    fake.fail('GET', DRAWERS, 'network')
+    fake.release()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Card #3 typed and filed in Inbox, but the drawers couldn’t be read again: Vikunja can’t be reached.')
+    expect(card()).toHaveAccessibleName('Card #3')
+    expect(drawer('Inbox')).toHaveTextContent('2 cards')
   })
 
   test('while Vikunja is saving it, nothing can be pressed', async () => {

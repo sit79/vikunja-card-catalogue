@@ -38,7 +38,8 @@ export interface Slip {
 
 /** What the slip says when Vikunja accepts a change and when it doesn't; `changed` is what was changed, a card if left out. */
 interface Slips {
-  confirmation: string
+  /** Left out when every accepted change brings a slip of its own. */
+  confirmation?: string
   failure: string
   changed?: 'pencil note' | 'cabinet'
 }
@@ -301,7 +302,7 @@ export function useCatalogue(
       update((s) => ({ ...s, saving: true }))
       return send().then(
         (accepted) => {
-          if (live.current) update((s) => ({ ...accepted.apply(s), saving: false, slip: accepted.slip ?? slip('confirmation', slips.confirmation) }))
+          if (live.current) update((s) => ({ ...accepted.apply(s), saving: false, slip: accepted.slip ?? slip('confirmation', slips.confirmation ?? 'Saved.') }))
           return accepted.slip?.kind !== 'error'
         },
         (error: unknown) => {
@@ -538,9 +539,9 @@ export function useCatalogue(
           // The label first: if it can't be had, nothing is saved yet and the card can stay in the typewriter.
           const label = labelChange([], typed.label)?.putOn
           const putOn = label ? await labelToPutOn(label) : null
-          let card: Task
+          let task: Task
           try {
-            card = await client.createTask(cabinet.id, { title: typed.title.trim(), ...(typed.description ? { description: typed.description } : {}) })
+            task = await client.createTask(cabinet.id, { title: typed.title.trim(), ...(typed.description ? { description: typed.description } : {}) })
           } catch (error) {
             if (!putOn?.created || onSessionEnded(error)) throw error
             return { apply: (s) => s, slip: slip('error', `New label “${putOn.label.title}” created, but card not typed: ${failureReason(error, 'cabinet')}.`) }
@@ -549,34 +550,40 @@ export function useCatalogue(
 
           // From here on the card is in Vikunja: whatever fails is named in the slip, and the rest still goes ahead.
           const problems: string[] = []
-          const attempt = async <T,>(missing: string, send: () => Promise<T>): Promise<T | null> => {
+          const attempt = async <T,>(missing: string, send: () => Promise<T>, changed?: Slips['changed']): Promise<T | null> => {
             try {
               return await send()
             } catch (error) {
               if (onSessionEnded(error)) throw error
-              problems.push(`${missing}: ${failureReason(error)}`)
+              problems.push(`${missing}: ${failureReason(error, changed)}`)
               return null
             }
           }
-          const readDrawers = () => attempt('the drawers couldn’t be read again', () => client.bucketsWithTasks(cabinet.id, cabinet.view.id))
-          const holdsCard = (b: Bucket) => b.tasks?.some((t) => t.id === card.id) ?? false
+          const readDrawers = () => attempt('the drawers couldn’t be read again', () => client.bucketsWithTasks(cabinet.id, cabinet.view.id), 'cabinet')
+          const holdsCard = (b: Bucket) => b.tasks?.some((t) => t.id === task.id) ?? false
 
           // Vikunja's reply doesn't say which drawer the card is in, so the drawers do.
-          let buckets = await readDrawers()
-          const target = buckets?.find((b) => b.id === cabinet.view.default_bucket_id)
+          const first = await readDrawers()
+          let buckets = first
+          const target = first?.find((b) => b.id === cabinet.view.default_bucket_id)
           const elsewhere = target && !holdsCard(target)
-          if (elsewhere) await attempt(`not moved to ${target.title}`, () => client.moveToBucket(cabinet.id, cabinet.view.id, target.id, card.id))
-          if (putOn) await attempt(`“${putOn.label.title}” not put on`, () => client.addLabelToTask(card.id, putOn.label.id))
-          if (buckets && (elsewhere || putOn)) buckets = await readDrawers()
+          let refiled = false
+          if (elsewhere) await attempt(`not refiled to ${target.title}`, async () => {
+            await client.moveToBucket(cabinet.id, cabinet.view.id, target.id, task.id)
+            refiled = true
+          })
+          if (putOn) await attempt(`“${putOn.label.title}” not put on`, () => client.addLabelToTask(task.id, putOn.label.id))
+          // If they can't be read a second time, the first reading still shows the card, unless it was refiled since.
+          if (first && (elsewhere || putOn)) buckets = (await readDrawers()) ?? (refiled ? null : first)
 
           const drawer = buckets?.find(holdsCard)
-          const outcome = `Card #${card.index} typed${drawer ? ` and filed in ${drawer.title}` : ''}`
+          const outcome = `Card #${task.index} typed${drawer ? ` and filed in ${drawer.title}` : ''}`
           return {
-            apply: (s) => (buckets && drawer && s.cabinet?.id === cabinet.id ? { ...withBuckets(s, buckets), drawerId: drawer.id, cardId: card.id } : s),
+            apply: (s) => (buckets && drawer && s.cabinet?.id === cabinet.id ? { ...withBuckets(s, buckets), drawerId: drawer.id, cardId: task.id } : s),
             slip: problems.length ? slip('error', `${outcome}, but ${problems.join('; ')}.`) : slip('confirmation', `${outcome}.`),
           }
         },
-        { confirmation: 'Card typed.', failure: 'Card not typed', changed: 'cabinet' },
+        { failure: 'Card not typed', changed: 'cabinet' },
       )
       return exists
     },

@@ -106,7 +106,7 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
   // Pencil notes being typed, by card: kept here so that turning the card doesn't lose one.
   const [drafts, setDrafts] = useState<Record<number, PencilNoteDraft>>({})
   /** Puts the card on view or a new one in the typewriter. Saved or cancelled, the card on view is front up. */
-  const type = (what: 'card' | 'new card') => {
+  const putInTypewriter = (what: 'card' | 'new card') => {
     setTurnedId(null)
     onTypewriter(what)
   }
@@ -137,13 +137,23 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
               <div className={card && turningId === card.id ? 'card-stack turning' : 'card-stack'} onAnimationEnd={() => setTurningId(null)} {...tap}>
                 <div className="card-behind card-behind-2" aria-hidden="true" />
                 <div className="card-behind card-behind-1" aria-hidden="true" />
-                {inTypewriter === 'new card' || (card && inTypewriter === 'card') ? (
+                {inTypewriter === 'new card' ? (
                   <RetypeCard
-                    key={inTypewriter === 'card' ? card?.id : 'new'}
-                    card={inTypewriter === 'card' ? card : null}
+                    key="new"
+                    card={null}
                     loadAttachment={catalogue.loadAttachment}
                     loadLabels={catalogue.loadLabels}
-                    onSave={inTypewriter === 'card' ? catalogue.retype : catalogue.typeNewCard}
+                    onSave={catalogue.typeNewCard}
+                    onClose={() => onTypewriter(null)}
+                    saving={state.saving}
+                  />
+                ) : card && inTypewriter === 'card' ? (
+                  <RetypeCard
+                    key={card.id}
+                    card={card}
+                    loadAttachment={catalogue.loadAttachment}
+                    loadLabels={catalogue.loadLabels}
+                    onSave={catalogue.retype}
                     onClose={() => onTypewriter(null)}
                     saving={state.saving}
                   />
@@ -184,7 +194,7 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
                 </div>
               )}
             </div>
-            {!card && <NewCardPanel onTypeNew={() => type('new card')} disabled={state.saving || typing} />}
+            {!card && <NewCardPanel onTypeNew={() => putInTypewriter('new card')} disabled={state.saving || typing} />}
             {card && state.cabinet && (
               <FilePanel
                 cabinets={filingCabinets(state)}
@@ -192,8 +202,8 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
                 withdrawalCabinetId={state.withdrawalCabinetId}
                 onRefile={catalogue.refile}
                 onWithdraw={catalogue.withdraw}
-                onRetype={() => type('card')}
-                onTypeNew={() => type('new card')}
+                onRetype={() => putInTypewriter('card')}
+                onTypeNew={() => putInTypewriter('new card')}
                 disabled={state.saving || typing}
               />
             )}
