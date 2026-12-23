@@ -16,6 +16,8 @@
   --text: #2b2620;
   --rule-red: #c8604f;
   --stamp-ink: #5e3a86;
+  /* The ring around what has the focus: brass yellow on wood, blue ink on card stock (below), so that it stands out on both. */
+  --focus: #f0c75e;
   --typewriter: 'Special Elite', 'Courier New', monospace;
   --interface: 'Courier Prime', 'Courier New', monospace;
   --pencil: 'Reenie Beanie', cursive;
@@ -39,7 +41,10 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .btn:disabled { opacity: 0.6; cursor: default; }
 .btn-quiet { background: #2a1d14; color: #e8dcc4; border-color: var(--brass-edge); box-shadow: 0 2px 0 #1e140d; }
 .btn-quiet:hover { background: #3a2a1d; }
-.btn:focus-visible, .drw:focus-visible, .field:focus-visible { outline: 3px solid #f0c75e; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.card, .card-face, .file-panel, .file-sheet, .tab, .seg-current { --focus: #2d4f7c; }
+/* Inside the edge where something around them would cut the ring off. */
+.seg:focus-visible, .tab:focus-visible, .card-text:focus-visible, .card-face:focus-visible { outline-offset: -5px; }
 
 /* Header and brass name plate */
 .cabinet-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
@@ -47,8 +52,8 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .name-plate h1 { margin: 0; background: var(--card); padding: 6px 18px; font-family: var(--typewriter); font-weight: 400; font-size: 26px; letter-spacing: 0.14em; color: var(--text); }
 
 /* Drawer fronts */
-.drawers { display: flex; gap: 10px; }
-.drw { min-height: 64px; flex: 1 1 0; min-width: 0; padding: 6px 4px; background: var(--drawer); border: 1px solid #1e140d; border-radius: 4px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; -webkit-tap-highlight-color: transparent; }
+.drawers { display: flex; flex-wrap: wrap; gap: 10px; }
+.drw { min-height: 64px; flex: 1 1 0; min-width: 44px; padding: 6px 4px; background: var(--drawer); border: 1px solid #1e140d; border-radius: 4px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; -webkit-tap-highlight-color: transparent; }
 .drw-label { background: var(--card-behind-2); color: var(--text); border: 2px solid #8a6d2c; padding: 2px 12px; font-family: var(--typewriter); font-size: 15px; line-height: 20px; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drw-count { font-size: 13px; color: #e8dcc4; }
 .drw-open { background: var(--drawer-open); box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 10px rgba(0,0,0,0.5); transform: translateY(3px); }
@@ -62,7 +67,6 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .cabinet-switch { display: flex; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.4); }
 .seg { min-height: 44px; padding: 0 22px; background: #2a1d14; color: #e8dcc4; border: 1px solid var(--brass-edge); font-family: var(--interface); font-size: 15px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .seg-current { background: var(--brass); color: var(--text); }
-.seg:focus-visible, .tab:focus-visible { outline: 3px solid #f0c75e; outline-offset: 2px; }
 
 /* Card tabs: one row along the drawer edge that scrolls sideways */
 .tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; align-items: flex-end; gap: 6px; padding-top: 6px; border-bottom: 6px solid #241810; min-height: 62px; box-sizing: border-box; overscroll-behavior-x: contain; }
@@ -85,15 +89,14 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .priority { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .priority label { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
 .priority-select { min-height: 44px; padding: 0 6px; background: rgba(255,255,255,0.45); border: 1px dashed #8a6d2c; border-radius: 3px; font-family: var(--typewriter); font-size: 15px; color: var(--text); cursor: pointer; }
-.priority-select:focus-visible, .tick:focus-visible { outline: 3px solid #f0c75e; outline-offset: 2px; }
 .priority-select:disabled { cursor: progress; opacity: 0.7; }
 
 /* The paper slip: confirmations and errors, bottom centre */
 .slip-holder { position: fixed; left: 0; right: 0; bottom: max(24px, var(--safe-bottom)); z-index: 10; display: flex; justify-content: center; padding: 0 24px; pointer-events: none; }
-.slip { margin: 0; max-width: 520px; padding: 12px 18px; background: var(--card); color: var(--text); border: 1px solid #8a6d2c; border-radius: 4px; box-shadow: 0 8px 20px rgba(0,0,0,0.5); font-family: var(--typewriter); font-size: 15px; line-height: 20px; animation: slipIn .25s ease-out; }
+.slip { margin: 0; max-width: 520px; padding: 12px 18px; background: var(--card); color: var(--text); border: 1px solid #8a6d2c; border-radius: 4px; box-shadow: 0 8px 20px rgba(0,0,0,0.5); font-family: var(--typewriter); font-size: 15px; line-height: 20px; }
+.motion .slip { animation: slipIn .25s ease-out; }
 .slip-error { border: 2px solid #a3352b; color: #7a2219; }
 @keyframes slipIn { from { transform: translateY(16px); opacity: 0 } to { transform: none; opacity: 1 } }
-@media (prefers-reduced-motion: reduce) { .slip { animation: none; } }
 
 /* The front: a fixed frame holds clip, stamps, pencil note and rod hole; the typed text scrolls inside. */
 .card-front { display: flex; flex-direction: column; padding: 0; overflow: hidden; max-height: max(440px, calc(100dvh - 250px)); }
@@ -182,10 +185,16 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 
 /* The back: "Card #index", the date stamps and the pencil notes, with continuation cards behind */
 .card-back { display: flex; flex-direction: column; gap: 0; padding-bottom: 18px; max-height: max(440px, calc(100dvh - 250px)); }
-/* The 3D flip, only while the card is being turned over; if the estimate runs over, the back scrolls inside the card. */
-.card-stack.turning > .card-face { animation: turnOver .28s ease-out; }
+/* If the line estimate runs over, the back scrolls inside the card. */
+
+/* Motion. Everything that moves by itself does so only inside .motion, which is left off with Reduce Motion (see useMedia). */
+.motion .turning > .card-face { animation: turnOver .28s ease-out; }
+.motion .from-right > .card-face { animation: slideFromRight .34s cubic-bezier(.2,.8,.2,1); }
+.motion .from-left > .card-face { animation: slideFromLeft .34s cubic-bezier(.2,.8,.2,1); }
+@keyframes slideFromRight { from { transform: translateX(115%) rotate(7deg); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes slideFromLeft { from { transform: translateX(-115%) rotate(-7deg); opacity: .4; } to { transform: none; opacity: 1; } }
 @keyframes turnOver { from { transform: perspective(900px) rotateY(88deg); } to { transform: perspective(900px) rotateY(0); } }
-@media (prefers-reduced-motion: reduce) { .card-stack.turning > .card-face { animation: none; } }
+
 .back-title { margin: 0; font-family: var(--typewriter); font-weight: 400; font-size: 15px; line-height: 22px; letter-spacing: 0.08em; text-transform: uppercase; }
 .date-stamps { list-style: none; margin: 22px 0 0; padding: 0; display: flex; flex-direction: column; }
 .date-stamps li { display: flex; gap: 10px; }
@@ -205,16 +214,16 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .pencil-note-text blockquote { margin: 0; padding-left: 8px; border-left: 2px solid #a8977a; color: #6b665d; }
 /* The signature and the pencil note's button share one ruled line; the button's touch area reaches over the lines around it. */
 .pencil-note-foot { display: flex; align-items: center; gap: 14px; min-height: 22px; }
-.pencil-note-action { position: relative; flex: 0 0 auto; min-height: 44px; margin: -11px 0; padding: 0 4px; background: none; border: none; font-family: var(--typewriter); font-size: 13px; color: #2d4f7c; text-decoration: underline; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pencil-note-action { position: relative; flex: 0 0 auto; min-width: 44px; min-height: 44px; margin: -11px -7px; padding: 0 11px; background: none; border: none; font-family: var(--typewriter); font-size: 13px; color: #2d4f7c; text-decoration: underline; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .pencil-note-action:disabled { opacity: 0.6; cursor: progress; }
-.pencil-note-action:focus-visible, .read-more:focus-visible { outline: 3px solid #f0c75e; outline-offset: -8px; }
+.pencil-note-action:focus-visible, .read-more:focus-visible { outline-offset: -8px; }
 .add-pencil-note { margin-top: 22px; display: flex; flex-direction: column; gap: 8px; }
 .add-pencil-note > label { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 .add-pencil-note-row { display: flex; gap: 8px; }
 .add-pencil-note-row .field { flex: 1 1 auto; min-width: 0; font-family: var(--pencil); font-size: 24px; }
 .add-pencil-note-row .btn { flex: 0 0 auto; }
 .reply-to { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.read-more { min-height: 44px; padding: 0; background: none; border: none; font-family: var(--typewriter); font-size: 13px; color: #2d4f7c; text-decoration: underline; cursor: pointer; }
+.read-more { min-height: 44px; margin-left: -11px; padding: 0 11px; background: none; border: none; font-family: var(--typewriter); font-size: 13px; color: #2d4f7c; text-decoration: underline; cursor: pointer; }
 .continuation-nav { margin-top: auto; padding-top: 11px; display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 13px; letter-spacing: 0.06em; }
 .btn-small { min-width: 44px; padding: 0 10px; }
 
@@ -227,11 +236,10 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 /* The Tracings line: the label with × to take it off, or a field whose suggestions open upwards over the editor, so nothing below moves. */
 .retype-tracings { display: flex; flex-direction: column; gap: 4px; }
 .retype-tracing { display: flex; align-items: center; gap: 4px; min-height: 44px; }
-.retype-tracing > span:focus { outline: none; }
 .retype-tracing > span { min-width: 0; overflow-wrap: anywhere; }
 .take-off { flex: 0 0 44px; height: 44px; padding: 0; background: none; border: none; font-family: var(--typewriter); font-size: 22px; line-height: 1; color: #8c2a20; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .take-off:disabled { opacity: 0.6; cursor: progress; }
-.take-off:focus-visible { outline: 3px solid #f0c75e; outline-offset: -4px; }
+.take-off:focus-visible { outline-offset: -4px; }
 .label-field { position: relative; }
 .label-suggestions { position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: 2; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; margin: 0; padding: 0; list-style: none; background: #efe4cc; border: 1px solid #8a6d2c; border-radius: 3px; box-shadow: 0 6px 16px rgba(0,0,0,0.35); }
 .label-suggestions > li { display: flex; align-items: center; min-height: 44px; padding: 0 10px; box-sizing: border-box; overflow-wrap: anywhere; cursor: pointer; }
@@ -244,14 +252,14 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .file-panel-rule { width: 100%; height: 1px; margin: 4px 0; border: none; background: #c9b994; }
 .typewriter { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; }
 .typewriter > div:last-child { flex: 1 1 auto; display: flex; flex-direction: column; }
-.keys { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 5px; scrollbar-width: none; }
+.keys { display: flex; gap: 6px; overflow-x: auto; padding: 4px 4px 6px; scrollbar-width: none; }
 .keys::-webkit-scrollbar { display: none; }
 .key { flex: 1 0 44px; height: 44px; padding: 0 4px; background: #2a1d14; color: var(--card); border: 2px solid #b9b09c; border-radius: 22px; box-shadow: 0 3px 0 #6b6353; font-family: var(--typewriter); font-size: 16px; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .key:hover:not(:disabled) { background: #453226; }
 .key:active:not(:disabled), .key[aria-pressed="true"] { transform: translateY(2px); box-shadow: 0 1px 0 #6b6353; }
 .key[aria-pressed="true"] { background: var(--brass); color: var(--text); }
 .key:disabled { opacity: 0.6; cursor: progress; }
-.key:focus-visible { outline: 3px solid #2d4f7c; outline-offset: 1px; }
+.key:focus-visible { outline-offset: 1px; }
 .key-bold { font-weight: 700; }
 .key-italic { font-style: italic; }
 .key-underline, .key-link { text-decoration: underline; }
@@ -262,10 +270,11 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .link-field .btn { white-space: nowrap; }
 .link-field .field { flex: 1 1 160px; width: auto; min-width: 0; }
 .typed-page.description { flex: 1 1 auto; min-height: 154px; max-height: max(220px, calc(100dvh - 520px)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; margin: 0; padding: 10px 8px; background: rgba(255,255,255,0.55); border: 1px solid #a8977a; border-radius: 3px; font-size: 16px; }
-.typed-page:focus { outline: 3px solid #f0c75e; outline-offset: 2px; }
-.typed-page ul[data-type="taskList"] > li { display: flex; align-items: flex-start; gap: 10px; }
-.typed-page ul[data-type="taskList"] > li > label { flex: 0 0 auto; }
-.typed-page ul[data-type="taskList"] > li > div { flex: 1 1 auto; min-width: 0; }
+.typed-page:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+.typed-page ul[data-type="taskList"] > li { display: flex; align-items: flex-start; min-height: 44px; }
+/* The label around the box is what a finger hits. */
+.typed-page ul[data-type="taskList"] > li > label { flex: 0 0 44px; height: 44px; display: grid; place-content: center; cursor: pointer; }
+.typed-page ul[data-type="taskList"] > li > div { flex: 1 1 auto; min-width: 0; padding: 11px 0; }
 .typed-page input[type="checkbox"] { appearance: none; -webkit-appearance: none; display: grid; place-content: center; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--text); border-radius: 2px; background: rgba(255,255,255,0.5); cursor: pointer; }
 .typed-page input[type="checkbox"]:checked::after { content: 'X'; font-size: 20px; line-height: 20px; }
 .typed-page mention-user::before { content: '@' attr(data-label); }
@@ -273,18 +282,17 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .typed-page .ProseMirror-selectednode { outline: 2px solid #2d4f7c; }
 
 /* A card under the finger: it follows a sideways drag (see useCardGestures) and springs back when let go; scrolling stays the browser's. */
-.card-front, .card-front .card-text, .card-back { touch-action: pan-y pinch-zoom; transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
-.card-front .card-text { transition: none; }
-@media (prefers-reduced-motion: reduce) { .card-front, .card-back { transition: none; } }
+.card-front, .card-front .card-text, .card-back { touch-action: pan-y pinch-zoom; }
+.motion .card-front, .motion .card-back { transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
 
 /* The File sheet, slid up over the card */
-.file-sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: calc(100dvh - var(--safe-top) - 24px); margin: 0; padding: 0; border: none; border-radius: 16px 16px 0 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: var(--card); color: var(--text); box-shadow: 0 -10px 30px rgba(0,0,0,0.5); animation: sheetIn .28s cubic-bezier(.2,.8,.2,1); }
+.file-sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: calc(100dvh - var(--safe-top) - 24px); margin: 0; padding: 0; border: none; border-radius: 16px 16px 0 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: var(--card); color: var(--text); box-shadow: 0 -10px 30px rgba(0,0,0,0.5); }
+.motion .file-sheet { animation: sheetIn .28s cubic-bezier(.2,.8,.2,1); }
 .file-sheet::backdrop { background: rgba(20,12,6,0.6); }
 .file-sheet-content { padding: 18px 18px calc(12px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 12px; font-family: var(--typewriter); font-size: 15px; line-height: 22px; }
 .file-sheet h2 { margin: 0; font-size: 15px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; }
 .btn-plain { background: transparent; box-shadow: none; border-color: #a8977a; }
 @keyframes sheetIn { from { transform: translateY(100%); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .file-sheet { animation: none; } }
 
 /* The iPhone layout: the page is the screen, the card takes the room that is left, the buttons sit within thumb reach. */
 .phone { height: 100dvh; box-sizing: border-box; overflow: hidden; gap: 12px; padding: calc(var(--safe-top) + 4px) 16px max(12px, var(--safe-bottom)); }

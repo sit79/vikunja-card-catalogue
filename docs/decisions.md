@@ -198,6 +198,15 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Checked on a real Vikunja 2.9.1** (2026-12-23), over plain HTTP with an `http` public URL: logging in through the proxy and staying logged in after a reload; and on a test card typing, priority, ticking, a pencil note, retyping, refiling, withdrawing and restoring.
 - **Smoke test:** `deploy/smoke-test/run.sh` checks the image and the example proxy over HTTP, with a stand-in for Vikunja. CI runs it; it is a third test seam, for what the app's own tests can't see.
 
+### Motion and keyboard (2026-12-23)
+
+- **Which side a card slides in from:** the left when the user goes back in the drawer (Previous, a swipe to the right, a tab further left), otherwise the right, also after filing a card and when another drawer or cabinet is opened. Going around the end of the drawer keeps the side of the button. The first card after logging in is simply there, and so is a drawer's only card.
+- **Reduce Motion** is asked in one place (`useMedia.ts`), which leaves the `motion` class off the page; the styles animate only inside that class. That covers slides, flips, the File sheet, the slips and the card springing back. A card still follows the finger. The tests load the real stylesheet and check what an element would do.
+- **The focus stays put:** controls wait while a change is saved, which takes the focus off them; the same control, or the same checklist box, gets it back unless the user has gone on. When the typewriter is put away, the focus goes to the card.
+- **A long front** can be scrolled with the keyboard: its text is a Tab stop of its own.
+- **The focus ring** is brass yellow on wood and blue ink on card stock.
+- **Touch targets** are at least 44 px, measured in Chrome in both layouts. A checklist box counts with its whole row. Links inside a text are the exception: they are as high as the text.
+
 ## Open questions
 
 - **Repeating cards and the done drawer:** Vikunja treats a repeating task refiled into the done drawer differently: it moves its dates on, leaves it not done and puts it back in the default drawer. The catalogue reads the drawers again after a refile, so it shows what Vikunja did, but the slip would still say "Refiled to Done." Decide the slip for that case when it comes up; the fake doesn't model repeating tasks yet.
