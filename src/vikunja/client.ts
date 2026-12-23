@@ -42,6 +42,7 @@ export interface VikunjaClient {
   login(credentials: LoginCredentials): Promise<void>
   /** Renews the access token from the refresh cookie. Resolves to false if there is no session. */
   refresh(): Promise<boolean>
+  /** Ends the session. If that fails, the session is still valid and the client stays logged in. */
   logout(): Promise<void>
   currentUser(): Promise<User>
   listProjects(): Promise<Project[]>
@@ -171,10 +172,12 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
     refresh,
     async logout() {
       try {
-        if (token) await call('POST', '/logout')
-      } finally {
-        token = null
+        await call('POST', '/logout')
+      } catch (error) {
+        // A session that had already ended is as good as logged out.
+        if (!(error instanceof SessionEndedError)) throw error
       }
+      token = null
     },
     currentUser: () => call<User>('GET', '/user'),
     listProjects: () => paginate<Project>('/projects'),

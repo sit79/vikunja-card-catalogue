@@ -9,7 +9,7 @@ type Session = 'starting' | 'loggedOut' | 'loggedIn'
 function Catalogue({ client, onSessionEnded, onLogout, withdrawalCabinet }: {
   client: VikunjaClient
   onSessionEnded(error: unknown): boolean
-  onLogout(): void
+  onLogout(): Promise<void>
   withdrawalCabinet: WithdrawalCabinetSetting
 }) {
   const catalogue = useCatalogue(client, onSessionEnded, withdrawalCabinet)
@@ -38,11 +38,9 @@ export function App({ withdrawalCabinet = noWithdrawalCabinet }: { withdrawalCab
   }, [client])
 
   const logout = useCallback(async () => {
-    try {
-      await client.logout()
-    } finally {
-      setSession('loggedOut')
-    }
+    // If this fails, the refresh cookie still works and the app can't remove it: the user stays logged in.
+    await client.logout()
+    setSession('loggedOut')
   }, [client])
 
   const onSessionEnded = useCallback((error: unknown) => {
