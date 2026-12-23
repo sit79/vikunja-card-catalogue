@@ -12,16 +12,18 @@ interface Props {
   onWithdraw(): void
   /** Puts the card on view in the typewriter. */
   onRetype(): void
-  /** A change is on its way to Vikunja, or the card is being retyped: the buttons wait. */
+  /** Puts a blank card in the typewriter. */
+  onTypeNew(): void
+  /** A change is on its way to Vikunja, or a card is in the typewriter: the buttons wait. */
   disabled: boolean
 }
 
 /**
  * The desktop "File this card" panel beside the card: refile to any drawer of this cabinet, then of
  * the other cabinets; withdraw to the withdrawal cabinet, or restore a withdrawn card out of it;
- * retype the card.
+ * retype the card; type a new one.
  */
-export function FilePanel({ cabinets, where, withdrawalCabinetId, onRefile, onWithdraw, onRetype, disabled }: Props) {
+export function FilePanel({ cabinets, where, withdrawalCabinetId, onRefile, onWithdraw, onRetype, onTypeNew, disabled }: Props) {
   const { groups, withdrawTo } = fileTargets(where, cabinets, withdrawalCabinetId)
   return (
     <aside className="file-panel" aria-labelledby="file-panel-title">
@@ -38,7 +40,26 @@ export function FilePanel({ cabinets, where, withdrawalCabinetId, onRefile, onWi
       <button type="button" className="btn" disabled={disabled} onClick={onRetype}>
         Retype title & description
       </button>
+      <TypeNewCard onTypeNew={onTypeNew} disabled={disabled} />
     </aside>
+  )
+}
+
+/** What an empty drawer has instead of the File this card panel: there is no card to file, only a new one to type. */
+export function NewCardPanel({ onTypeNew, disabled }: Pick<Props, 'onTypeNew' | 'disabled'>) {
+  return (
+    <aside className="file-panel" aria-labelledby="file-panel-title">
+      <h2 id="file-panel-title">File a card</h2>
+      <TypeNewCard onTypeNew={onTypeNew} disabled={disabled} />
+    </aside>
+  )
+}
+
+function TypeNewCard({ onTypeNew, disabled }: Pick<Props, 'onTypeNew' | 'disabled'>) {
+  return (
+    <button type="button" className="btn" disabled={disabled} onClick={onTypeNew}>
+      Type a new card
+    </button>
   )
 }
 

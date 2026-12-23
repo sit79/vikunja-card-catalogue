@@ -4,11 +4,11 @@ import { useRef, useState } from 'react'
 import { CardBack, NO_DRAFT, type PencilNoteDraft } from './CardBack'
 import { CardFront, EmptyCard } from './CardFront'
 import { CardTabs } from './CardTabs'
-import { FilePanel } from './FilePanel'
+import { FilePanel, NewCardPanel } from './FilePanel'
 import { RetypeCard } from './RetypeCard'
 
-/** What is in the typewriter: the card on view (the Retype view), one of its pencil notes, or nothing. */
-type InTypewriter = 'card' | PencilNote | null
+/** What is in the typewriter: the card on view (the Retype view), a new card, one of the card's pencil notes, or nothing. */
+type InTypewriter = 'card' | 'new card' | PencilNote | null
 
 interface Props {
   catalogue: Catalogue
@@ -105,6 +105,11 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
   }
   // Pencil notes being typed, by card: kept here so that turning the card doesn't lose one.
   const [drafts, setDrafts] = useState<Record<number, PencilNoteDraft>>({})
+  /** Puts the card on view or a new one in the typewriter. Saved or cancelled, the card on view is front up. */
+  const putInTypewriter = (what: 'card' | 'new card') => {
+    setTurnedId(null)
+    onTypewriter(what)
+  }
   const tap = useTapToTurn(() => !typing && turn())
   if (!state.drawers) return <p className="status" role="status">Opening the cabinet…</p>
   return (
@@ -132,7 +137,17 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
               <div className={card && turningId === card.id ? 'card-stack turning' : 'card-stack'} onAnimationEnd={() => setTurningId(null)} {...tap}>
                 <div className="card-behind card-behind-2" aria-hidden="true" />
                 <div className="card-behind card-behind-1" aria-hidden="true" />
-                {card && inTypewriter === 'card' ? (
+                {inTypewriter === 'new card' ? (
+                  <RetypeCard
+                    key="new"
+                    card={null}
+                    loadAttachment={catalogue.loadAttachment}
+                    loadLabels={catalogue.loadLabels}
+                    onSave={catalogue.typeNewCard}
+                    onClose={() => onTypewriter(null)}
+                    saving={state.saving}
+                  />
+                ) : card && inTypewriter === 'card' ? (
                   <RetypeCard
                     key={card.id}
                     card={card}
@@ -152,7 +167,7 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
                     onDraft={(draft) => setDrafts((all) => ({ ...all, [card.id]: draft }))}
                     onAdd={catalogue.addPencilNote}
                     onToggleCrossedOut={catalogue.toggleCrossedOut}
-                    editing={inTypewriter === 'card' ? null : inTypewriter}
+                    editing={typeof inTypewriter === 'string' ? null : inTypewriter}
                     onEditing={onTypewriter}
                     onSaveEdited={catalogue.editPencilNote}
                     saves={state.pencilNoteSaves}
@@ -179,6 +194,7 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
                 </div>
               )}
             </div>
+            {!card && <NewCardPanel onTypeNew={() => putInTypewriter('new card')} disabled={state.saving || typing} />}
             {card && state.cabinet && (
               <FilePanel
                 cabinets={filingCabinets(state)}
@@ -186,11 +202,8 @@ function OpenCabinet({ state, catalogue, inTypewriter, onTypewriter }: {
                 withdrawalCabinetId={state.withdrawalCabinetId}
                 onRefile={catalogue.refile}
                 onWithdraw={catalogue.withdraw}
-                onRetype={() => {
-                  // Saved or cancelled, the card comes back front up.
-                  setTurnedId(null)
-                  onTypewriter('card')
-                }}
+                onRetype={() => putInTypewriter('card')}
+                onTypeNew={() => putInTypewriter('new card')}
                 disabled={state.saving || typing}
               />
             )}

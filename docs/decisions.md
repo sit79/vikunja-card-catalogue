@@ -172,6 +172,13 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Order of the calls:** the card is read again and checked; then the label is created if it is new, the old one taken off, the new one put on; the title and description go last. If a later call fails, the slip says what was and wasn't done ("“Home” taken off, but “Garden” not put on: …"), a new label that was created included, the view stays open and Save card does only what is left.
 - **Labels changed elsewhere aren't overwritten:** if the card's labels are no longer the ones the catalogue read, a label change is refused like any other change made meanwhile. A change of only the title or description goes through.
 
+### Typing a new card (2026-12-23)
+
+- **Where:** the button is in the File panel of every cabinet, the withdrawal cabinet included. An empty drawer has no card to file, so its panel ("File a card") holds only this button. After saving, the drawer the card is in opens with the new card on view, front up; Cancel goes back to the card that was on view.
+- **Order of the calls:** the label is looked up, and created if it is new; then the card is created with its title and description; the drawers are read to see where Vikunja put it, because the reply doesn't say; it is refiled to the default drawer if it isn't there; the label is put on; and the drawers are read again if anything changed after the first read. A label that can't be had therefore stops everything before a card exists.
+- **The default drawer** is the one Vikunja had when the page was loaded. If it is changed in Vikunja meanwhile, a new card still goes to the old one until the page is reloaded.
+- **Once the card exists, the view closes,** whatever fails afterwards, so that Save card can't make the same card twice. The slip names what is missing ("Card #12 typed and filed in Inbox, but “Garden” not put on: …"). If the card itself is refused, what was typed stays; a new label created for it is named in the slip and used when it is saved again.
+
 ## Open questions
 
 - **Repeating cards and the done drawer:** Vikunja treats a repeating task refiled into the done drawer differently: it moves its dates on, leaves it not done and puts it back in the default drawer. The catalogue reads the drawers again after a refile, so it shows what Vikunja did, but the slip would still say "Refiled to Done." Decide the slip for that case when it comes up; the fake doesn't model repeating tasks yet.

@@ -3,7 +3,8 @@ import { labelSuggestions, type TypedLabel } from '../catalogue/mapping'
 import type { Card, CardLabel } from '../catalogue/types'
 
 interface Props {
-  card: Card
+  /** The card as it is; null for a new one. */
+  card: Card | null
   /** The label as typed so far; saved only with the card. */
   label: TypedLabel | null
   onChange(label: TypedLabel | null): void
@@ -36,7 +37,7 @@ export function TracingsLine({ card, label, onChange, loadLabels, saving }: Prop
       <span id={headingId} className="retype-label">
         Tracings
       </span>
-      {card.labels.length > 1 ? (
+      {card && card.labels.length > 1 ? (
         <>
           <p>{card.tracings}</p>
           <p className="retype-hint">This card has several labels; edit them in Vikunja.</p>
