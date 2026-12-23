@@ -8,11 +8,9 @@ import { FilePanel, FilingActions, TypeNewCard } from './FilePanel'
 import { FileSheet } from './FileSheet'
 import { RetypeCard } from './RetypeCard'
 import type { Direction } from './useCardGestures'
+import { useCardMotion } from './useCardMotion'
 import { useKeepFocus } from './useKeepFocus'
 import { usePhone, useReducedMotion } from './useMedia'
-
-/** How the card on view is moving: being turned over, or sliding in from a side. The names are classes in the styles. */
-type Motion = 'turning' | 'from-right' | 'from-left' | null
 
 /** What is in the typewriter: the card on view (the Retype view), a new card, one of the card's pencil notes, or nothing. */
 type InTypewriter = 'card' | 'new card' | PencilNote | null
@@ -81,38 +79,25 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter }: {
   const turned = card !== null && turnedId === card.id
   // Forgotten once it is left, so that it is front up too when the user comes back to it.
   if (turnedId !== null && !turned) setTurnedId(null)
-  const [motion, setMotion] = useState<Motion>(null)
+  const motion = useCardMotion(drawer, card)
   const turn = () => {
     setTurnedId(turned ? null : (card?.id ?? null))
-    setMotion('turning')
+    motion.turning()
   }
-  // The side the next card to come on view slides in from: the right, unless the user goes back in the drawer.
-  const [side, setSide] = useState<'from-right' | 'from-left'>('from-right')
-  // What lies on the desk: a card, or an empty drawer's card. When something else does, it slides in; the first is simply there.
-  const onDesk = card ? `card ${card.id}` : drawer ? `drawer ${drawer.id}` : null
-  const [wasOnDesk, setWasOnDesk] = useState(onDesk)
-  if (onDesk && onDesk !== wasOnDesk) {
-    setWasOnDesk(onDesk)
-    setMotion(side)
-    setSide('from-right')
+  const previous = () => {
+    motion.goingBack()
+    catalogue.previous()
   }
-  const goBack = (go: () => void) => {
-    // A drawer's only card stays where it is, so it must not decide the side for whatever comes next.
-    if (drawer && drawer.cards.length > 1) setSide('from-left')
-    go()
-  }
-  const previous = () => goBack(catalogue.previous)
   const pick = (cardId: number) => {
-    const isBefore = drawer !== null && drawer.cards.findIndex((c) => c.id === cardId) < position
-    if (isBefore) goBack(() => catalogue.goTo(cardId))
-    else catalogue.goTo(cardId)
+    if (drawer && drawer.cards.findIndex((c) => c.id === cardId) < position) motion.goingBack()
+    catalogue.goTo(cardId)
   }
   // Pencil notes being typed, by card: kept here so that turning the card doesn't lose one.
   const [drafts, setDrafts] = useState<Record<number, PencilNoteDraft>>({})
   /** Puts the card on view or a new one in the typewriter. Saved or cancelled, the card on view is front up. */
   const putInTypewriter = (what: 'card' | 'new card') => {
     setTurnedId(null)
-    setMotion(null)
+    motion.stop()
     onTypewriter(what)
   }
   const swipe = (direction: Direction) => (direction === 1 ? catalogue.next() : previous())
@@ -165,7 +150,7 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter }: {
           <CardTabs cards={drawer.cards} current={card?.id ?? null} onPick={pick} disabled={typing} />
           <div className="desk">
             <div className="card-column">
-              <div className={motion ? `card-stack ${motion}` : 'card-stack'} onAnimationEnd={() => setMotion(null)}>
+              <div className={motion.moving ? `card-stack ${motion.moving}` : 'card-stack'} onAnimationEnd={motion.stop}>
                 <div className="card-behind card-behind-2" aria-hidden="true" />
                 <div className="card-behind card-behind-1" aria-hidden="true" />
                 {inTypewriter === 'new card' ? (

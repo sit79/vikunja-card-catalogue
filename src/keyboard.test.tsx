@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
@@ -50,7 +50,11 @@ beforeEach(() => {
             description: `<p>See <a href="https://example.com">the guide</a>.</p><ul data-type="taskList">${item('Sand them')}${item('Oil them')}</ul>`,
             comments: [{ comment: '<p>linseed oil</p>', created: '2026-05-01T12:00:00Z' }],
           },
-          'Sort the old cables.',
+          {
+            title: 'Sort the old cables.',
+            description: `<ul data-type="taskList">${item('Mini-USB')}</ul>`,
+            comments: Array.from({ length: 10 }, (_, i) => ({ comment: `<p>pencil note ${i + 1}</p>`, created: `2026-05-${10 + i}T12:00:00Z` })),
+          },
         ],
       },
       { title: 'Doing', tasks: [] },
@@ -109,16 +113,47 @@ describe('the focus stays where the user is working', () => {
     expect(button('Next card')).toHaveFocus()
   })
 
-  test.each([
-    ['Cancel', '1'],
-    ['Save card', '1'],
-  ])('retyping ends with %s: the focus goes to the card', async (end, number) => {
+  test('and never on another card’s box, if the card was swiped away meanwhile', async () => {
+    const user = await openCatalogue()
+    fake.delay('PATCH', /^\/tasks\//)
+    await press(user, () => box('Sand them'), ' ')
+    const finger = { pointerId: 1, pointerType: 'touch', isPrimary: true, clientY: 300 }
+    fireEvent.pointerDown(card(), { ...finger, clientX: 300 })
+    fireEvent.pointerMove(card(), { ...finger, clientX: 200 })
+    fireEvent.pointerUp(card(), { ...finger, clientX: 200 })
+    expect(card()).toHaveAccessibleName('Card #2')
+    fake.release()
+    expect(await screen.findByText(/^Ticked/)).toBeInTheDocument()
+    expect(box('Mini-USB')).not.toHaveFocus()
+  })
+
+  test('filing a drawer’s last card: on the empty drawer’s card', async () => {
+    const user = await openCatalogue()
+    await press(user, () => button('Doing'))
+    await screen.findByText('Refiled to Doing.')
+    await waitFor(() => expect(button('Doing')).toHaveFocus())
+    await user.keyboard('{Enter}')
+    expect((await screen.findByText('This drawer is empty.')).parentElement).toHaveFocus()
+  })
+
+  test('at the last continuation card: on the button that turns back', async () => {
+    const user = await openCatalogue()
+    await press(user, () => button('Next card'))
+    await press(user, () => button('Turn over'))
+    await screen.findByText('pencil note 10')
+    await tabTo(user, () => button('Next continuation card'))
+    for (let i = 0; i < 10 && !(button('Next continuation card') as HTMLButtonElement).disabled; i++) await user.keyboard('{Enter}')
+    expect(button('Next continuation card')).toBeDisabled()
+    expect(button('Previous continuation card')).toHaveFocus()
+  })
+
+  test.each(['Cancel', 'Save card'])('retyping ends with %s: the focus goes to the card', async (end) => {
     const user = await openCatalogue()
     await press(user, () => button('Retype title & description'))
     expect(screen.getByLabelText('Title')).toHaveFocus()
     await user.keyboard('!')
     await press(user, () => button(end))
-    await waitFor(() => expect(card()).toHaveAccessibleName(`Card #${number}`))
+    await waitFor(() => expect(card()).toHaveAccessibleName('Card #1'))
     expect(card()).toHaveFocus()
   })
 

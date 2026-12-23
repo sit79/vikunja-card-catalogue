@@ -65,7 +65,7 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .where { margin: 0; font-size: 15px; color: #d9cbb0; }
 .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .cabinet-switch { display: flex; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.4); }
-.seg { min-height: 44px; padding: 0 22px; background: #2a1d14; color: #e8dcc4; border: 1px solid var(--brass-edge); font-family: var(--interface); font-size: 15px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.seg { min-width: 44px; min-height: 44px; padding: 0 22px; background: #2a1d14; color: #e8dcc4; border: 1px solid var(--brass-edge); font-family: var(--interface); font-size: 15px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .seg-current { background: var(--brass); color: var(--text); }
 
 /* Card tabs: one row along the drawer edge that scrolls sideways */
@@ -316,6 +316,8 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .phone .typed-page.description { min-height: 110px; }
 /* From 16px an iPhone doesn't zoom in on a field that gets the focus. */
 .phone .priority-select { font-size: 16px; }
+/* The card gets the focus when the typewriter is put away; under a finger that needs no ring. */
+.phone .card-face:focus-visible { outline: none; }
 .phone .card-front { -webkit-user-select: none; user-select: none; }
 .bottom-bar { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) 52px; gap: 8px; }
 .bottom-bar .btn { min-height: 52px; padding: 0 6px; }

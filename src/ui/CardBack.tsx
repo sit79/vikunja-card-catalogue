@@ -95,10 +95,16 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, onTap, onSwipe
   }
   const gestures = useCardGestures({ onTap: () => onTap(), onSwipe: swipe })
 
-  // Each continuation card opens at its top, however far the one before was scrolled.
   const face = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
-    if (face.current) face.current.scrollTop = 0
+    if (!face.current) return
+    // Each continuation card opens at its top, however far the one before was scrolled.
+    face.current.scrollTop = 0
+    // At either end the button just pressed stops working and would lose the focus; the one that turns back takes it.
+    const pressed = document.activeElement
+    if (pressed?.matches('.continuation-nav button:disabled') && face.current.contains(pressed)) {
+      face.current.querySelector<HTMLElement>('.continuation-nav button:enabled')?.focus({ preventScroll: true })
+    }
   }, [onTop])
 
   // After a save, the pencil notes on screen are out of date until they are read again.
