@@ -1,11 +1,11 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { continuationCards, failureReason, formatStampDate, isCrossedOut, isLongPencilNote, replyQuote, typedPencilNote } from '../catalogue/mapping'
 import type { LoadAttachment } from '../catalogue/store'
 import type { Card, PencilNote } from '../catalogue/types'
 import { Description } from './Description'
 import { EditPencilNote } from './EditPencilNote'
-import { useCardGestures } from './useCardGestures'
+import { useCardGestures, type Direction } from './useCardGestures'
 
 interface Props {
   card: Card
@@ -13,8 +13,8 @@ interface Props {
   loadAttachment: LoadAttachment
   /** Turns the card over. */
   onTap(): void
-  /** Goes to the next card (1) or the previous one (-1). */
-  onSwipe(direction: 1 | -1): void
+  /** Goes to the next or previous card. */
+  onSwipe(direction: Direction): void
   draft: PencilNoteDraft
   onDraft(draft: PencilNoteDraft): void
   /** Adds a pencil note, as HTML; resolves to whether Vikunja took it. */
@@ -87,12 +87,18 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, onTap, onSwipe
   // An edited pencil note can need fewer continuation cards than before.
   const onTop = Math.min(turnedTo, cards.length - 1)
   /** Turns to the next or previous continuation card; where there is none, goes to the next or previous card. */
-  function swipe(direction: 1 | -1) {
+  function swipe(direction: Direction) {
     const turnTo = onTop + direction
     if (turnTo in cards) setTurnedTo(turnTo)
     else onSwipe(direction)
   }
-  const gestures = useCardGestures({ onTap, onSwipe: swipe })
+  const gestures = useCardGestures({ onTap: () => onTap(), onSwipe: swipe })
+
+  // Each continuation card opens at its top, however far the one before was scrolled.
+  const face = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (face.current) face.current.scrollTop = 0
+  }, [onTop])
 
   // Drawn from here, so that the back is still at the same continuation card afterwards.
   if (editing) {
@@ -105,7 +111,7 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, onTap, onSwipe
   const isBack = onTop === 0
 
   return (
-    <article className="card-face card-back ruled" aria-label={`Card #${card.number}, back`} {...gestures}>
+    <article ref={face} className="card-face card-back ruled" aria-label={`Card #${card.number}, back`} {...gestures}>
       <h2 className="back-title">Card #{card.number}</h2>
       {isBack && (
         <ul className="date-stamps" aria-label="Date stamps">

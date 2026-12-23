@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
 import { logIn as logInAsAda } from './test/logIn'
-import { onPhone, resetMedia } from './test/media'
+import { onItsSide, onPhone, resetMedia } from './test/media'
 
 const card = () => screen.getByRole('article')
 const drawers = () => within(screen.getByRole('navigation', { name: 'Drawers' }))
@@ -31,7 +31,10 @@ beforeEach(() => {
             title: 'Oil the cutting boards.',
             description: '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Sand them first</p></div></li></ul>',
           },
-          { title: 'Sort the old cables.' },
+          {
+            title: 'Sort the old cables.',
+            comments: [{ comment: '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Mini-USB</p></div></li></ul>', created: '2026-05-01T12:00:00Z' }],
+          },
           { title: 'Repot the monstera.', comments: Array.from({ length: 10 }, (_, i) => ({ comment: `<p>pencil note ${i + 1}</p>`, created: `2026-05-${10 + i}T12:00:00Z` })) },
         ],
       },
@@ -99,6 +102,7 @@ describe('the File sheet', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(await screen.findByText('Refiled to Doing.')).toBeInTheDocument()
+    expect(fake.task('Oil the cutting boards.').bucket_id).toBe(fake.buckets.find((b) => b.title === 'Doing')!.id)
     expect(card()).toHaveAccessibleName('Card #2')
   })
 
@@ -109,6 +113,7 @@ describe('the File sheet', () => {
     await user.click(sheet().getByRole('button', { name: 'Withdraw to “Dropped”' }))
 
     expect(await screen.findByText('Withdrawn to Dropped.')).toBeInTheDocument()
+    expect(fake.task('Oil the cutting boards.').project_id).toBe(fake.projects.find((p) => p.title === 'Dropped')!.id)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
@@ -124,6 +129,17 @@ describe('the File sheet', () => {
 
     await user.click(button('Cancel'))
     expect(button('File…')).toBeEnabled()
+  })
+
+  test('turning the phone on its side puts it away for good', async () => {
+    const user = await openCatalogue()
+    await user.click(button('File…'))
+
+    act(onItsSide)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    act(onPhone)
+    expect(button('File…')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   test('in an empty drawer it offers only to type a new card', async () => {
@@ -232,6 +248,7 @@ describe('swiping', () => {
     await user.pointer({ keys: '[TouchA]', target: within(card()).getByText('Sand them first') })
 
     expect(await screen.findByRole('checkbox', { checked: true })).toBeInTheDocument()
+    expect(fake.task('Oil the cutting boards.').description).toContain('data-checked="true"')
     expect(card()).toHaveAccessibleName('Card #1')
   })
 
@@ -269,6 +286,27 @@ describe('swiping on the back', () => {
     await swipe(user, card(), -90)
     await swipe(user, card(), -90)
     expect(card()).toHaveAccessibleName('Card #1')
+  })
+
+  test('a continuation card opens at its top, however far the one before was scrolled', async () => {
+    const user = await openCatalogue()
+    await user.click(button('Previous card'))
+    await user.click(button('Turn over'))
+    await screen.findByText('Card 1 of 2')
+    card().scrollTop = 120
+
+    await swipe(user, card(), -90)
+    expect(screen.getByText('Card 2 of 2')).toBeInTheDocument()
+    expect(card().scrollTop).toBe(0)
+  })
+
+  test('a tap on a checklist in a pencil note turns the card: there it can’t be ticked', async () => {
+    const user = await openCatalogue()
+    await user.click(button('Next card'))
+    await user.click(button('Turn over'))
+
+    await user.pointer({ keys: '[TouchA]', target: await screen.findByText('Mini-USB') })
+    expect(card()).toHaveAccessibleName('Card #2')
   })
 
   test('a back without continuation cards goes to the next card', async () => {

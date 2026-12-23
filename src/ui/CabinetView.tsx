@@ -7,6 +7,7 @@ import { CardTabs } from './CardTabs'
 import { FilePanel, FilingActions, TypeNewCard } from './FilePanel'
 import { FileSheet } from './FileSheet'
 import { RetypeCard } from './RetypeCard'
+import type { Direction } from './useCardGestures'
 import { usePhone } from './usePhone'
 
 /** What is in the typewriter: the card on view (the Retype view), a new card, one of the card's pencil notes, or nothing. */
@@ -89,25 +90,27 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter }: {
     setTurnedId(null)
     onTypewriter(what)
   }
-  const swipe = (direction: 1 | -1) => (direction === 1 ? catalogue.next() : catalogue.previous())
+  const swipe = (direction: Direction) => (direction === 1 ? catalogue.next() : catalogue.previous())
   const [sheetOpen, setSheetOpen] = useState(false)
+  // Turned on its side, a phone has no File sheet; it doesn't come back by itself either.
+  if (sheetOpen && !phone) setSheetOpen(false)
   if (!state.drawers) return <p className="status" role="status">Opening the cabinet…</p>
 
-  /** Does a filing action and puts the File sheet away, if it is open. */
-  const file = <Args extends unknown[]>(action: (...args: Args) => void) => (...args: Args) => {
+  /** The filing action, also putting the File sheet away if it is open. */
+  const closingSheet = <Args extends unknown[]>(action: (...args: Args) => void) => (...args: Args) => {
     setSheetOpen(false)
     action(...args)
   }
   const waiting = state.saving || typing
-  const typeNew = file(() => putInTypewriter('new card'))
+  const typeNew = closingSheet(() => putInTypewriter('new card'))
   const filingActions = card && drawer && state.cabinet ? (
     <FilingActions
       cabinets={filingCabinets(state)}
       where={{ cabinetId: state.cabinet.id, drawerId: drawer.id }}
       withdrawalCabinetId={state.withdrawalCabinetId}
-      onRefile={file(catalogue.refile)}
-      onWithdraw={file(catalogue.withdraw)}
-      onRetype={file(() => putInTypewriter('card'))}
+      onRefile={closingSheet(catalogue.refile)}
+      onWithdraw={closingSheet(catalogue.withdraw)}
+      onRetype={closingSheet(() => putInTypewriter('card'))}
       retypeLabel={phone ? 'Retype card' : 'Retype title & description'}
       onTypeNew={typeNew}
       disabled={waiting}

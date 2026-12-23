@@ -1,5 +1,4 @@
 import { useRef } from 'react'
-import { TASK_ITEM } from '../catalogue/mapping'
 
 /** A finger put down on these is theirs: it never swipes the card or turns it over. */
 const CONTROLS = 'a, button, input, select, option, textarea, label, summary, [role="button"]'
@@ -19,10 +18,13 @@ interface Drag {
   going: 'nowhere yet' | 'sideways' | 'up or down'
 }
 
+/** Where a swipe goes: 1 to the next card (the finger went left), -1 to the previous one. */
+export type Direction = 1 | -1
+
 interface Gestures {
-  onTap(): void
-  /** The card was swiped away: 1 to the next one (to the left), -1 to the previous one. */
-  onSwipe(direction: 1 | -1): void
+  /** The card was tapped, on this part of it. */
+  onTap(target: Element): void
+  onSwipe(direction: Direction): void
 }
 
 /**
@@ -50,31 +52,30 @@ export function useCardGestures({ onTap, onSwipe }: Gestures) {
       drag.current = { pointerId: event.pointerId, card: event.currentTarget, x: event.clientX, y: event.clientY, going: 'nowhere yet' }
     },
     onPointerMove(event: React.PointerEvent<HTMLElement>) {
-      const now = drag.current
-      if (now?.pointerId !== event.pointerId) return
-      const dx = event.clientX - now.x
-      const dy = event.clientY - now.y
-      if (now.going === 'nowhere yet') {
+      const current = drag.current
+      if (current?.pointerId !== event.pointerId) return
+      const dx = event.clientX - current.x
+      const dy = event.clientY - current.y
+      if (current.going === 'nowhere yet') {
         if (Math.max(Math.abs(dx), Math.abs(dy)) < TAP_SLOP) return
-        now.going = Math.abs(dx) > Math.abs(dy) ? 'sideways' : 'up or down'
+        current.going = Math.abs(dx) > Math.abs(dy) ? 'sideways' : 'up or down'
         // The card keeps the finger even if what is under it is redrawn meanwhile. (jsdom has no pointer capture.)
-        if (now.going === 'sideways') now.card.setPointerCapture?.(event.pointerId)
+        if (current.going === 'sideways') current.card.setPointerCapture?.(event.pointerId)
       }
-      if (now.going !== 'sideways') return
+      if (current.going !== 'sideways') return
       // Set straight on the card: drawing the cabinet again for every move would lag behind the finger.
-      now.card.style.transition = 'none'
-      now.card.style.transform = `translateX(${dx}px) rotate(${dx / DRAG_PER_DEGREE}deg)`
+      current.card.style.transition = 'none'
+      current.card.style.transform = `translateX(${dx}px) rotate(${dx / DRAG_PER_DEGREE}deg)`
     },
     onPointerUp(event: React.PointerEvent<HTMLElement>) {
-      const now = drag.current
-      if (now?.pointerId !== event.pointerId) return
+      const current = drag.current
+      if (current?.pointerId !== event.pointerId) return
       letGo()
-      const dx = event.clientX - now.x
-      if (now.going === 'sideways') {
+      const dx = event.clientX - current.x
+      if (current.going === 'sideways') {
         if (Math.abs(dx) > SWIPE_DISTANCE) onSwipe(dx < 0 ? 1 : -1)
-      } else if (now.going === 'nowhere yet' && !(event.target as Element).closest(TASK_ITEM)) {
-        // A tap on a checklist item's text ticks it.
-        onTap()
+      } else if (current.going === 'nowhere yet') {
+        onTap(event.target as Element)
       }
     },
     onPointerCancel: letGo,

@@ -31,6 +31,7 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 
 .page { max-width: 1040px; margin: 0 auto; padding: max(40px, var(--safe-top)) max(24px, var(--safe-right)) max(48px, var(--safe-bottom)) max(24px, var(--safe-left)); display: flex; flex-direction: column; gap: 22px; }
 .status { margin: 0; padding: calc(40px + var(--safe-top)) 24px 40px; text-align: center; font-size: 15px; color: #d9cbb0; }
+.page .status { padding-top: 40px; }
 
 .btn { min-height: 44px; padding: 0 16px; background: #e9dcb8; color: var(--text); border: 1px solid #8a6d2c; border-radius: 6px; font-family: var(--interface); font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 0 #8a6d2c; -webkit-tap-highlight-color: transparent; }
 .btn:hover { background: #f6eed8; }
@@ -172,6 +173,7 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .login-card .btn { margin-top: 14px; align-self: flex-start; }
 .login-message { color: #8c2a20; margin-top: 6px; }
 
+/* Any narrow window, a phone included; the iPhone layout (.phone, below) overrides what it does differently. */
 @media (max-width: 600px) {
   .page { padding: max(16px, var(--safe-top)) 12px max(24px, var(--safe-bottom)); gap: 14px; }
   .drawers { gap: 6px; }
@@ -304,6 +306,8 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .phone .card-face { flex: 1 1 auto; min-height: 0; max-height: none; }
 /* Low enough that Cancel and Save card fit under it; it takes whatever room is left. */
 .phone .typed-page.description { min-height: 110px; }
+/* From 16px an iPhone doesn't zoom in on a field that gets the focus. */
+.phone .priority-select { font-size: 16px; }
 .phone .card-front { -webkit-user-select: none; user-select: none; }
 .bottom-bar { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) 52px; gap: 8px; }
 .bottom-bar .btn { min-height: 52px; padding: 0 6px; }

@@ -185,9 +185,10 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Header:** the "Inbox drawer · Card 1 of 3" line is left out, as in the design; it is only read out by a screen reader. Log out stays, smaller.
 - **Swiping** works with a finger in both layouts, like the tap that turns the card; the mouse does neither. The first 10 pt decide whether the finger swipes or scrolls. A second finger ends the swipe.
 - **On the back** a swipe turns the continuation cards; past the last or first one it goes to the next or previous card.
-- **Checklist items:** a tap on an item's text only ticks it and doesn't turn the card; a drag that starts there swipes.
+- **Checklist items:** a tap on an item's text on the front only ticks it and doesn't turn the card; a drag that starts there swipes. In pencil notes, where checklists are read-only, it turns the card.
+- **Text on the front can't be selected** in the iPhone layout, so that a drag never selects it.
 - **Home screen:** the manifest is `public/manifest.webmanifest`; the PNG icons are drawn from `public/icon.svg`. There is no service worker. The app expects to be served at the root of its address.
-- **Still to check on a real iPhone** once deployed: the safe areas, and the layout while the on-screen keyboard is open (see issue #15). Both were only tried in an emulated one.
+- **Still to check on a real iPhone** once deployed: the safe areas, and the layout while the on-screen keyboard is open (see issue #15), and that a long press to select text on the back doesn't turn the card. The first two were only tried in an emulated one.
 
 ## Open questions
 
