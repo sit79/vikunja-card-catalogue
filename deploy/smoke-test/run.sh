@@ -9,14 +9,14 @@
 set -eu
 
 base=$1
-config=$2/catalogue-config.json
+config_file=$2/catalogue-config.json
 failures=0
 
-if [ -e "$config" ]; then
-  echo "$config already exists; the smoke test needs an empty folder" >&2
+if [ -e "$config_file" ]; then
+  echo "$config_file already exists; the smoke test needs an empty folder" >&2
   exit 2
 fi
-trap 'rm -f "$config"' EXIT
+trap 'rm -f "$config_file"' EXIT
 
 # check <what should hold> <expected text> <actual text>: passes if the actual text contains the expected.
 check() {
@@ -54,9 +54,9 @@ check 'the refresh cookie comes back as Vikunja set it' \
   "$(headers -X POST "$base/api/v2/user/token/refresh")"
 check 'only /api/v2 goes to Vikunja' '404' "$(status "$base/api/v1/info")"
 
-check 'without a configuration there is none, not even one left in the build' '404' "$(status "$base/catalogue-config.json")"
-echo '{"withdrawalCabinets": {"ada": 2}}' > "$config"
-chmod 644 "$config"
+check 'without a configuration there is none' '404' "$(status "$base/catalogue-config.json")"
+echo '{"withdrawalCabinets": {"ada": 2}}' > "$config_file"
+chmod 644 "$config_file"
 check 'a configuration is served without a rebuild or restart' '{"withdrawalCabinets": {"ada": 2}}' "$(get "$base/catalogue-config.json")"
 
 [ "$failures" -eq 0 ] || { echo "$failures failed"; exit 1; }

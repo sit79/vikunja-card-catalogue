@@ -50,21 +50,31 @@ The image holds the built app and a small web server for it on port 8080. It ser
 
 ```sh
 mkdir -p deploy/config
-VIKUNJA_UPSTREAM=host.docker.internal:3456 docker compose -f deploy/compose.example.yml up -d --build
+echo 'VIKUNJA_UPSTREAM=host.docker.internal:3456' > deploy/.env
+docker compose -f deploy/compose.example.yml up -d --build
 ```
 
 Then open `http://localhost:8080` and log in with your Vikunja account.
 
+Settings go in `deploy/.env` (gitignored):
+
 | Variable | What it is |
 | --- | --- |
-| `VIKUNJA_UPSTREAM` | Host and port where the proxy reaches Vikunja. `host.docker.internal:3456` is a port published on the same machine; if the proxy shares a Docker network with Vikunja, use its container name, e.g. `vikunja:3456`. Not `localhost`: inside the proxy's container that is the container itself. |
+| `VIKUNJA_UPSTREAM` | Host and port where the proxy reaches Vikunja. `host.docker.internal:3456` is a port published on the same machine (on Linux not one published only on `127.0.0.1`); if the proxy shares a Docker network with Vikunja, use its container name, e.g. `vikunja:3456`. Not `localhost`: inside the proxy's container that is the container itself. |
 | `CATALOGUE_PORT` | The port to open the catalogue on (default 8080). |
 
-Already have a reverse proxy? Build only the image with `docker build -t vikunja-card-catalogue .`, run it, and take over the two rules from [`deploy/Caddyfile.example`](deploy/Caddyfile.example): `/api/v2/*` goes to Vikunja, everything else to the catalogue.
+Already have a reverse proxy? Then run only the image:
+
+```sh
+docker build -t vikunja-card-catalogue .
+docker run -d --name catalogue --restart unless-stopped -p 8081:8080 -v "$PWD/deploy/config:/etc/catalogue:ro" vikunja-card-catalogue
+```
+
+and take over the two rules from [`deploy/Caddyfile.example`](deploy/Caddyfile.example): `/api/v2/*` goes to Vikunja, everything else to the catalogue.
 
 **HTTP or HTTPS.** Vikunja marks its login cookie as HTTPS-only when its own `service.publicurl` starts with `https`. If you then open the catalogue over plain HTTP, you can log in but have to log in again after every reload. So with an `https` public URL, serve the catalogue over HTTPS too. That URL should also have no path (`https://example.com/`, not `https://example.com/vikunja/`): Vikunja puts the path into the cookie, and the browser then doesn't send it to the catalogue's `/api/v2`.
 
-**Updating:** `git pull`, then the same `docker compose … up -d --build` command again.
+**Updating:** `git pull`, then `docker compose -f deploy/compose.example.yml up -d --build --force-recreate`. Without `--force-recreate` the proxy would keep running with its old configuration.
 
 ## Withdrawal cabinet
 

@@ -9,10 +9,11 @@ RUN npm ci
 COPY tsconfig.json vite.config.ts index.html ./
 COPY public ./public
 COPY src ./src
-RUN npm run build
+# The web server doesn't run as root, so everyone has to be able to read the files.
+RUN npm run build && chmod -R a+rX dist
 
 FROM caddy:2.11-alpine
-COPY deploy/static.Caddyfile /etc/caddy/Caddyfile
+COPY --chmod=644 deploy/static.Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/dist /srv
 # Mount a folder with catalogue-config.json here; without one there is no withdrawal cabinet.
 RUN mkdir /etc/catalogue

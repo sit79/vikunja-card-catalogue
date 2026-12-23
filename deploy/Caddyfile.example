@@ -1,14 +1,13 @@
 # Example reverse proxy: the catalogue and Vikunja's API on one address, which the login needs.
 #
-# CATALOGUE_ADDRESS   the address to answer on; by default every name, plain HTTP on port 80
-# VIKUNJA_UPSTREAM    Vikunja as this proxy reaches it, host:port
-# CATALOGUE_UPSTREAM  the catalogue's container, host:port
+# VIKUNJA_UPSTREAM is Vikunja as this proxy reaches it, host:port. ":80" answers to every name over
+# plain HTTP; with a domain name there instead, Caddy serves HTTPS.
 
-{$CATALOGUE_ADDRESS::80} {
+:80 {
 	handle /api/v2/* {
-		reverse_proxy {$VIKUNJA_UPSTREAM:vikunja:3456}
+		reverse_proxy {$VIKUNJA_UPSTREAM}
 	}
 	handle {
-		reverse_proxy {$CATALOGUE_UPSTREAM:catalogue:8080}
+		reverse_proxy catalogue:8080
 	}
 }

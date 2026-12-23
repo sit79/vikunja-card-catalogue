@@ -43,12 +43,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      # A configuration left in public/ must not end up in the image; the smoke test looks for it.
+      # A configuration left in public/ must not end up in the image; a later step looks for it.
       - run: |
           mkdir deploy/smoke-test/config
           echo '{"withdrawalCabinets": {"left-over": 1}}' > public/catalogue-config.json
       - run: docker compose up --detach --build
       - run: curl -sS -o /dev/null --retry 15 --retry-delay 1 --retry-all-errors --fail http://localhost:8080/
+      - run: docker compose exec -T catalogue sh -c 'test -e /srv/index.html && test ! -e /srv/catalogue-config.json'
       - run: deploy/smoke-test/run.sh http://localhost:8080 deploy/smoke-test/config
       - if: failure()
         run: docker compose logs
