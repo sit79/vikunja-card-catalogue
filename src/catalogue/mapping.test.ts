@@ -267,6 +267,13 @@ describe('failureReason', () => {
   ])('%s', (_name, error, expected) => {
     expect(failureReason(error)).toBe(expected)
   })
+
+  test.each([
+    ['no permission', new VikunjaError(403, 0, 'Forbidden'), 'you don’t have permission to change this cabinet'],
+    ['the cabinet is gone', new VikunjaError(404, 3001, 'The project does not exist.'), 'Vikunja no longer has this cabinet'],
+  ])('a new card refused: %s', (_name, error, expected) => {
+    expect(failureReason(error, 'cabinet')).toBe(expected)
+  })
 })
 
 describe('vikunjaAttachment', () => {

@@ -40,7 +40,7 @@ export interface Slip {
 interface Slips {
   confirmation: string
   failure: string
-  changed?: 'pencil note'
+  changed?: 'pencil note' | 'cabinet'
 }
 
 export const CONFIRMATION_MS = 2800
@@ -74,6 +74,12 @@ export interface Catalogue {
    * off or put on with calls of its own. Resolves to whether the card now says what was typed.
    */
   retype(typed: Retyped): Promise<boolean>
+  /**
+   * Creates a card in the cabinet on view, files it into the default drawer and shows it there; an empty
+   * title is refused. Resolves to whether the card now exists, even if not everything else worked out:
+   * then it must not be typed a second time.
+   */
+  typeNewCard(typed: Retyped): Promise<boolean>
   /** Reads the labels a card can be given. */
   loadLabels(): Promise<CardLabel[]>
   loadAttachment: LoadAttachment
@@ -284,18 +290,16 @@ export function useCatalogue(
   }, [slipShown, update])
 
   /**
-   * Sends a change of the card on view to Vikunja. Nothing on screen changes until Vikunja has
+   * Sends a change to Vikunja. Nothing on screen changes until Vikunja has
    * accepted it; then `send`'s result applies Vikunja's answer and a confirmation slip shows. If
    * Vikunja refuses or can't be reached, an error slip says why and the card stays as it is.
    * Resolves to whether Vikunja accepted all of it.
    */
-  const changeCard = useCallback(
-    (send: (card: Card) => Promise<Accepted>, slips: Slips): Promise<boolean> => {
+  const change = useCallback(
+    (send: () => Promise<Accepted>, slips: Slips): Promise<boolean> => {
       if (state.status !== 'ready' || state.saving) return Promise.resolve(false)
-      const { card } = onView(state)
-      if (!card) return Promise.resolve(false)
       update((s) => ({ ...s, saving: true }))
-      return send(card).then(
+      return send().then(
         (accepted) => {
           if (live.current) update((s) => ({ ...accepted.apply(s), saving: false, slip: accepted.slip ?? slip('confirmation', slips.confirmation) }))
           return accepted.slip?.kind !== 'error'
@@ -308,6 +312,15 @@ export function useCatalogue(
       )
     },
     [onSessionEnded, state, update],
+  )
+
+  /** Sends a change of the card on view, as `change` does. */
+  const changeCard = useCallback(
+    (send: (card: Card) => Promise<Accepted>, slips: Slips): Promise<boolean> => {
+      const card = state.status === 'ready' ? onView(state).card : null
+      return card ? change(() => send(card), slips) : Promise.resolve(false)
+    },
+    [change, state],
   )
 
   /**
@@ -511,6 +524,65 @@ export function useCatalogue(
     [changeCard, client, labelToPutOn, onSessionEnded, state, update],
   )
 
+  const typeNewCard = useCallback(
+    async (typed: Retyped) => {
+      if (state.status !== 'ready' || !state.cabinet) return false
+      const cabinet = state.cabinet
+      if (!typed.title.trim()) {
+        update((s) => ({ ...s, slip: slip('error', 'Card not typed: the title is empty.') }))
+        return false
+      }
+      let exists = false
+      await change(
+        async () => {
+          // The label first: if it can't be had, nothing is saved yet and the card can stay in the typewriter.
+          const label = labelChange([], typed.label)?.putOn
+          const putOn = label ? await labelToPutOn(label) : null
+          let card: Task
+          try {
+            card = await client.createTask(cabinet.id, { title: typed.title.trim(), ...(typed.description ? { description: typed.description } : {}) })
+          } catch (error) {
+            if (!putOn?.created || onSessionEnded(error)) throw error
+            return { apply: (s) => s, slip: slip('error', `New label “${putOn.label.title}” created, but card not typed: ${failureReason(error, 'cabinet')}.`) }
+          }
+          exists = true
+
+          // From here on the card is in Vikunja: whatever fails is named in the slip, and the rest still goes ahead.
+          const problems: string[] = []
+          const attempt = async <T,>(missing: string, send: () => Promise<T>): Promise<T | null> => {
+            try {
+              return await send()
+            } catch (error) {
+              if (onSessionEnded(error)) throw error
+              problems.push(`${missing}: ${failureReason(error)}`)
+              return null
+            }
+          }
+          const readDrawers = () => attempt('the drawers couldn’t be read again', () => client.bucketsWithTasks(cabinet.id, cabinet.view.id))
+          const holdsCard = (b: Bucket) => b.tasks?.some((t) => t.id === card.id) ?? false
+
+          // Vikunja's reply doesn't say which drawer the card is in, so the drawers do.
+          let buckets = await readDrawers()
+          const target = buckets?.find((b) => b.id === cabinet.view.default_bucket_id)
+          const elsewhere = target && !holdsCard(target)
+          if (elsewhere) await attempt(`not moved to ${target.title}`, () => client.moveToBucket(cabinet.id, cabinet.view.id, target.id, card.id))
+          if (putOn) await attempt(`“${putOn.label.title}” not put on`, () => client.addLabelToTask(card.id, putOn.label.id))
+          if (buckets && (elsewhere || putOn)) buckets = await readDrawers()
+
+          const drawer = buckets?.find(holdsCard)
+          const outcome = `Card #${card.index} typed${drawer ? ` and filed in ${drawer.title}` : ''}`
+          return {
+            apply: (s) => (buckets && drawer && s.cabinet?.id === cabinet.id ? { ...withBuckets(s, buckets), drawerId: drawer.id, cardId: card.id } : s),
+            slip: problems.length ? slip('error', `${outcome}, but ${problems.join('; ')}.`) : slip('confirmation', `${outcome}.`),
+          }
+        },
+        { confirmation: 'Card typed.', failure: 'Card not typed', changed: 'cabinet' },
+      )
+      return exists
+    },
+    [change, client, labelToPutOn, onSessionEnded, state, update],
+  )
+
   /** A read for the screen to show: if it fails because the session ended, the user is sent to log in. */
   const reading = useCallback(
     <T,>(read: Promise<T>) =>
@@ -598,5 +670,5 @@ export function useCatalogue(
     [client, savePencilNote, update],
   )
 
-  return { state, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, retype, loadLabels, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut, editPencilNote }
+  return { state, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, retype, typeNewCard, loadLabels, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut, editPencilNote }
 }

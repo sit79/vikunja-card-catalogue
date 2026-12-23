@@ -243,6 +243,11 @@ class FakeVikunja {
     return project && this.canSee(user, project) ? task : undefined
   }
 
+  /** The number the next task in a project gets. */
+  private nextIndex(projectId: number): number {
+    return Math.max(0, ...this.tasks.filter((t) => t.project_id === projectId).map((t) => t.index)) + 1
+  }
+
   private projectJson(p: FakeProject) {
     return {
       id: p.id, title: p.title, description: '', is_archived: p.is_archived, parent_project_id: p.parent_project_id,
@@ -361,6 +366,24 @@ class FakeVikunja {
         return HttpResponse.json({ items, total: items.length, page: 1, per_page: 50 })
       })),
 
+      // Creates a task (201): the project's next number, its kanban view's default bucket, Vikunja's defaults
+      // for everything not sent. The reply has bucket_id 0 (as on the real instance). An empty title gives 422.
+      http.post(`${BASE}/projects/:project/tasks`, withUser(async (user, { request, params }) => {
+        const project = this.projects.find((p) => p.id === Number(params.project))
+        if (!project || !this.canSee(user, project)) return problem(404, 3001, 'The project does not exist.')
+        const { title, description, priority } = (await request.json()) as { title?: string; description?: string; priority?: number }
+        if (!title) return problem(422, 0, 'validation failed')
+        const view = this.views.find((v) => v.project_id === project.id && v.view_kind === 'kanban')
+        const now = new Date().toISOString()
+        const task: FakeTask = {
+          id: this.id(), index: this.nextIndex(project.id), title, project_id: project.id, bucket_id: view?.default_bucket_id ?? 0,
+          position: Math.max(0, ...this.tasks.map((t) => t.position)) + 65536,
+          created: now, updated: now, done_at: NEVER, labelIds: [], description: description ?? '', priority: priority ?? 0, comments: [],
+        }
+        this.tasks.push(task)
+        return HttpResponse.json({ ...this.taskJson(task), bucket_id: 0 }, { status: 201 })
+      })),
+
       http.patch(`${BASE}/tasks/:task`, withUser(async (user, { request, params }) => {
         const task = this.visibleTask(user, params.task)
         if (!task) return problem(404, 2002, 'The task does not exist.')
@@ -374,7 +397,7 @@ class FakeVikunja {
           const target = this.projects.find((p) => p.id === changes.project_id)
           if (!target || !this.canSee(user, target)) return problem(403, 0, 'Forbidden')
           const view = this.views.find((v) => v.project_id === target.id && v.view_kind === 'kanban')
-          task.index = Math.max(0, ...this.tasks.filter((t) => t.project_id === target.id).map((t) => t.index)) + 1
+          task.index = this.nextIndex(target.id)
           task.project_id = target.id
           task.bucket_id = (task.done_at !== NEVER && view?.done_bucket_id) || (view?.default_bucket_id ?? 0)
         }

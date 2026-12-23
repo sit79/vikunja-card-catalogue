@@ -50,6 +50,8 @@ export interface VikunjaClient {
   /** The buckets of a kanban view, without their tasks. */
   buckets(projectId: number, viewId: number): Promise<Omit<Bucket, 'tasks'>[]>
   task(id: number): Promise<Task>
+  /** Creates a task in a project, its description written as HTML; Vikunja's defaults hold for everything else. */
+  createTask(projectId: number, fields: Pick<Task, 'title'> & Partial<Pick<Task, 'description'>>): Promise<Task>
   /** All of a task's comments, oldest first (Vikunja pages them). */
   comments(taskId: number): Promise<Comment[]>
   comment(taskId: number, commentId: number): Promise<Comment>
@@ -199,6 +201,7 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
       await authenticated('DELETE', `/tasks/${taskId}/labels/${labelId}`)
     },
     task: (id) => call<Task>('GET', `/tasks/${id}`),
+    createTask: (projectId, fields) => call<Task>('POST', `/projects/${projectId}/tasks`, fields),
     comment: (taskId, commentId) => call<Comment>('GET', `/tasks/${taskId}/comments/${commentId}`),
     addComment: (taskId, html) => call<Comment>('POST', `/tasks/${taskId}/comments`, { comment: html }),
     updateComment: (taskId, commentId, html) => call<Comment>('PATCH', `/tasks/${taskId}/comments/${commentId}`, { comment: html }, MERGE_PATCH),
