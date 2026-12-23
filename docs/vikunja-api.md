@@ -2,6 +2,8 @@
 
 Checked on 2026-12-11 against a self-hosted Vikunja **v2.8.0**, with GET requests only and the public OpenAPI spec at `/api/v2/openapi.json`. Interactive docs: `/api/v2/docs`.
 
+The instance has since moved to **v2.9.1**. On 2026-12-23 the app's main actions were tried there on a test card and worked (see "Docker image and proxy" in [decisions.md](decisions.md)); the details below were not checked again one by one.
+
 ## Basics
 
 - Base path is **`/api/v2`**. v2 follows REST: `POST` creates, `PATCH` updates partly, `PUT` replaces.
