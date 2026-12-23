@@ -1,4 +1,5 @@
-import { filingCabinets, onView, type Catalogue, type CatalogueReady } from '../catalogue/store'
+import { failureReason } from '../catalogue/mapping'
+import { ERROR_MS, filingCabinets, onView, type Catalogue, type CatalogueReady } from '../catalogue/store'
 import type { PencilNote } from '../catalogue/types'
 import { useEffect, useRef, useState } from 'react'
 import { CardBack, NO_DRAFT, type PencilNoteDraft } from './CardBack'
@@ -17,7 +18,8 @@ type InTypewriter = 'card' | 'new card' | PencilNote | null
 
 interface Props {
   catalogue: Catalogue
-  onLogout(): void
+  /** Ends the session; rejects if Vikunja didn't end it. */
+  onLogout(): Promise<void>
 }
 
 const cardCount = (n: number) => (n === 1 ? '1 card' : `${n} cards`)
@@ -233,6 +235,17 @@ export function CabinetView({ catalogue, onLogout }: Props) {
   const { state } = catalogue
   const ready = state.status === 'ready' ? state : null
   const [inTypewriter, setInTypewriter] = useState<InTypewriter>(null)
+  // The error slip for a logout that failed. It isn't the store's, because it also shows when the catalogue couldn't be loaded.
+  const [notLoggedOut, setNotLoggedOut] = useState<{ text: string } | null>(null)
+  useEffect(() => {
+    if (!notLoggedOut) return
+    const timer = setTimeout(() => setNotLoggedOut(null), ERROR_MS)
+    return () => clearTimeout(timer)
+  }, [notLoggedOut])
+  const logOut = () => {
+    setNotLoggedOut(null)
+    onLogout().catch((error: unknown) => setNotLoggedOut({ text: `Not logged out: ${failureReason(error)}. You are still logged in.` }))
+  }
   const phone = usePhone()
   const reducedMotion = useReducedMotion()
   const page = useRef<HTMLDivElement>(null)
@@ -246,9 +259,14 @@ export function CabinetView({ catalogue, onLogout }: Props) {
   }, [typing])
   return (
     <div ref={page} className={['page', phone && 'phone', !reducedMotion && 'motion'].filter(Boolean).join(' ')}>
-      <Header state={ready} catalogue={catalogue} typing={typing} onLogout={onLogout} />
+      <Header state={ready} catalogue={catalogue} typing={typing} onLogout={logOut} />
       {state.status === 'loading' && <p className="status" role="status">Opening the catalogue…</p>}
-      {state.status === 'failed' && <p className="status" role="alert">The catalogue could not be loaded from Vikunja.</p>}
+      {state.status === 'failed' && (
+        <div className="status">
+          <p role="alert">The catalogue could not be loaded from Vikunja.</p>
+          <button type="button" className="btn" onClick={catalogue.tryAgain}>Try again</button>
+        </div>
+      )}
       {ready && !ready.cabinet && <p className="status">You have no cabinets yet: no Vikunja project with a kanban view.</p>}
       {ready?.cabinet && <OpenCabinet state={ready} catalogue={catalogue} phone={phone} inTypewriter={inTypewriter} onTypewriter={setInTypewriter} />}
       <div className="slip-holder">
@@ -257,6 +275,7 @@ export function CabinetView({ catalogue, onLogout }: Props) {
             {ready.slip.text}
           </p>
         )}
+        {notLoggedOut && <p role="alert" className="slip slip-error">{notLoggedOut.text}</p>}
       </div>
     </div>
   )

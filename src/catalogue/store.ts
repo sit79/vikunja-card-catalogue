@@ -51,6 +51,9 @@ export type CatalogueState = { status: 'loading' } | { status: 'failed'; error: 
 
 export interface Catalogue {
   state: CatalogueState
+  /** Reads the catalogue again after it couldn't be loaded. */
+  tryAgain(): void
+  /** Opens a cabinet at its first drawer; if it can't be read, the card that was on view comes back. */
   openCabinet(id: number): void
   openDrawer(id: number): void
   next(): void
@@ -195,6 +198,8 @@ export function useCatalogue(
 ): Catalogue {
   const [state, setState] = useState<CatalogueState>({ status: 'loading' })
   const live = useRef(true)
+  // Goes up when the user asks to load the catalogue again.
+  const [attempt, setAttempt] = useState(0)
 
   const fail = useCallback(
     (error: unknown) => {
@@ -235,28 +240,45 @@ export function useCatalogue(
     return () => {
       live.current = false
     }
-  }, [client, fail, withdrawalCabinet])
+  }, [attempt, client, fail, withdrawalCabinet])
+
+  const tryAgain = useCallback(() => {
+    setState({ status: 'loading' })
+    setAttempt((n) => n + 1)
+  }, [])
 
   const update = useCallback((change: (s: CatalogueReady) => CatalogueReady) => {
     setState((s) => (s.status === 'ready' ? change(s) : s))
   }, [])
+
+  // The last place whose drawers were read: where the user returns to if another cabinet can't be opened.
+  const lastPlace = useRef<Pick<CatalogueReady, 'cabinet' | 'buckets' | 'drawers' | 'drawerId' | 'cardId'> | null>(null)
+  // Counts the cabinets opened, so that only the answer for the last one picked counts.
+  const openings = useRef(0)
 
   const openCabinet = useCallback(
     (id: number) => {
       if (state.status !== 'ready') return
       const cabinet = state.cabinets.find((c) => c.id === id)
       if (!cabinet || cabinet.id === state.cabinet?.id) return
+      if (state.drawers) {
+        const { buckets, drawers, drawerId, cardId } = state
+        lastPlace.current = { cabinet: state.cabinet, buckets, drawers, drawerId, cardId }
+      }
+      const opening = ++openings.current
       update((s) => ({ ...s, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null }))
       client.bucketsWithTasks(cabinet.id, cabinet.view.id).then(
-        (buckets) =>
-          live.current &&
-          update((s) => {
-            return s.cabinet?.id === id ? openedAt(s, buckets) : s
-          }),
-        fail,
+        (buckets) => {
+          if (live.current && openings.current === opening) update((s) => openedAt(s, buckets))
+        },
+        (error: unknown) => {
+          if (!live.current || onSessionEnded(error) || openings.current !== opening) return
+          const text = `Cabinet “${cabinet.name}” not opened: ${failureReason(error, 'cabinet', 'open')}.`
+          update((s) => ({ ...s, ...lastPlace.current, slip: slip('error', text) }))
+        },
       )
     },
-    [client, fail, state, update],
+    [client, onSessionEnded, state, update],
   )
 
   const openDrawer = useCallback(
@@ -677,5 +699,5 @@ export function useCatalogue(
     [client, savePencilNote, update],
   )
 
-  return { state, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, retype, typeNewCard, loadLabels, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut, editPencilNote }
+  return { state, tryAgain, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, retype, typeNewCard, loadLabels, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut, editPencilNote }
 }

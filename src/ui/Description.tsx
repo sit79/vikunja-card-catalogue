@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify'
 import { useEffect, useMemo, useRef } from 'react'
-import { checklistItem, imageAddress, TASK_ITEM, vikunjaAttachment } from '../catalogue/mapping'
+import { checklistItem, imageAddress, MENTION, nameMentions, TASK_ITEM, vikunjaAttachment } from '../catalogue/mapping'
 import type { LoadAttachment } from '../catalogue/store'
 import { showImage } from './showImage'
 
@@ -10,14 +10,16 @@ const purify = DOMPurify(window)
  * Vikunja's description HTML made safe to show: no scripts, event handlers or form controls
  * other than checklist boxes. Checklist boxes are read-only and named after their item, links
  * open in a new tab, and images that are Vikunja attachments wait for `loadAttachment`
- * (they need the login, so the browser must not fetch them on its own).
+ * (they need the login, so the browser must not fetch them on its own). Mentions show the user's name.
  */
 function sanitiseDescription(html: string): string {
   const fragment = purify.sanitize(html, {
+    ADD_TAGS: [MENTION],
     FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select', 'option'],
     FORBID_ATTR: ['style'],
     RETURN_DOM_FRAGMENT: true,
   }) ?? document.createDocumentFragment()
+  nameMentions(fragment)
   for (const input of fragment.querySelectorAll('input')) {
     const li = input.closest(TASK_ITEM)
     if (input.type !== 'checkbox' || !li) {

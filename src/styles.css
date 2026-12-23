@@ -34,6 +34,7 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .page { max-width: 1040px; margin: 0 auto; padding: max(40px, var(--safe-top)) max(24px, var(--safe-right)) max(48px, var(--safe-bottom)) max(24px, var(--safe-left)); display: flex; flex-direction: column; gap: 22px; }
 .status { margin: 0; padding: calc(40px + var(--safe-top)) 24px 40px; text-align: center; font-size: 15px; color: #d9cbb0; }
 .page .status { padding-top: 40px; }
+.status p { margin: 0 0 16px; }
 
 .btn { min-height: 44px; padding: 0 16px; background: #e9dcb8; color: var(--text); border: 1px solid #8a6d2c; border-radius: 6px; font-family: var(--interface); font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 0 #8a6d2c; -webkit-tap-highlight-color: transparent; }
 .btn:hover { background: #f6eed8; }
@@ -92,7 +93,7 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .priority-select:disabled { cursor: progress; opacity: 0.7; }
 
 /* The paper slip: confirmations and errors, bottom centre */
-.slip-holder { position: fixed; left: 0; right: 0; bottom: max(24px, var(--safe-bottom)); z-index: 10; display: flex; justify-content: center; padding: 0 24px; pointer-events: none; }
+.slip-holder { position: fixed; left: 0; right: 0; bottom: max(24px, var(--safe-bottom)); z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 24px; pointer-events: none; }
 .slip { margin: 0; max-width: 520px; padding: 12px 18px; background: var(--card); color: var(--text); border: 1px solid #8a6d2c; border-radius: 4px; box-shadow: 0 8px 20px rgba(0,0,0,0.5); font-family: var(--typewriter); font-size: 15px; line-height: 20px; }
 .motion .slip { animation: slipIn .25s ease-out; }
 .slip-error { border: 2px solid #a3352b; color: #7a2219; }

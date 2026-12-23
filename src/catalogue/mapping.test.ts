@@ -274,6 +274,10 @@ describe('failureReason', () => {
   ])('a new card refused: %s', (_name, error, expected) => {
     expect(failureReason(error, 'cabinet')).toBe(expected)
   })
+
+  test('a cabinet that may not be opened', () => {
+    expect(failureReason(new VikunjaError(403, 3004, 'Forbidden'), 'cabinet', 'open')).toBe('you don’t have permission to open this cabinet')
+  })
 })
 
 describe('vikunjaAttachment', () => {
@@ -572,6 +576,8 @@ describe('replyQuote', () => {
     ['a crossed-out pencil note without the line', '<s><p>call Bob</p></s>', 'call Bob'],
     ['text that looks like HTML stays text', '<p>use &lt;b&gt; &amp; co</p>', 'use &lt;b&gt; &amp; co'],
     ['a pencil note without text', '<p><img src="x"></p>', '…'],
+    ['a mention as the user’s name', '<p>ask <mention-user data-id="bob" data-label="Bob B."></mention-user></p>', 'ask @Bob B.'],
+    ['a mention without a name as the username', '<p>ask <mention-user data-id="bob"></mention-user></p>', 'ask @bob'],
   ])('%s', (_, html, quote) => {
     expect(replyQuote({ html })).toBe(`<blockquote><p>${quote}</p></blockquote>`)
   })

@@ -208,6 +208,12 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Many drawers:** drawer fronts are at least 44 px wide; those that don't fit go on a second row.
 - **Touch targets** are at least 44 px, measured in Chrome in both layouts. A checklist box counts with its whole row. Links inside a text are the exception: they are as high as the text.
 
+### After checking the app against the spec (2026-12-23)
+
+- **A cabinet that can't be opened** (issue #39): an error slip says why, and the cabinet, drawer and card that were on view come back. If the catalogue can't be loaded at the start, "Try again" reads it again; the iPhone home-screen app has no reload button.
+- **Logging out needs Vikunja** (issue #40): only Vikunja can end the session, because the app can't remove the refresh cookie. If the logout call fails, the user stays logged in and an error slip says so and why.
+- **Mentions** (issue #41) show as "@" and the user's name everywhere a description or pencil note is read, also in the pencil note on the front and in a reply's quote. In that quote the name is plain text, so replying doesn't mention the user again.
+
 ## Open questions
 
 - **Repeating cards and the done drawer:** Vikunja treats a repeating task refiled into the done drawer differently: it moves its dates on, leaves it not done and puts it back in the default drawer. The catalogue reads the drawers again after a refile, so it shows what Vikunja did, but the slip would still say "Refiled to Done." Decide the slip for that case when it comes up; the fake doesn't model repeating tasks yet.
