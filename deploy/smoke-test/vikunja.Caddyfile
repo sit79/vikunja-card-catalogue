@@ -1,0 +1,10 @@
+# Stands in for Vikunja in the smoke test: it says what reached it, and sets a refresh cookie
+# with the attributes Vikunja 2.8 gives it.
+{
+	admin off
+}
+
+:3456 {
+	header Set-Cookie "vikunja_refresh_token=new; Path=/api/v2/user/token/refresh; HttpOnly; SameSite=Lax"
+	respond "vikunja: {method} {uri} auth={header.Authorization} cookie={header.Cookie}"
+}

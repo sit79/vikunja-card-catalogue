@@ -12,6 +12,7 @@ The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted
 - `npm run typecheck`: TypeScript, no output files.
 - `npm run build`: typecheck and build the static app into `dist/`.
 - `npm run dev`: dev server. With `VIKUNJA_URL=http://host:port npm run dev` it passes `/api/v2` to that Vikunja, so login works on the same origin.
+- `deploy/smoke-test/run.sh <base url> <configuration folder>`: checks the running Docker image behind the example proxy; CI runs it (job `image` in `.github/workflows/ci.yml` shows how). Needs Docker.
 
 ## How the code is laid out
 
@@ -20,6 +21,7 @@ The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted
 - `src/catalogue/store.ts`: app state and actions on top of the client and the mapping.
 - `src/ui/`: React components. `editorExtensions.ts` decides which HTML the TipTap editor keeps; it has to match Vikunja's own editor. `usePhone.ts` decides between the desktop and iPhone layouts; `useCardGestures.ts` holds the swipe and the tap.
 - `src/test/fakeVikunja.ts`: the in-memory fake Vikunja (MSW) that the app tests run against. It fails any test that deletes a task, comment or label, or writes Markdown; taking a label off a task is allowed. When the app needs a new endpoint, add it here, behaving as Vikunja 2.8 does.
+- `Dockerfile` and `deploy/`: the image (static files only) and the example Compose file and Caddy proxy that puts the app and `/api/v2` on one address.
 
 ## Where things are
 

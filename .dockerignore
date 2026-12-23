@@ -1,0 +1,13 @@
+# Only what the image is built from, so nothing personal can end up in it.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!index.html
+!public
+!src
+!deploy/static.Caddyfile
+# Given to the container when it runs, never built in.
+**/catalogue-config.json
+**/.DS_Store

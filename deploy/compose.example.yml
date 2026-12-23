@@ -1,0 +1,27 @@
+# Example: the catalogue and a reverse proxy, next to a Vikunja that already runs.
+# See "Running it with Docker" in the README.
+name: card-catalogue
+
+services:
+  catalogue:
+    build: ..
+    image: vikunja-card-catalogue
+    restart: unless-stopped
+    volumes:
+      # Holds catalogue-config.json; can stay empty.
+      - ./config:/etc/catalogue:ro
+
+  proxy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    depends_on:
+      - catalogue
+    ports:
+      - "${CATALOGUE_PORT:-8001}:80"
+    environment:
+      VIKUNJA_UPSTREAM: ${VIKUNJA_UPSTREAM:?set it to the host and port of your Vikunja}
+    extra_hosts:
+      # Lets VIKUNJA_UPSTREAM be host.docker.internal:3456, a port published on this machine.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./Caddyfile.example:/etc/caddy/Caddyfile:ro

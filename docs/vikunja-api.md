@@ -87,6 +87,7 @@ There is no task-history or activity endpoint, and no schema for one. Only `crea
 
 - `POST /login` with `{"username", "password", "totp_passcode"?, "long_token"?}` returns a short-lived JWT. A long-lived refresh token is set as an HttpOnly cookie scoped to the refresh endpoint.
 - `POST /user/token/refresh` exchanges that cookie for a new JWT and rotates the refresh token.
+- The cookie follows Vikunja's `service.publicurl`, not the request (read in the 2.8 source): `https` there makes it `Secure`, and a path there is put before the cookie's path.
 - Bot users (`/user/bots`, usernames start with `bot-`) can own API tokens.
 
 ## API token permissions

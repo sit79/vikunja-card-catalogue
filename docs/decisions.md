@@ -190,6 +190,13 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Home screen:** the manifest is `public/manifest.webmanifest`; the PNG icons are drawn from `public/icon.svg`. There is no service worker. The app expects to be served at the root of its address.
 - **Still to check on a real iPhone** once deployed: the safe areas, and the layout while the on-screen keyboard is open (see issue #15), and that a long press to select text on the back doesn't turn the card. The first two were only tried in an emulated one.
 
+### Docker image and proxy (2026-12-23)
+
+- **Two containers:** the image serves only the static app (Caddy, port 8080, not as root); a separate Caddy in front passes `/api/v2` to Vikunja and everything else to the image. Other paths under `/api` don't reach Vikunja.
+- **The configuration is a mounted folder,** `/etc/catalogue`, not a single mounted file: many editors replace a file when saving, and the container would keep seeing the old one.
+- **The refresh cookie depends on Vikunja's `service.publicurl`** (see [vikunja-api.md](vikunja-api.md)); the proxy passes the cookie on unchanged. Logging in through the proxy on a real Vikunja is still to be checked.
+- **Smoke test:** `deploy/smoke-test/run.sh` checks the image and the example proxy over HTTP, with a stand-in for Vikunja. CI runs it; it is a third test seam, for what the app's own tests can't see.
+
 ## Open questions
 
 - **Repeating cards and the done drawer:** Vikunja treats a repeating task refiled into the done drawer differently: it moves its dates on, leaves it not done and puts it back in the default drawer. The catalogue reads the drawers again after a refile, so it shows what Vikunja did, but the slip would still say "Refiled to Done." Decide the slip for that case when it comes up; the fake doesn't model repeating tasks yet.

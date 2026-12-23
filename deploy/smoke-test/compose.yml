@@ -1,0 +1,10 @@
+# On top of ../compose.example.yml: a stand-in for Vikunja, and an empty configuration folder.
+# Paths are relative to ../, the folder of the first compose file.
+services:
+  catalogue:
+    volumes:
+      - ./smoke-test/config:/etc/catalogue:ro
+  vikunja:
+    image: caddy:2.11-alpine
+    volumes:
+      - ./smoke-test/vikunja.Caddyfile:/etc/caddy/Caddyfile:ro
