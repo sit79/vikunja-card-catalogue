@@ -1,12 +1,17 @@
-import { PRIORITY_NAMES } from '../catalogue/mapping'
+import { PRIORITY_NAMES, TASK_ITEM } from '../catalogue/mapping'
 import type { Card } from '../catalogue/types'
 import type { LoadAttachment } from '../catalogue/store'
 import { Description } from './Description'
 import { SignalClip } from './SignalClip'
+import { useCardGestures, type Direction } from './useCardGestures'
 
 interface Props {
   card: Card
   loadAttachment: LoadAttachment
+  /** Turns the card over. */
+  onTap(): void
+  /** Goes to the next or previous card. */
+  onSwipe(direction: Direction): void
   onSetPriority(value: number): void
   onToggleItem(index: number, text: string): void
   /** A change is on its way to Vikunja: the controls wait. */
@@ -17,9 +22,14 @@ interface Props {
  * The front of a catalogue card. The card is a frame that holds the signal clip, the stamps,
  * the pencil note and the rod hole; the typed text scrolls inside it when it is long.
  */
-export function CardFront({ card, loadAttachment, onSetPriority, onToggleItem, saving }: Props) {
+export function CardFront({ card, loadAttachment, onTap, onSwipe, onSetPriority, onToggleItem, saving }: Props) {
+  const gestures = useCardGestures({
+    // A tap on a checklist item's text ticks it.
+    onTap: (target) => !target.closest(TASK_ITEM) && onTap(),
+    onSwipe,
+  })
   return (
-    <article className="card-face card-front" aria-label={`Card #${card.number}`}>
+    <article className="card-face card-front" aria-label={`Card #${card.number}`} {...gestures}>
       <SignalClip priority={card.priority} className="signal-clip" />
       <div className="card-text ruled">
         <div className="card-top">

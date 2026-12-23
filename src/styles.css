@@ -1,5 +1,10 @@
 /* The oak card cabinet. Values from the design spec; ported from the prototype's styles. */
 :root {
+  /* What the screen's edges take: the status bar, the Dynamic Island, the home indicator. 0 where there are none. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   --wood: #3a281b;
   --drawer: #5a3e29;
   --drawer-open: #8a6340;
@@ -16,7 +21,7 @@
   --pencil: 'Reenie Beanie', cursive;
 }
 
-body { margin: 0; min-height: 100vh; font-family: var(--interface); color: #efe4cc; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; overflow-x: hidden; font-family: var(--interface); color: #efe4cc; }
 a { color: #f0c75e; } a:hover { color: #ffe29a; }
 
 .wood {
@@ -24,8 +29,9 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
   background-image: repeating-linear-gradient(92deg, rgba(0,0,0,0.10) 0 2px, transparent 2px 9px, rgba(255,255,255,0.025) 9px 11px, transparent 11px 23px);
 }
 
-.page { max-width: 1040px; margin: 0 auto; padding: 40px 24px 48px; display: flex; flex-direction: column; gap: 22px; }
-.status { margin: 0; padding: 40px 24px; text-align: center; font-size: 15px; color: #d9cbb0; }
+.page { max-width: 1040px; margin: 0 auto; padding: max(40px, var(--safe-top)) max(24px, var(--safe-right)) max(48px, var(--safe-bottom)) max(24px, var(--safe-left)); display: flex; flex-direction: column; gap: 22px; }
+.status { margin: 0; padding: calc(40px + var(--safe-top)) 24px 40px; text-align: center; font-size: 15px; color: #d9cbb0; }
+.page .status { padding-top: 40px; }
 
 .btn { min-height: 44px; padding: 0 16px; background: #e9dcb8; color: var(--text); border: 1px solid #8a6d2c; border-radius: 6px; font-family: var(--interface); font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 0 #8a6d2c; -webkit-tap-highlight-color: transparent; }
 .btn:hover { background: #f6eed8; }
@@ -83,7 +89,7 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .priority-select:disabled { cursor: progress; opacity: 0.7; }
 
 /* The paper slip: confirmations and errors, bottom centre */
-.slip-holder { position: fixed; left: 0; right: 0; bottom: 24px; z-index: 10; display: flex; justify-content: center; padding: 0 24px; pointer-events: none; }
+.slip-holder { position: fixed; left: 0; right: 0; bottom: max(24px, var(--safe-bottom)); z-index: 10; display: flex; justify-content: center; padding: 0 24px; pointer-events: none; }
 .slip { margin: 0; max-width: 520px; padding: 12px 18px; background: var(--card); color: var(--text); border: 1px solid #8a6d2c; border-radius: 4px; box-shadow: 0 8px 20px rgba(0,0,0,0.5); font-family: var(--typewriter); font-size: 15px; line-height: 20px; animation: slipIn .25s ease-out; }
 .slip-error { border: 2px solid #a3352b; color: #7a2219; }
 @keyframes slipIn { from { transform: translateY(16px); opacity: 0 } to { transform: none; opacity: 1 } }
@@ -162,13 +168,14 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .field { width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 8px; background: rgba(255,255,255,0.55); border: 1px solid #a8977a; border-radius: 3px; font-family: var(--typewriter); font-size: 16px; line-height: 22px; color: var(--text); }
 
 /* Login card */
-.login { min-height: 100vh; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
+.login { min-height: 100vh; display: grid; place-items: center; padding: max(24px, var(--safe-top)) max(24px, var(--safe-right)) max(24px, var(--safe-bottom)) max(24px, var(--safe-left)); box-sizing: border-box; }
 .login-card { width: min(420px, 100%); box-sizing: border-box; padding: 18px 28px 28px; display: flex; flex-direction: column; gap: 8px; }
 .login-card .btn { margin-top: 14px; align-self: flex-start; }
 .login-message { color: #8c2a20; margin-top: 6px; }
 
+/* Any narrow window, a phone included; the iPhone layout (.phone, below) overrides what it does differently. */
 @media (max-width: 600px) {
-  .page { padding: 16px 12px 24px; gap: 14px; }
+  .page { padding: max(16px, var(--safe-top)) 12px max(24px, var(--safe-bottom)); gap: 14px; }
   .drawers { gap: 6px; }
   .drw { min-height: 52px; }
 }
@@ -264,3 +271,45 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .typed-page mention-user::before { content: '@' attr(data-label); }
 .typed-page table { border-collapse: collapse; } .typed-page td, .typed-page th { border: 1px solid #a8977a; padding: 0 6px; }
 .typed-page .ProseMirror-selectednode { outline: 2px solid #2d4f7c; }
+
+/* A card under the finger: it follows a sideways drag (see useCardGestures) and springs back when let go; scrolling stays the browser's. */
+.card-front, .card-front .card-text, .card-back { touch-action: pan-y pinch-zoom; transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
+.card-front .card-text { transition: none; }
+@media (prefers-reduced-motion: reduce) { .card-front, .card-back { transition: none; } }
+
+/* The File sheet, slid up over the card */
+.file-sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: calc(100dvh - var(--safe-top) - 24px); margin: 0; padding: 0; border: none; border-radius: 16px 16px 0 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: var(--card); color: var(--text); box-shadow: 0 -10px 30px rgba(0,0,0,0.5); animation: sheetIn .28s cubic-bezier(.2,.8,.2,1); }
+.file-sheet::backdrop { background: rgba(20,12,6,0.6); }
+.file-sheet-content { padding: 18px 18px calc(12px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 12px; font-family: var(--typewriter); font-size: 15px; line-height: 22px; }
+.file-sheet h2 { margin: 0; font-size: 15px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; }
+.btn-plain { background: transparent; box-shadow: none; border-color: #a8977a; }
+@keyframes sheetIn { from { transform: translateY(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .file-sheet { animation: none; } }
+
+/* The iPhone layout: the page is the screen, the card takes the room that is left, the buttons sit within thumb reach. */
+.phone { height: 100dvh; box-sizing: border-box; overflow: hidden; gap: 12px; padding: calc(var(--safe-top) + 4px) 16px max(12px, var(--safe-bottom)); }
+.phone .cabinet-header { flex-wrap: nowrap; gap: 8px; }
+.phone .cabinet-title { flex: 0 1 auto; min-width: 0; }
+.phone .name-plate { max-width: 100%; box-sizing: border-box; padding: 5px 7px; }
+.phone .name-plate h1 { min-width: 0; padding: 4px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; letter-spacing: 0.12em; }
+/* Which drawer and card this is shows in the drawer fronts and tabs; here the line is only read out. */
+.phone .where { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.phone .header-actions { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; gap: 8px; }
+.phone .cabinet-switch { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.phone .seg { flex: 0 0 auto; padding: 0 10px; }
+.phone .header-actions > .btn { flex: 0 0 auto; padding: 0 8px; font-size: 13px; }
+.phone .drw-label { padding: 1px 6px; font-size: 13px; line-height: 17px; }
+.phone .drw-count { font-size: 12px; }
+.phone .tabs { flex: 0 0 auto; margin: 0 -16px; padding: 6px 16px 0; }
+.phone .desk, .phone .card-column, .phone .card-stack { flex: 1 1 auto; min-width: 0; min-height: 0; }
+.phone .desk, .phone .card-column { display: flex; flex-flow: column nowrap; align-items: stretch; gap: 12px; }
+.phone .card-face { flex: 1 1 auto; min-height: 0; max-height: none; }
+/* Low enough that Cancel and Save card fit under it; it takes whatever room is left. */
+.phone .typed-page.description { min-height: 110px; }
+/* From 16px an iPhone doesn't zoom in on a field that gets the focus. */
+.phone .priority-select { font-size: 16px; }
+.phone .card-front { -webkit-user-select: none; user-select: none; }
+.bottom-bar { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) 52px; gap: 8px; }
+.bottom-bar .btn { min-height: 52px; padding: 0 6px; }
+.bottom-bar .btn:first-child, .bottom-bar .btn:last-child { padding: 0; font-size: 22px; }
+.phone .slip-holder { bottom: calc(max(12px, var(--safe-bottom)) + 70px); }

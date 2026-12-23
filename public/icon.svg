@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- A brass-framed catalogue card on oak. The PNG icons are drawn from this. -->
+  <rect width="512" height="512" fill="#3a281b"/>
+  <g fill="#000" opacity=".12"><path d="M40 0h10v512H40zM118 0h6v512h-6zM205 0h12v512h-12zM300 0h6v512h-6zM382 0h10v512h-10zM462 0h6v512h-6z"/></g>
+  <rect x="98" y="128" width="316" height="236" rx="14" fill="#ddd0ae" transform="rotate(-6 256 246)"/>
+  <rect x="92" y="136" width="328" height="244" rx="14" fill="#f4ecd6"/>
+  <rect x="92" y="190" width="328" height="7" fill="#c8604f"/>
+  <g fill="#608cb0" opacity=".55"><path d="M92 232h328v5H92zM92 272h328v5H92zM92 312h328v5H92z"/></g>
+  <rect x="122" y="156" width="118" height="16" rx="3" fill="#2b2620"/>
+  <rect x="122" y="212" width="210" height="13" rx="3" fill="#2b2620"/>
+  <rect x="122" y="252" width="160" height="13" rx="3" fill="#2b2620"/>
+  <g transform="rotate(-8 344 316)" fill="none" stroke="#5e3a86" stroke-width="7"><rect x="292" y="290" width="104" height="50" rx="4"/><path d="M310 315h68"/></g>
+  <circle cx="256" cy="353" r="13" fill="#2a1d14"/>
+</svg>

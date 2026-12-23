@@ -1,15 +1,20 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { continuationCards, failureReason, formatStampDate, isCrossedOut, isLongPencilNote, replyQuote, typedPencilNote } from '../catalogue/mapping'
 import type { LoadAttachment } from '../catalogue/store'
 import type { Card, PencilNote } from '../catalogue/types'
 import { Description } from './Description'
 import { EditPencilNote } from './EditPencilNote'
+import { useCardGestures, type Direction } from './useCardGestures'
 
 interface Props {
   card: Card
   loadPencilNotes(cardId: number): Promise<PencilNote[]>
   loadAttachment: LoadAttachment
+  /** Turns the card over. */
+  onTap(): void
+  /** Goes to the next or previous card. */
+  onSwipe(direction: Direction): void
   draft: PencilNoteDraft
   onDraft(draft: PencilNoteDraft): void
   /** Adds a pencil note, as HTML; resolves to whether Vikunja took it. */
@@ -42,7 +47,7 @@ type PencilNotes = { status: 'reading' } | { status: 'failed'; reason: string } 
  * The back of the card: "Card #index", its date stamps and every pencil note, newest first. Pencil
  * notes that don't fit go on continuation cards stapled behind it, turned with ‹ › ("Card 2 of 3").
  */
-export function CardBack({ card, loadPencilNotes, loadAttachment, draft, onDraft, onAdd, onToggleCrossedOut, editing, onEditing, onSaveEdited, saves, saving }: Props) {
+export function CardBack({ card, loadPencilNotes, loadAttachment, onTap, onSwipe, draft, onDraft, onAdd, onToggleCrossedOut, editing, onEditing, onSaveEdited, saves, saving }: Props) {
   const [pencilNotes, setPencilNotes] = useState<PencilNotes>({ status: 'reading' })
   // Which card of the back was turned to: 0 is the back itself, then its continuation cards.
   const [turnedTo, setTurnedTo] = useState(0)
@@ -78,21 +83,35 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, draft, onDraft
     field.current?.focus()
   }
 
+  const cards = pencilNotes.status === 'read' ? continuationCards(pencilNotes.notes) : [[]]
+  // An edited pencil note can need fewer continuation cards than before.
+  const onTop = Math.min(turnedTo, cards.length - 1)
+  /** Turns to the next or previous continuation card; where there is none, goes to the next or previous card. */
+  function swipe(direction: Direction) {
+    const turnTo = onTop + direction
+    if (turnTo in cards) setTurnedTo(turnTo)
+    else onSwipe(direction)
+  }
+  const gestures = useCardGestures({ onTap: () => onTap(), onSwipe: swipe })
+
+  // Each continuation card opens at its top, however far the one before was scrolled.
+  const face = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (face.current) face.current.scrollTop = 0
+  }, [onTop])
+
   // Drawn from here, so that the back is still at the same continuation card afterwards.
   if (editing) {
     return <EditPencilNote card={card} note={editing} loadAttachment={loadAttachment} onSave={onSaveEdited} onClose={() => onEditing(null)} saving={saving} />
   }
 
-  const cards = pencilNotes.status === 'read' ? continuationCards(pencilNotes.notes) : [[]]
-  // An edited pencil note can need fewer continuation cards than before.
-  const onTop = Math.min(turnedTo, cards.length - 1)
   const shown = cards[onTop]
   // After a save, the pencil notes on screen are out of date until they are read again.
   const outOfDate = pencilNotes.status === 'read' && pencilNotes.saves !== saves
   const isBack = onTop === 0
 
   return (
-    <article className="card-face card-back ruled" aria-label={`Card #${card.number}, back`}>
+    <article ref={face} className="card-face card-back ruled" aria-label={`Card #${card.number}, back`} {...gestures}>
       <h2 className="back-title">Card #{card.number}</h2>
       {isBack && (
         <ul className="date-stamps" aria-label="Date stamps">

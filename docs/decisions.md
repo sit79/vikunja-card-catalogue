@@ -134,7 +134,6 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Room on the back is reckoned in handwritten lines**, not measured, so the split is the same on every screen and testable: about 40 characters a line; a note longer than 4 lines collapses with "read more" and counts as 4; each note takes one more line for its date. The back holds 8 lines of notes (it also holds the date stamps), each continuation card 14. A note always goes on a card, however long.
 - **Pencil notes are shown as their HTML**, sanitised like the description; checklists in them are read-only. Each is signed with its author (display name, else username) and date; all are in the same pencil hand.
 - **The flip** plays only when the card is turned over, not when another card comes forward, and not with Reduce Motion. If the line estimate runs over on a narrow card, the back scrolls inside the card.
-- **Swipe between continuation cards and the iPhone bottom bar** come with the iPhone layout (issue #15).
 
 ### Adding, replying to and crossing out pencil notes (2026-12-22)
 
@@ -178,6 +177,18 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Order of the calls:** the label is looked up, and created if it is new; then the card is created with its title and description; the drawers are read to see where Vikunja put it, because the reply doesn't say; it is refiled to the default drawer if it isn't there; the label is put on; and the drawers are read again if anything changed after the first read. A label that can't be had therefore stops everything before a card exists.
 - **The default drawer** is the one Vikunja had when the page was loaded. If it is changed in Vikunja meanwhile, a new card still goes to the old one until the page is reloaded.
 - **Once the card exists, the view closes,** whatever fails afterwards, so that Save card can't make the same card twice. The slip names what is missing ("Card #12 typed and filed in Inbox, but “Garden” not put on: …"). If the card itself is refused, what was typed stays; a new label created for it is named in the slip and used when it is saved again.
+
+### The iPhone layout (2026-12-23)
+
+- **When:** a screen up to 600 px wide that is used with a finger (`(max-width: 600px) and (pointer: coarse)`), asked in one place (`usePhone.ts`); the styles follow its `phone` class. A phone on its side and a narrow desktop window get the desktop layout.
+- **Bottom bar and File sheet:** the sheet is a modal dialog, "File card #12", with the same filing actions as the desktop panel; Close, Escape or a tap beside it puts it away, and so does every action. The bar stays in an empty drawer with only File… working, as that is the way to type a new card. While something is in the typewriter there is no bar.
+- **Header:** the "Inbox drawer · Card 1 of 3" line is left out, as in the design; it is only read out by a screen reader. Log out stays, smaller.
+- **Swiping** works with a finger in both layouts, like the tap that turns the card; the mouse does neither. The first 10 pt decide whether the finger swipes or scrolls. A second finger ends the swipe.
+- **On the back** a swipe turns the continuation cards; past the last or first one it goes to the next or previous card.
+- **Checklist items:** a tap on an item's text on the front only ticks it and doesn't turn the card; a drag that starts there swipes. In pencil notes, where checklists are read-only, it turns the card.
+- **Text on the front can't be selected** in the iPhone layout, so that a drag never selects it.
+- **Home screen:** the manifest is `public/manifest.webmanifest`; the PNG icons are drawn from `public/icon.svg`. There is no service worker. The app expects to be served at the root of its address.
+- **Still to check on a real iPhone** once deployed: the safe areas, and the layout while the on-screen keyboard is open (see issue #15), and that a long press to select text on the back doesn't turn the card. The first two were only tried in an emulated one.
 
 ## Open questions
 
