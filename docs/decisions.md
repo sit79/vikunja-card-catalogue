@@ -148,7 +148,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 - **Two containers:** the image serves only the static app (Caddy, port 8080, not as root); a separate Caddy in front passes `/api/v2` to Vikunja and everything else to the image. Other paths under `/api` don't reach Vikunja.
 - **The configuration is a mounted folder,** `/etc/catalogue`, not a single mounted file: many editors replace a file when saving, and the container would keep seeing the old one.
 - **The refresh cookie depends on Vikunja's `service.publicurl`** (see [vikunja-api.md](vikunja-api.md)); the proxy passes the cookie on unchanged.
-- **HTTPS** will go through Tailscale Serve, reachable only within the tailnet. Other services on the server keep their current addresses. Not set up yet; see the open questions.
+- **Plain HTTP is enough:** the app is reached on the home network or through Tailscale, which encrypts the connection itself, and nothing in the app needs HTTPS. A setup with Tailscale Serve was planned and dropped.
 - **Checked on a real Vikunja 2.9.1** (2026-12-23), over plain HTTP with an `http` public URL: logging in through the proxy and staying logged in after a reload; and on a test card typing, priority, ticking, a pencil note, retyping, refiling, withdrawing and restoring.
 
 ## Stack, tests and checks
@@ -164,7 +164,6 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 ## Open questions
 
 - **Repeating cards and the done drawer:** Vikunja treats a repeating task refiled into the done drawer differently: it moves its dates on, leaves it not done and puts it back in the default drawer. The catalogue reads the drawers again after a refile, so it shows what Vikunja did, but the slip would still say "Refiled to Done." Decide the slip for that case when it comes up; the fake doesn't model repeating tasks yet.
-- **HTTPS setup (postponed):** a separate step-by-step guide with a test page. The steps are specific to the server and kept outside the repo.
 - **Later versions:**
   - **Several labels per card:** a primary label gives the call number and labels can be reordered. Vikunja stores no order for a card's labels: either rely on the order they were added (test on a test card) or keep the order in the user's Vikunja settings. Reorder with ↑/↓ buttons in the Retype view was suggested.
   - **Withdrawal cabinet** chosen in the app and saved in the user's Vikunja settings.
