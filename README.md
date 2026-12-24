@@ -2,7 +2,7 @@
 
 A playful second frontend for a self-hosted [Vikunja](https://vikunja.io). Instead of a kanban board, it shows one task at a time as a typewritten library index card in an oak card-catalogue drawer, for browsing non-urgent tasks the way you'd flip through a real catalogue.
 
-> **Status:** the first version is being finished: the app runs from a Docker image and has been used with Vikunja 2.8 and 2.9.1.
+> **Status:** the first version is out; the [releases](https://github.com/sit79/vikunja-card-catalogue/releases) say what changed. The app runs from a Docker image and has been used with Vikunja 2.8 and 2.9.1.
 
 ## The idea
 
