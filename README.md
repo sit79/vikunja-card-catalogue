@@ -35,7 +35,7 @@ It comes in two layouts: a desktop page and an iPhone home-screen web app with s
 
 ## How it's being built
 
-The project is developed with [Claude Code](https://claude.com/claude-code) and [Matt Pocock's skills](https://github.com/mattpocock/skills). [`CLAUDE.md`](CLAUDE.md) holds the instructions for the agent, and [`docs/agents/`](docs/agents/) configures the skills: work is tracked in this repo's GitHub Issues with the default triage labels, and decisions go into `docs/decisions.md`.
+The project is developed with [Claude Code](https://claude.com/claude-code) and [Matt Pocock's skills](https://github.com/mattpocock/skills). [`CLAUDE.md`](CLAUDE.md) holds the instructions for the agent, and [`docs/agents/`](docs/agents/) configures the skills and holds the steps for a release: work is tracked in this repo's GitHub Issues with the default triage labels, and decisions go into `docs/decisions.md`.
 
 ## Requirements
 
