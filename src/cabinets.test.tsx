@@ -15,6 +15,8 @@ const panel = () => within(screen.getByRole('complementary', { name: 'File this 
 const group = (heading: string) => within(panel().getByRole('group', { name: heading }))
 const drawers = () => within(screen.getByRole('navigation', { name: 'Drawers' }))
 const where = () => screen.getByTestId('where')
+/** The names of the date stamps on the back, without their dates. */
+const dateStamps = () => within(within(card()).getByRole('list', { name: 'Date stamps' })).getAllByRole('listitem').map((li) => li.textContent!.replace(/\d.*/, ''))
 const tabs = () => within(screen.getByRole('navigation', { name: 'Cards in this drawer' }))
 
 let dropped: { id: number }
@@ -34,7 +36,7 @@ beforeEach(() => {
   fake.addProject({ title: 'Garden', buckets: [{ title: 'Beds', tasks: ['Mulch the roses.'] }, { title: 'Shed', tasks: [] }] })
   dropped = fake.addProject({
     title: 'Dropped',
-    buckets: [{ title: 'Dropped ideas', tasks: ['Learn to juggle three balls.', { title: 'Paint the fence.', done_at: '2026-10-01T12:00:00Z' }] }],
+    buckets: [{ title: 'Dropped ideas', done: true, tasks: ['Learn to juggle three balls.', { title: 'Paint the fence.', done_at: '2026-10-01T12:00:00Z' }] }],
   })
 })
 
@@ -161,6 +163,45 @@ describe('withdrawing', () => {
     expect(card()).toHaveAccessibleName('Card #3')
     expect(screen.getByTestId('stamp')).toHaveTextContent('Withdrawn')
     expect(screen.getByTestId('stamp')).toHaveClass('stamp-withdrawn')
+  })
+
+  // The withdrawal cabinet's only drawer is also its done drawer, so Vikunja also gives a card that isn't done a completion date there.
+  test.each([
+    ['a card that isn’t done has no Completed date stamp once it is withdrawn', 'Open', 'Replace the silicone seal.', ['Received', 'Last changed']],
+    ['a done card keeps its Completed date stamp', 'Done', 'Descale the kettle.', ['Received', 'Last changed', 'Completed']],
+  ])('%s', async (_, drawer, title, stamps) => {
+    render(<App withdrawalCabinet={withDropped} />)
+    const user = await logIn()
+    await openDrawer(user, drawer)
+    await user.click(panel().getByRole('button', { name: 'Withdraw to “Dropped”' }))
+    await screen.findByText('Withdrawn to Dropped.')
+    expect(fake.task(title).done_at).not.toMatch(/^0001-/)
+
+    await openCabinet(user, 'Dropped', 'Dropped ideas')
+    await user.click(tabs().getByRole('button', { name: new RegExp(title.slice(0, 12)) }))
+    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+
+    expect(dateStamps()).toEqual(stamps)
+  })
+
+  test('nor has it one once it is restored, although Vikunja keeps the date', async () => {
+    render(<App withdrawalCabinet={withDropped} />)
+    const user = await logIn()
+    await openDrawer(user, 'Open')
+    await user.click(panel().getByRole('button', { name: 'Withdraw to “Dropped”' }))
+    await screen.findByText('Withdrawn to Dropped.')
+    await openCabinet(user, 'Dropped', 'Dropped ideas')
+    await user.click(tabs().getByRole('button', { name: /Replace the/ }))
+    await user.click(group('Restore to a drawer in “Board”').getByRole('button', { name: 'Inbox' }))
+    await screen.findByText('Restored to Board › Inbox.')
+    expect(fake.whereIs('Replace the silicone seal.')).toMatchObject({ project: 'Board', bucket: 'Inbox', done: false })
+    expect(fake.task('Replace the silicone seal.').done_at).not.toMatch(/^0001-/)
+
+    await openCabinet(user, 'Board', 'Inbox')
+    await user.click(tabs().getByRole('button', { name: /Replace the/ }))
+    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+
+    expect(dateStamps()).toEqual(['Received', 'Last changed'])
   })
 
   test('a done card stays done when it is withdrawn, as Vikunja keeps it', async () => {

@@ -39,7 +39,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 - **Stamp words:** the default drawer → Received, the done drawer → Completed, a drawer named Open → Shelved, Doing → On loan, any other → its own name in capitals. Every card in the withdrawal cabinet gets Withdrawn.
 - **Stamp dates:** Received uses `created`, Completed `done_at` (without one, `updated`), every other stamp `updated`. That any small edit moves those dates forward is accepted; Vikunja doesn't record when a card was refiled.
 - **Dates** print as `14 MAR 2026`, in the user's time zone. Vikunja's zero time (`0001-01-01…`) means a date was never set.
-- **Date stamps instead of history:** the back shows only what Vikunja stores: received (`created`), last changed (`updated`) and completed (`done_at`, when set). No history is stored anywhere else.
+- **Date stamps instead of history:** the back shows only what Vikunja stores: received (`created`), last changed (`updated`) and, for a done card, completed (`done_at`). `done_at` alone doesn't count: when a cabinet's only drawer is also its done drawer, as in Dropped, Vikunja also sets it on a card withdrawn there that isn't done, and it stays when the card is restored (checked on a test card, 2026-12-24). No history is stored anywhere else.
 
 ## Front of the card
 
@@ -164,7 +164,6 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 ## Open questions
 
 - **Repeating cards and the done drawer:** Vikunja treats a repeating task refiled into the done drawer differently: it moves its dates on, leaves it not done and puts it back in the default drawer. The catalogue reads the drawers again after a refile, so it shows what Vikunja did, but the slip would still say "Refiled to Done." Decide the slip for that case when it comes up; the fake doesn't model repeating tasks yet.
-- **A Completed stamp on a card that isn't done:** the only drawer of Dropped is its default and its done drawer at once. Vikunja then sets `done_at` on a card that is withdrawn there, although `done` stays false, and leaves it when the card is restored (checked on a test card, 2026-12-24). The back shows Completed whenever `done_at` is set, so it does for such a card too. It should probably look at `done` as well; the fake can't show this yet, because it takes `done` from `done_at`.
 - **HTTPS setup (postponed):** a separate step-by-step guide with a test page. The steps are specific to the server and kept outside the repo.
 - **Later versions:**
   - **Several labels per card:** a primary label gives the call number and labels can be reordered. Vikunja stores no order for a card's labels: either rely on the order they were added (test on a test card) or keep the order in the user's Vikunja settings. Reorder with ↑/↓ buttons in the Retype view was suggested.

@@ -64,7 +64,7 @@ export interface Card {
   /** e.g. `AFU 12 S58` */
   callNumber: string
   stamp: { word: string; date: string }
-  /** The back's date stamps: received, last changed, completed once set. */
+  /** The back's date stamps: received, last changed, completed for a done card. */
   dateStamps: DateStamp[]
   /** e.g. `Board › Open, 2026. Checklist 1/3.` */
   imprint: string
