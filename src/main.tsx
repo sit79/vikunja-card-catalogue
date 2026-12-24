@@ -6,7 +6,8 @@ import '@fontsource/courier-prime/700.css'
 import '@fontsource/reenie-beanie'
 import './styles.css'
 import { App } from './App'
-import { versionFromGit, withdrawalCabinetFromConfig } from './config'
+import { withdrawalCabinetFromConfig } from './config'
+import { versionFromGit } from './version'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

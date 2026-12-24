@@ -159,7 +159,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 - **The build reads the tag itself.** For this `.git` goes into the build stage of the Docker image, so updating needs no extra step that could be forgotten; the finished image still holds only the app.
 - **What it says:** "Version 1.0.0 · abc1234", the version and the commit's short hash, which shows on a tagged commit too. A build past the tag says by how many commits: "Version 1.0.0+3 · abc1234". Plain text in small, muted typewriter type, like the printer's line on a form. It is called "Version", not a catalogue word such as "Edition", to match the tag and the GitHub release.
 - **A missing tag never stops the build.** With a commit but no tag the app says "Unreleased · abc1234"; without git, "Unknown version". So that a broken handover doesn't go unnoticed, the smoke test checks that the version git reports is in the served app.
-- **Where it shows:** on the login card in both layouts, at the foot of the page on the desktop, and at the foot of the File sheet on the iPhone, whose main screen is full.
+- **Where it shows:** on the login card in both layouts, at the foot of the page on the desktop, and at the foot of the File sheet on the iPhone, whose main screen is full. The page shown when Vikunja can't be reached at the start, before the app knows whether the user is logged in, doesn't have it.
 - **Releases are made by hand:** the user asks for one, the agent proposes a number from what was merged since the last tag, and after the user's OK creates the tag and the GitHub release together with `gh release create`.
 - **`package.json` stays at `0.0.0`:** the package is never published, and the tag is the only place the version is kept.
 
