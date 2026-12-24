@@ -11,14 +11,14 @@ The instance has since moved to **v2.9.1**. On 2026-12-23 the app's main actions
 - Lists are paginated with `page` and `per_page`; the instance maximum is 50 per page. The kanban endpoint below is not paginated.
 - Auth schemes: API token, JWT (`Authorization: Bearer …`), basic.
 
-## Projects and views (as of 2026-12-11)
+## Projects and views (Board as of 2026-12-11, Dropped as of 2026-12-24)
 
-These IDs are from the instance the API was checked against; they are examples, and other instances will differ. The app must read them from Vikunja, not hard-code them. They may also change (Dropped is about to lose two buckets).
+These IDs are from the instance the API was checked against; they are examples, and other instances will differ. The app must read them from Vikunja, not hard-code them.
 
 | Project | Kanban view | Buckets |
 | --- | --- | --- |
 | Board, id 1 | view 4 (`bucket_configuration_mode: manual`) | Inbox 1 (default bucket), Open 7, Doing 2, Done 3 (done bucket) |
-| Dropped, id 2 | view 12 (`manual`) | To-Do 8 (default bucket), Doing 9, Done 10 (done bucket) |
+| Dropped, id 2 | view 12 (`manual`) | one bucket, 11: both the default and the done bucket. Until December 2026 it had three: To-Do 8 (default), Doing 9, Done 10 (done) |
 
 - Projects have no `identifier`, so tasks have no textual identifier like `PROJ-12`.
 - Each project also has List, Gantt and Table views; the app uses only the kanban view.
@@ -39,12 +39,12 @@ Task fields of interest: `id` (global), `index` (per project, shown in Vikunja a
 
 Reading a task does not mark it as read; that is a separate `PUT /tasks/{id}/read`.
 
-## Writing (not tried yet)
+## Writing
 
 | Card action | Call | Notes |
 | --- | --- | --- |
 | Refile to another drawer on the same board | `PUT /projects/{p}/views/{v}/buckets/{bucket}/tasks`, body `{"task_id": …}` | Idempotent. Checked on a test card (2026-12-21): replies 200 with `bucket_id`, `bucket` (with `limit` and `count`), `task_id`, `project_view_id` and `task` (whose `bucket_id` and `position` are 0). Moving into the done bucket sets `done` and `done_at`; moving out clears both. The card keeps its `position`, so it lands wherever that sorts in the new bucket, not at the end. A full bucket returns 412, code 10004 (from Vikunja's error docs, not checked) |
-| Withdraw to Dropped | `PATCH /tasks/{id}`, body `{"project_id": 2}` | Checked on a test card (2026-12-22): 200; the task gets the next number in the target project and lands in its default bucket, or in its **done bucket if the task is done** (and the view has one). `done` and `done_at` stay as they were. The reply's `bucket_id` is 0 |
+| Withdraw to Dropped | `PATCH /tasks/{id}`, body `{"project_id": 2}` | Checked on a test card (2026-12-22): 200; the task gets the next number in the target project and lands in its default bucket, or in its **done bucket if the task is done** (and the view has one). `done` and `done_at` stay as they were. The reply's `bucket_id` is 0. If the target's default bucket is also its done bucket, a task that isn't done gets a `done_at` while `done` stays false (checked 2026-12-24); it keeps that `done_at` when it goes back, until it leaves a done bucket |
 | Restore from Dropped | `PATCH /tasks/{id}` with `{"project_id": 1}`, then a bucket move unless the task already landed in the chosen bucket | Checked on a test card: a done task restored to Board landed in Done with a new number; refiling it to Open then cleared `done` |
 | Priority | `PATCH /tasks/{id}`, body `{"priority": n}` | |
 | Retype | `PATCH /tasks/{id}` body `{"title": …, "description": <HTML>}`, only the changed fields | HTML with no format header; never Markdown. Checked on a test card (2026-12-22): 200; the field not sent stays, and the HTML (headings, marks, nested and numbered lists, a checklist, quote, code block, link, a `data:` image) is stored byte for byte. An empty title gives 422 |
