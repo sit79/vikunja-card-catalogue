@@ -39,7 +39,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 - **Stamp words:** the default drawer → Received, the done drawer → Completed, a drawer named Open → Shelved, Doing → On loan, any other → its own name in capitals. Every card in the withdrawal cabinet gets Withdrawn.
 - **Stamp dates:** Received uses `created`, Completed `done_at` (without one, `updated`), every other stamp `updated`. That any small edit moves those dates forward is accepted; Vikunja doesn't record when a card was refiled.
 - **Dates** print as `14 MAR 2026`, in the user's time zone. Vikunja's zero time (`0001-01-01…`) means a date was never set.
-- **Date stamps instead of history:** the back shows only what Vikunja stores: received (`created`), last changed (`updated`) and, for a done card, completed (`done_at`). `done_at` alone doesn't count: when a cabinet's only drawer is also its done drawer, as in Dropped, Vikunja sets it on every card withdrawn there, and it stays when the card is restored (checked on a test card, 2026-12-24). No history is stored anywhere else.
+- **Date stamps instead of history:** the back shows only what Vikunja stores: received (`created`), last changed (`updated`) and, for a done card, completed (`done_at`). `done_at` alone doesn't count: when a cabinet's only drawer is also its done drawer, as in Dropped, Vikunja also sets it on a card withdrawn there that isn't done, and it stays when the card is restored (checked on a test card, 2026-12-24). No history is stored anywhere else.
 
 ## Front of the card
 

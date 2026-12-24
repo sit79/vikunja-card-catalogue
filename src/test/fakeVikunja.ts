@@ -138,7 +138,8 @@ class FakeVikunja {
         this.buckets.push(bucket)
         for (const t of b.tasks ?? []) {
           const task: TaskSpec = typeof t === 'string' ? { title: t } : { ...t }
-          // As in Vikunja, a task in the done bucket is done and has a completion date.
+          // As in Vikunja, a task moved into the done bucket is done and has a completion date. One with `done`
+          // instead of the title also holds tasks that aren't done, so there a task is as its spec says.
           if (b.title === 'Done' && !task.done_at) task.done_at = task.updated ?? task.created ?? '2026-01-05T10:00:00Z'
           this.tasks.push({
             id: this.id(), index: index++, title: task.title, project_id: project.id, bucket_id: bucket.id, position: (this.tasks.length + 1) * 65536,
@@ -404,8 +405,9 @@ class FakeVikunja {
           task.project_id = target.id
           task.bucket_id = (task.done && view?.done_bucket_id) || (view?.default_bucket_id ?? 0)
           // As Vikunja 2.9.1 does (checked on a test card): landing in a default bucket that is also the
-          // done bucket gives the task a completion date, although it isn't done. It keeps that date
-          // until it leaves a done bucket by a bucket move.
+          // done bucket gives a task that isn't done a completion date, but doesn't make it done. The task
+          // keeps that date when it changes project again. Assumed: a bucket move out of a done bucket
+          // clears it, as it does for a done task.
           if (!task.done && task.bucket_id === view?.done_bucket_id) task.done_at = new Date().toISOString()
         }
         if (changes.title !== undefined) task.title = changes.title
