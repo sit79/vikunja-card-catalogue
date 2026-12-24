@@ -4,7 +4,8 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 ## Conventions
 
-- **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
+- **Run `gh` as a command of its own**, from inside the clone: without `cd`, a heredoc, a redirect, a loop, or other commands around it. On macOS `gh` can't verify certificates in Claude Code's sandbox, and the setting that lets it out (`gh *` in `sandbox.excludedCommands`) only covers such plain calls.
+- **Create an issue**: `gh issue create --title "..." --body "..."`. For a multi-line body, write it to a temporary file first and pass `--body-file <file>`.
 - **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`.
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
 - **Make an issue a sub-issue of a parent**: `gh issue create --parent <parent> ...`, or `gh issue edit <parent> --add-sub-issue <child>` afterwards (`gh` 2.94+). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>` (database id, as in **Blocking** below). Without sub-issues, put `Part of #<parent>` at the top of the child body.
@@ -13,6 +14,8 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Close**: `gh issue close <number> --comment "..."`
 
 **Issue numbers vs. card numbers.** In this project a bare `#12` means a card number (a Vikunja task's per-project `index`, see `GLOSSARY.md`). In issues, commits and conversation, write GitHub issues as `issue #12` (or `GH-12` in prose) and cards as `card #12`, and say which one you mean when a number could be either. GitHub auto-links a bare `#12` in issue bodies and commit messages to issue 12, so when a card number appears there, write `card #12` or put it in backticks.
+
+The exception is the line that closes an issue: write `Closes #12`, one line per issue, in the pull request's description. GitHub doesn't document any form with a word in between, such as `Closes issue #12`.
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
