@@ -13,8 +13,9 @@ The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted
 - `npm run lint`: finds promises whose failure nobody handles. Write `void` before a call only if it can't reject.
 - `npm run build`: typecheck and build the static app into `dist/`.
 - `npm run dev`: dev server. With `VIKUNJA_URL=http://host:port npm run dev` it passes `/api/v2` to that Vikunja, so login works on the same origin.
-- `npm run look`: checks the app in headless Chrome against the fake Vikunja, in both layouts, and prints the paths of the screenshots; look at them after a change to the UI. For your own steps, pass a module: `npm run look -- steps.mjs` (`scripts/look.mjs` says what steps get). It opens a port and starts Chrome, so a sandboxed shell has to run it outside the sandbox.
-- `deploy/smoke-test/run.sh <base url> <configuration folder>`: checks the running Docker image behind the example proxy; CI runs it (job `image` in `.github/workflows/ci.yml` shows how). Needs Docker.
+- `npm run look`: checks the app in headless Chrome against the fake Vikunja, in both layouts, and prints the paths of the screenshots; look at them after a change to the UI. For your own steps, pass a module: `npm run look -- steps.mjs` (`scripts/look.mjs` says what steps get). It opens a port and starts Chrome, so a sandboxed shell has to run it outside the sandbox. `$TMPDIR` is another folder there, so give the full path of your steps.
+- `deploy/smoke-test/run.sh <base url> <configuration folder>`: checks the running Docker image behind the example proxy; CI runs it (job `image` in `.github/workflows/ci.yml` shows how). Needs Docker, and has to run in the checkout the image was built from, with its history and tags.
+- `scripts/version-from-git.sh`: says which version this checkout is; the build, the smoke test and the release steps use it.
 
 ## How the code is laid out
 
@@ -31,7 +32,7 @@ The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted
 - `Vikunja Card Catalogue – design spec.md`: the design. It covers the mapping from Vikunja to the catalogue, both layouts (desktop and iPhone home-screen app), card anatomy, interactions and the visual style.
 - `GLOSSARY.md`: the project's vocabulary. Use its terms (cabinet, drawer, card, pencil note, refile, withdraw, …) when talking about the app.
 - `docs/decisions.md`: decisions that go beyond or override the spec, by topic, and open questions. Before designing or building, list its headings and read the sections you are about to touch; the whole file is long. Where it disagrees with the spec, it wins.
-- `CODING_STANDARDS.md`: what a review checks. Every pull request that changes app code gets one (`/mattpocock-skills:code-review main`) before it is merged; its description says so, or says that it is still to come.
+- `CODING_STANDARDS.md`: what a review checks. Every pull request that changes app code gets one (`/mattpocock-skills:code-review main`) before it is merged; its description says so, or says that it is still to come. Commit before the review, and leave the files alone until its reports are in.
 - `docs/vikunja-api.md`: the Vikunja 2.8 API as checked against a real instance: example board and bucket IDs, which call each card action needs, rich-text handling, login, token permissions.
 - `vikunja-card-catalogue-prototype/`: the clickable prototype from a design canvas. It is a **reference to port from, not code to ship**; it won't run outside the canvas. `extracted/styles.css` and `extracted/logic.js` hold its CSS and all logic; its README explains the `.dc.html` template format.
 
@@ -52,7 +53,7 @@ The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted
 
 ### Issue tracker
 
-Issues and specs are GitHub Issues on `sit79/vikunja-card-catalogue`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues and specs are GitHub Issues on `sit79/vikunja-card-catalogue`, via the `gh` CLI. Run each `gh` call as a command of its own, with nothing before or after it, or the sandbox stops it. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

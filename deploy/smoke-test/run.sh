@@ -19,9 +19,8 @@ if [ -e "$config_file" ]; then
   echo "$config_file already exists; the smoke test needs an empty folder" >&2
   exit 2
 fi
-# As the build asks for it (see vite.config.ts); with no version tag this is only the commit's short hash.
-version=$(git -C "$(dirname "$0")" describe --tags --long --always --abbrev=7 \
-  --match='v[0-9]*.[0-9]*.[0-9]*' --exclude='*[!v0-9.]*' --exclude='?*v*' --exclude='*.*.*.*') || version=
+# With no version tag this is only the commit's short hash.
+version=$("$(dirname "$0")/../../scripts/version-from-git.sh") || version=
 if [ -z "$version" ]; then
   echo "git reports no version here; the smoke test has to run in the checkout the image was built from" >&2
   exit 2

@@ -66,13 +66,14 @@ function seed(fake) {
 /**
  * The tour. Steps get:
  * - `page`: the Playwright page, logged in, at the first card of the first drawer
+ * - `logIn()`: logs in on the login card; already done once before the steps
  * - `button(name)`: the button with exactly this name
  * - `drawer(name)`: opens a drawer
  * - `shot(name)`: saves a screenshot, once nothing moves any more
  * - `fake`: the fake Vikunja (`fake.fail(…)`, `fake.writes`, …), with the cards from `seed`
  * - `layout`: 'desktop' or 'phone'; they run once in each, every time from the start
  */
-async function tour({ page, button, drawer, shot, fake, layout }) {
+async function tour({ page, logIn, button, drawer, shot, fake, layout }) {
   const phone = layout === 'phone'
   const file = async () => { if (phone) await button('File…').click() }
   await drawer('Open')
@@ -101,6 +102,13 @@ async function tour({ page, button, drawer, shot, fake, layout }) {
   await shot('error-slip')
   await drawer('Doing')
   await shot('empty-drawer')
+  await button('Log out').click()
+  await button('Log in').waitFor()
+  await shot('login-card')
+  fake.fail('GET', /^\/projects$/, 'network')
+  await logIn()
+  await button('Try again').waitFor()
+  await shot('not-loaded')
 }
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -173,13 +181,16 @@ async function look(steps) {
         if (over > 0) problem(`“${name}” is ${over} px wider than the screen`)
       }
       try {
+        const logIn = async () => {
+          await page.getByLabel('Username').fill('ada')
+          await page.getByLabel('Password').fill('correct horse')
+          await button('Log in').click()
+        }
         await page.goto(address)
-        await page.getByLabel('Username').fill('ada')
-        await page.getByLabel('Password').fill('correct horse')
-        await button('Log in').click()
+        await logIn()
         await page.getByRole('heading', { level: 1 }).waitFor()
         const drawer = (name) => page.getByRole('navigation', { name: 'Drawers' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
-        await steps({ page, button, drawer, shot, fake, layout })
+        await steps({ page, logIn, button, drawer, shot, fake, layout })
       } catch (error) {
         await shot('stopped-here').catch(() => {})
         problem(`stopped: ${error.stack.split('\n').filter((line) => !line.includes('node_modules')).join('\n')}`)

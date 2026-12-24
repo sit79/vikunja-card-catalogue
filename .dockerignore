@@ -8,7 +8,8 @@
 !public
 !src
 !deploy/static.Caddyfile
-# For the version. It stays in the build stage; the finished image gets only the built app.
+# For the version. They stay in the build stage; the finished image gets only the built app.
+!scripts/version-from-git.sh
 !.git
 # Given to the container when it runs, never built in.
 **/catalogue-config.json
