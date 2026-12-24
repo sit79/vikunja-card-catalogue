@@ -7,9 +7,10 @@ import '@fontsource/reenie-beanie'
 import './styles.css'
 import { App } from './App'
 import { withdrawalCabinetFromConfig } from './config'
+import { versionFromGit } from './version'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App withdrawalCabinet={withdrawalCabinetFromConfig} />
+    <App withdrawalCabinet={withdrawalCabinetFromConfig} version={versionFromGit} />
   </StrictMode>,
 )

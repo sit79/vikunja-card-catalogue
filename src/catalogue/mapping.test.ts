@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError } from './mapping'
+import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine } from './mapping'
 import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -691,5 +691,18 @@ describe('linkAddress', () => {
     ['  ', ''],
   ])('“%s” → “%s”', (typed, expected) => {
     expect(linkAddress(typed)).toBe(expected)
+  })
+})
+
+describe('versionLine', () => {
+  test.each([
+    ['a tagged commit', 'v1.0.0-0-gabc1234', 'Version 1.0.0 · abc1234'],
+    ['one commit past the tag', 'v1.0.0-1-gabc1234', 'Version 1.0.0+1 · abc1234'],
+    ['three commits past the tag', 'v1.0.0-3-gabc1234', 'Version 1.0.0+3 · abc1234'],
+    ['a number with several digits', 'v12.34.567-89-gabc1234', 'Version 12.34.567+89 · abc1234'],
+    ['a commit with no version tag', 'abc1234', 'Unreleased · abc1234'],
+    ['files without git', null, 'Unknown version'],
+  ])('%s', (_name, fromGit, expected) => {
+    expect(versionLine(fromGit)).toBe(expected)
   })
 })

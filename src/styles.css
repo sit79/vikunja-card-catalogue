@@ -31,10 +31,13 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
   background-image: repeating-linear-gradient(92deg, rgba(0,0,0,0.10) 0 2px, transparent 2px 9px, rgba(255,255,255,0.025) 9px 11px, transparent 11px 23px);
 }
 
-.page { max-width: 1040px; margin: 0 auto; padding: max(40px, var(--safe-top)) max(24px, var(--safe-right)) max(48px, var(--safe-bottom)) max(24px, var(--safe-left)); display: flex; flex-direction: column; gap: 22px; }
+.page { box-sizing: border-box; max-width: 1088px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: max(40px, var(--safe-top)) max(24px, var(--safe-right)) max(48px, var(--safe-bottom)) max(24px, var(--safe-left)); display: flex; flex-direction: column; gap: 22px; }
 .status { margin: 0; padding: calc(40px + var(--safe-top)) 24px 40px; text-align: center; font-size: 15px; color: #d9cbb0; }
 .page .status { padding-top: 40px; }
 .status p { margin: 0 0 16px; }
+/* The version, like the printer's line at the foot of a form: on wood at the foot of the page, on card stock in the login card and the File sheet. */
+.version { margin: 0; font-family: var(--typewriter); font-size: 12px; line-height: 22px; letter-spacing: 0.04em; text-align: center; color: #5d5850; }
+.page > .version { margin-top: auto; color: #b3a284; }
 
 .btn { min-height: 44px; padding: 0 16px; background: #e9dcb8; color: var(--text); border: 1px solid #8a6d2c; border-radius: 6px; font-family: var(--interface); font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 0 #8a6d2c; -webkit-tap-highlight-color: transparent; }
 .btn:hover { background: #f6eed8; }
@@ -175,6 +178,8 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .login { min-height: 100vh; display: grid; place-items: center; padding: max(24px, var(--safe-top)) max(24px, var(--safe-right)) max(24px, var(--safe-bottom)) max(24px, var(--safe-left)); box-sizing: border-box; }
 .login-card { width: min(420px, 100%); box-sizing: border-box; padding: 18px 28px 28px; display: flex; flex-direction: column; gap: 8px; }
 .login-card .btn { margin-top: 14px; align-self: flex-start; }
+/* One ruled line further down, which takes the place of the padding below. */
+.login-card .version { margin: 22px 0 -16px; }
 .login-message { color: #8c2a20; margin-top: 6px; }
 
 /* Any narrow window, a phone included; the iPhone layout (.phone, below) overrides what it does differently. */
