@@ -11,6 +11,7 @@ RUN npm ci
 COPY tsconfig.json vite.config.ts index.html ./
 COPY public ./public
 COPY src ./src
+COPY scripts/version-from-git.sh ./scripts/
 # After the install, which stays cached when only the history changed. The brackets make it a pattern,
 # which may match nothing: without the history the build goes through and the app says "Unknown version".
 COPY .gi[t] ./.git/

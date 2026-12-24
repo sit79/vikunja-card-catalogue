@@ -11,15 +11,15 @@ Run each `gh` command as a command of its own, as `docs/agents/issue-tracker.md`
 ```sh
 git switch main
 git pull --ff-only --tags
-git describe --tags --abbrev=0 --match='v[0-9]*.[0-9]*.[0-9]*' --exclude='*[!v0-9.]*' --exclude='?*v*' --exclude='*.*.*.*'
+scripts/version-from-git.sh
 git log <last tag>..HEAD --oneline
 ```
 
-`git describe` names the last version, with the patterns the build uses in `vite.config.ts`. **If it finds no names, there is no version yet:** the number is `v1.0.0` (see the decisions), and step 2 is only the preview of the notes and the OK.
+The script says the last version and the commits since: `v1.2.3-4-gabc1234` is four commits past `v1.2.3`. **If it says only a hash, there is no version yet:** the number is `v1.0.0` (see the decisions), and step 2 is only the preview of the notes and the OK.
 
 Each line of the log is a merged pull request; read the ones whose title doesn't say what changes for the user. If nothing was merged since the last tag, say so and stop.
 
-Check that CI passed on this commit: `gh run list --branch main --commit <full hash of HEAD>`. If it is still running or not listed yet, wait; if it failed, tell the user instead of releasing.
+Check that CI passed on this commit: `gh run list --branch main --commit <full hash of HEAD>`. If it isn't finished, wait as in "Wait for CI" in `docs/agents/issue-tracker.md`; if it failed, tell the user instead of releasing.
 
 ## 2. Propose a number
 
@@ -57,7 +57,7 @@ Don't create the tag with `git tag`, and don't change `package.json`: the tag is
 
 ```sh
 git fetch --tags
-git describe --tags --long --match <new tag>
+scripts/version-from-git.sh
 ```
 
 says `<new tag>-0-g<short hash>`. Give the user the link to the release and the update commands from the README ("Updating"). The running catalogue shows the version only after it has been built again; then the login card says the new version with the short hash of the tagged commit.
