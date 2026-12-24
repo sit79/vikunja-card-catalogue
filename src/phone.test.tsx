@@ -269,23 +269,37 @@ describe('swiping', () => {
     expect(fake.task('Oil the cutting boards.').description).toContain('data-checked="true"')
   })
 
+  test('a long press on a checklist item’s text doesn’t tick it, even if it selects nothing', async () => {
+    const user = await openCatalogue()
+    const text = within(card()).getByText('Sand them first')
+
+    await user.pointer({ keys: '[TouchA>]', target: text })
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    await user.pointer({ keys: '[/TouchA]', target: text })
+    expect(within(card()).getByRole('checkbox')).toBeEnabled()
+    expect(fake.task('Oil the cutting boards.').description).toContain('data-checked="false"')
+
+    await user.pointer({ keys: '[TouchA]', target: text })
+    expect(await screen.findByRole('checkbox', { checked: true })).toBeInTheDocument()
+  })
+
   test('while text on the card is selected, a drag doesn’t move the card', async () => {
     await openCatalogue()
     const title = within(card()).getByText('Oil the cutting boards.')
     const finger = { pointerId: 7, pointerType: 'touch', isPrimary: true, clientY: 300 }
-    const dragLeft = () => {
+    const dragLeft = (transform: string) => {
       fireEvent.pointerDown(title, { ...finger, clientX: 200 })
       fireEvent.pointerMove(title, { ...finger, clientX: 100 })
-      expect(card().style.transform).toBe(window.getSelection()!.isCollapsed ? 'translateX(-100px) rotate(-4deg)' : '')
+      expect(card().style.transform).toBe(transform)
       fireEvent.pointerUp(title, { ...finger, clientX: 100 })
     }
 
     select(title)
-    dragLeft()
+    dragLeft('')
     expect(card()).toHaveAccessibleName('Card #1')
 
     window.getSelection()!.removeAllRanges()
-    dragLeft()
+    dragLeft('translateX(-100px) rotate(-4deg)')
     expect(card()).toHaveAccessibleName('Card #2')
   })
 

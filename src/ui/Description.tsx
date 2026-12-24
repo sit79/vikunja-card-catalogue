@@ -7,6 +7,9 @@ import { showImage } from './showImage'
 
 const purify = DOMPurify(window)
 
+/** A finger that stays down longer than this (ms) is a long press, not a tap. */
+const LONG_PRESS = 500
+
 /**
  * Vikunja's description HTML made safe to show: no scripts, event handlers or form controls
  * other than checklist boxes. Checklist boxes are read-only and named after their item, links
@@ -62,6 +65,8 @@ interface Props {
 export function Description({ html, loadAttachment, onToggleItem, saving = false, className = 'description' }: Props) {
   const safe = useMemo(() => sanitiseDescription(html), [html])
   const box = useRef<HTMLDivElement>(null)
+  /** When the finger went down; null for the mouse. */
+  const touchedAt = useRef<number | null>(null)
 
   // The boxes wait while a change is saved; they are disabled in place, so the description isn't redrawn.
   useEffect(() => {
@@ -80,13 +85,18 @@ export function Description({ html, loadAttachment, onToggleItem, saving = false
     const li = target.closest(TASK_ITEM)
     // The innermost item: a click in a nested item ticks that one, not its parent.
     if (!onToggleItem || !li || target.closest('a') || !box.current) return
-    // Selecting an item's text, with a long press or the mouse, doesn't tick it. Its box always does.
-    if (!target.matches('input') && hasSelectedText(li)) return
+    // A long press on an item's text, or dragging the mouse over it, is for selecting it. The box always ticks.
+    const longPress = touchedAt.current !== null && event.timeStamp - touchedAt.current > LONG_PRESS
+    if (!target.matches('input') && (longPress || hasSelectedText(li))) return
     // The box stays as it is: it changes only when the card comes back from Vikunja (the store ignores clicks while saving).
     event.preventDefault()
     onToggleItem([...box.current.querySelectorAll(TASK_ITEM)].indexOf(li), checklistItem(li).text)
   }
 
+  function onPointerDown(event: React.PointerEvent) {
+    touchedAt.current = event.pointerType === 'touch' ? event.timeStamp : null
+  }
+
   if (!safe.trim()) return null
-  return <div ref={box} className={className} onClick={onClick} dangerouslySetInnerHTML={{ __html: safe }} />
+  return <div ref={box} className={className} onPointerDown={onPointerDown} onClick={onClick} dangerouslySetInnerHTML={{ __html: safe }} />
 }
