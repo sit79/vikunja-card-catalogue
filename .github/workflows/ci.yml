@@ -1,4 +1,4 @@
-# Typecheck, build and tests, and the Docker image behind the example proxy, on every pull request
+# Typecheck, build, lint and tests, and the Docker image behind the example proxy, on every pull request
 # and on main.
 # The tests run against the in-memory fake Vikunja, so this needs no secrets.
 name: CI
@@ -31,6 +31,7 @@ jobs:
       - run: npm ci
       # Includes the typecheck.
       - run: npm run build
+      - run: npm run lint
       - run: npm test
 
   image:

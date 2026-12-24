@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
@@ -94,6 +95,44 @@ describe('when another cabinet can’t be opened', () => {
     await pickCabinet(user, 'Garden')
 
     expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
+  })
+})
+
+describe('when Vikunja can’t say whether there still is a session', () => {
+  const REFRESH = /^\/user\/token\/refresh$/
+
+  test.each([
+    ['the network is down', 'network' as const],
+    ['the proxy answers for it', 502],
+  ])('%s: a reload offers Try again rather than the login card, and needs no password', async (_, how) => {
+    const first = render(<App />)
+    await logIn()
+    await screen.findByRole('heading', { name: 'Board' })
+    first.unmount()
+    fake.fail('POST', REFRESH, how)
+    render(<App />)
+    const user = userEvent.setup()
+
+    // Still down: the same page again.
+    await user.click(await screen.findByRole('button', { name: 'Try again' }))
+    const again = await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.queryByRole('button', { name: 'Log in' })).not.toBeInTheDocument()
+    fake.stopFailing()
+    await user.click(again)
+
+    expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument()
+  })
+
+  test('with a card on view: the change fails with a slip, and the card stays', async () => {
+    render(<App />)
+    const user = await atSecondCardOfOpen()
+    fake.expireAccessTokens()
+    fake.fail('POST', REFRESH, 502)
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Priority' }), 'Medium')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Priority not changed: Vikunja said: /)
+    expectBackAtSecondCardOfOpen()
   })
 })
 

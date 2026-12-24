@@ -44,7 +44,7 @@ export function LoginCard({ onLogin }: Props) {
 
   return (
     <main className="login">
-      <form className="card ruled login-card" onSubmit={submit} aria-labelledby="login-heading">
+      <form className="card ruled login-card" onSubmit={(event) => void submit(event)} aria-labelledby="login-heading">
         <h1 id="login-heading" className="card-heading">Card Catalogue</h1>
         <p className="typed">Sign in with your Vikunja account.</p>
         <label className="typed" htmlFor="username">Username</label>

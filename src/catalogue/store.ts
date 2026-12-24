@@ -316,7 +316,7 @@ export function useCatalogue(
    * Sends a change to Vikunja. Nothing on screen changes until Vikunja has
    * accepted it; then `send`'s result applies Vikunja's answer and a confirmation slip shows. If
    * Vikunja refuses or can't be reached, an error slip says why and the card stays as it is.
-   * Resolves to whether Vikunja accepted all of it.
+   * Resolves to whether Vikunja accepted all of it, and never rejects.
    */
   const change = useCallback(
     (send: () => Promise<Accepted>, slips: Slips): Promise<boolean> => {
@@ -380,7 +380,7 @@ export function useCatalogue(
       /** Where the card went, as the slip says it: the cabinet's name when it changed cabinet. */
       const placeName = (d: { name: string }) => (kind === 'withdraw' ? to.name : to.id === cabinet.id ? d.name : `${to.name} › ${d.name}`)
       const target = drawer ?? landing
-      changeCard(
+      void changeCard(
         async (card) => {
           let partialSlip: Slip | undefined
           if (to.id === cabinet.id) {
@@ -440,8 +440,9 @@ export function useCatalogue(
   }, [fileCard, state])
 
   const setPriority = useCallback(
-    (value: number) =>
-      saveCard({ priority: value }, { confirmation: `Priority set to ${PRIORITY_NAMES[value]}.`, failure: 'Priority not changed' }),
+    (value: number) => {
+      void saveCard({ priority: value }, { confirmation: `Priority set to ${PRIORITY_NAMES[value]}.`, failure: 'Priority not changed' })
+    },
     [saveCard],
   )
 
@@ -456,7 +457,7 @@ export function useCatalogue(
         update((s) => ({ ...s, slip: slip('error', 'Checklist not changed: this checklist can’t be ticked here; tick it in Vikunja.') }))
         return
       }
-      saveCard({ description }, { confirmation: `${item.checked ? 'Unticked' : 'Ticked'} “${item.text}”.`, failure: 'Checklist not changed' })
+      void saveCard({ description }, { confirmation: `${item.checked ? 'Unticked' : 'Ticked'} “${item.text}”.`, failure: 'Checklist not changed' })
     },
     [saveCard, state, update],
   )
