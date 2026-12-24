@@ -484,13 +484,17 @@ describe('cardAfterRefile', () => {
 })
 
 describe('dateStamps', () => {
-  const task = { created: '2026-03-14T12:00:00Z', updated: '2026-09-02T12:00:00Z', done_at: '0001-01-01T00:00:00Z' }
+  const task = { created: '2026-03-14T12:00:00Z', updated: '2026-09-02T12:00:00Z', done: false, done_at: '0001-01-01T00:00:00Z' }
   test.each([
+    ['no completed for a card that isn’t done, even with a done_at', { ...task, done_at: '2026-11-30T12:00:00Z' }, [
+      { label: 'Received', date: '14 MAR 2026' },
+      { label: 'Last changed', date: '02 SEP 2026' },
+    ]],
     ['received and last changed, no completed while done_at is unset', task, [
       { label: 'Received', date: '14 MAR 2026' },
       { label: 'Last changed', date: '02 SEP 2026' },
     ]],
-    ['completed too, once done_at is set', { ...task, done_at: '2026-11-30T12:00:00Z' }, [
+    ['completed too, once the card is done', { ...task, done: true, done_at: '2026-11-30T12:00:00Z' }, [
       { label: 'Received', date: '14 MAR 2026' },
       { label: 'Last changed', date: '02 SEP 2026' },
       { label: 'Completed', date: '30 NOV 2026' },

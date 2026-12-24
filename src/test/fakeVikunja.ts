@@ -11,7 +11,9 @@ import type { Label, ProjectView, ViewKind } from '../vikunja/types'
 interface FakeUser { id: number; username: string; password: string; totp?: string }
 interface FakeComment { id: number; comment: string; created: string; authorId: number }
 interface FakeTask {
-  id: number; index: number; title: string; project_id: number; bucket_id: number; created: string; updated: string; done_at: string
+  id: number; index: number; title: string; project_id: number; bucket_id: number; created: string; updated: string
+  /** Not the same as having a `done_at`: see the PATCH handler. */
+  done: boolean; done_at: string
   /** Vikunja sorts a drawer by position, smallest first; a refiled card keeps its position. */
   position: number
   labelIds: number[]; description: string; priority: number; comments: FakeComment[]
@@ -29,8 +31,8 @@ export interface ProjectSpec {
   sharedWith?: string[]
   /** Every project gets list, gantt and table views, and a kanban view unless `kanban: false`. */
   kanban?: boolean
-  /** The kanban view's buckets, left to right. The first is the default bucket; one titled Done is the done bucket. */
-  buckets?: { title: string; tasks?: (string | TaskSpec)[]; /** Most tasks the bucket takes; none if left out. */ limit?: number }[]
+  /** The kanban view's buckets, left to right. The first is the default bucket; one titled Done, or with `done`, is the done bucket. */
+  buckets?: { title: string; tasks?: (string | TaskSpec)[]; /** Most tasks the bucket takes; none if left out. */ limit?: number; done?: true }[]
 }
 
 export interface TaskSpec {
@@ -141,7 +143,7 @@ class FakeVikunja {
           this.tasks.push({
             id: this.id(), index: index++, title: task.title, project_id: project.id, bucket_id: bucket.id, position: (this.tasks.length + 1) * 65536,
             created: task.created ?? '2026-01-05T10:00:00Z', updated: task.updated ?? task.created ?? '2026-01-05T10:00:00Z',
-            done_at: task.done_at ?? NEVER, labelIds: (task.labels ?? []).map((l) => this.label(l).id),
+            done: task.done_at !== undefined, done_at: task.done_at ?? NEVER, labelIds: (task.labels ?? []).map((l) => this.label(l).id),
             description: task.description ?? '', priority: task.priority ?? 0,
             comments: (task.comments ?? []).map(({ author, ...c }) => ({
               id: this.id(), ...c, authorId: author ? this.users.find((u) => u.username === author)!.id : project.ownerId,
@@ -150,8 +152,9 @@ class FakeVikunja {
         }
       }
       const mine = this.buckets.filter((b) => b.viewId === view.id)
+      const done = spec.buckets?.findIndex((b) => b.done || b.title === 'Done') ?? -1
       view.default_bucket_id = mine[0]?.id ?? 0
-      view.done_bucket_id = mine.find((b) => b.title === 'Done')?.id ?? 0
+      view.done_bucket_id = mine[done]?.id ?? 0
     }
     return project
   }
@@ -170,7 +173,7 @@ class FakeVikunja {
       project: this.projects.find((p) => p.id === t.project_id)!.title,
       bucket: this.buckets.find((b) => b.id === t.bucket_id)?.title ?? null,
       index: t.index,
-      done: t.done_at !== NEVER,
+      done: t.done,
     }
   }
 
@@ -270,7 +273,7 @@ class FakeVikunja {
     const comments = this.commentsOldestFirst(t).slice(0, 50)
     return {
       id: t.id, index: t.index, title: t.title, project_id: t.project_id, bucket_id: t.bucket_id, position: t.position, description: t.description, priority: t.priority,
-      done: t.done_at !== NEVER, done_at: t.done_at, created: t.created, updated: t.updated, labels: labels.length ? labels : null,
+      done: t.done, done_at: t.done_at, created: t.created, updated: t.updated, labels: labels.length ? labels : null,
       ...(expand.includes('comment_count') ? { comment_count: t.comments.length } : {}),
       ...(expand.includes('comments') ? { comments: comments.length ? comments.map((c) => this.commentJson(c)) : null } : {}),
     }
@@ -378,7 +381,7 @@ class FakeVikunja {
         const task: FakeTask = {
           id: this.id(), index: this.nextIndex(project.id), title, project_id: project.id, bucket_id: view?.default_bucket_id ?? 0,
           position: Math.max(0, ...this.tasks.map((t) => t.position)) + 65536,
-          created: now, updated: now, done_at: NEVER, labelIds: [], description: description ?? '', priority: 0, comments: [],
+          created: now, updated: now, done: false, done_at: NEVER, labelIds: [], description: description ?? '', priority: 0, comments: [],
         }
         this.tasks.push(task)
         return HttpResponse.json({ ...this.taskJson(task), bucket_id: 0 }, { status: 201 })
@@ -399,7 +402,11 @@ class FakeVikunja {
           const view = this.views.find((v) => v.project_id === target.id && v.view_kind === 'kanban')
           task.index = this.nextIndex(target.id)
           task.project_id = target.id
-          task.bucket_id = (task.done_at !== NEVER && view?.done_bucket_id) || (view?.default_bucket_id ?? 0)
+          task.bucket_id = (task.done && view?.done_bucket_id) || (view?.default_bucket_id ?? 0)
+          // As Vikunja 2.9.1 does (checked on a test card): landing in a default bucket that is also the
+          // done bucket gives the task a completion date, although it isn't done. It keeps that date
+          // until it leaves a done bucket by a bucket move.
+          if (!task.done && task.bucket_id === view?.done_bucket_id) task.done_at = new Date().toISOString()
         }
         if (changes.title !== undefined) task.title = changes.title
         if (changes.priority !== undefined) task.priority = changes.priority
@@ -435,8 +442,13 @@ class FakeVikunja {
         const leavesDone = task.bucket_id === view.done_bucket_id
         task.bucket_id = bucket.id
         task.updated = now
-        if (bucket.id === view.done_bucket_id) task.done_at = now
-        else if (leavesDone) task.done_at = NEVER
+        if (bucket.id === view.done_bucket_id) {
+          task.done = true
+          task.done_at = now
+        } else if (leavesDone) {
+          task.done = false
+          task.done_at = NEVER
+        }
         return reply()
       })),
 

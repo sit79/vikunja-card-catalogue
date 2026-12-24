@@ -34,7 +34,7 @@ beforeEach(() => {
   fake.addProject({ title: 'Garden', buckets: [{ title: 'Beds', tasks: ['Mulch the roses.'] }, { title: 'Shed', tasks: [] }] })
   dropped = fake.addProject({
     title: 'Dropped',
-    buckets: [{ title: 'Dropped ideas', tasks: ['Learn to juggle three balls.', { title: 'Paint the fence.', done_at: '2026-10-01T12:00:00Z' }] }],
+    buckets: [{ title: 'Dropped ideas', done: true, tasks: ['Learn to juggle three balls.', { title: 'Paint the fence.', done_at: '2026-10-01T12:00:00Z' }] }],
   })
 })
 
@@ -161,6 +161,26 @@ describe('withdrawing', () => {
     expect(card()).toHaveAccessibleName('Card #3')
     expect(screen.getByTestId('stamp')).toHaveTextContent('Withdrawn')
     expect(screen.getByTestId('stamp')).toHaveClass('stamp-withdrawn')
+  })
+
+  // The withdrawal cabinet's only drawer is also its done drawer, so Vikunja gives every card withdrawn there a completion date.
+  test.each([
+    ['a card that isn’t done has no Completed stamp once it is withdrawn', 'Open', 'Replace the silicone seal.', ['Received', 'Last changed']],
+    ['a done card keeps its Completed stamp', 'Done', 'Descale the kettle.', ['Received', 'Last changed', 'Completed']],
+  ])('%s', async (_, drawer, title, stamps) => {
+    render(<App withdrawalCabinet={withDropped} />)
+    const user = await logIn()
+    await openDrawer(user, drawer)
+    await user.click(panel().getByRole('button', { name: 'Withdraw to “Dropped”' }))
+    await screen.findByText('Withdrawn to Dropped.')
+    expect(fake.task(title).done_at).not.toMatch(/^0001-/)
+
+    await openCabinet(user, 'Dropped', 'Dropped ideas')
+    await user.click(tabs().getByRole('button', { name: new RegExp(title.slice(0, 12)) }))
+    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+
+    const list = within(within(card()).getByRole('list', { name: 'Date stamps' }))
+    expect(list.getAllByRole('listitem').map((li) => li.textContent!.replace(/\d.*/, ''))).toEqual(stamps)
   })
 
   test('a done card stays done when it is withdrawn, as Vikunja keeps it', async () => {

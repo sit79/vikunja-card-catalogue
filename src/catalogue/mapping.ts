@@ -465,12 +465,15 @@ export function cardAfterRefile(cards: { id: number }[], refiledId: number): num
   return rest[Math.min(Math.max(i, 0), rest.length - 1)]?.id ?? null
 }
 
-/** The date stamps on the back: received, last changed and, once set, completed. */
-export function dateStamps(task: Pick<Task, 'created' | 'updated' | 'done_at'>): DateStamp[] {
+/**
+ * The date stamps on the back: received, last changed and, for a done card, completed. The date alone
+ * doesn't make a card done: Vikunja also sets it on one withdrawn into a drawer that is the done drawer too.
+ */
+export function dateStamps(task: Pick<Task, 'created' | 'updated' | 'done' | 'done_at'>): DateStamp[] {
   return [
     { label: 'Received', date: formatStampDate(task.created) },
     { label: 'Last changed', date: formatStampDate(task.updated) },
-    ...(isSet(task.done_at) ? [{ label: 'Completed', date: formatStampDate(task.done_at) }] : []),
+    ...(task.done && isSet(task.done_at) ? [{ label: 'Completed', date: formatStampDate(task.done_at) }] : []),
   ]
 }
 
