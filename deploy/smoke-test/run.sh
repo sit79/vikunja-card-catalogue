@@ -6,6 +6,9 @@
 #
 # The folder is the one mounted into the catalogue's container. It has to be empty at the start:
 # the test puts a catalogue-config.json in it while the container runs, and takes it away again.
+#
+# Run it from the checkout the image was built from, with its whole history and its tags: the version
+# git reports there has to be in the app.
 set -eu
 
 base=$1
@@ -14,6 +17,13 @@ failures=0
 
 if [ -e "$config_file" ]; then
   echo "$config_file already exists; the smoke test needs an empty folder" >&2
+  exit 2
+fi
+# As the build asks for it (see vite.config.ts); with no version tag this is only the commit's short hash.
+version=$(git -C "$(dirname "$0")" describe --tags --long --always --abbrev=7 \
+  --match='v[0-9]*.[0-9]*.[0-9]*' --exclude='*[!v0-9.]*' --exclude='?*v*' --exclude='*.*.*.*') || version=
+if [ -z "$version" ]; then
+  echo "git reports no version here; the smoke test has to run in the checkout the image was built from" >&2
   exit 2
 fi
 trap 'rm -f "$config_file"' EXIT
@@ -41,6 +51,7 @@ check 'the page is checked for a newer version on every visit' 'Cache-Control: n
 script=$(printf '%s' "$page" | sed -n 's/.*src="\(\/assets\/[^"]*\.js\)".*/\1/p')
 check 'the page names its script' '/assets/' "$script"
 check 'the script is served' '200' "$(status "$base$script")"
+check 'the version git reports is in the app' "$version" "$(get "$base$script" | grep -oF "$version" | head -n 1)"
 check 'the script is kept by the browser' 'immutable' "$(headers "$base$script")"
 check 'the home-screen manifest is served' '200' "$(status "$base/manifest.webmanifest")"
 check 'a missing file is a 404, not the page' '404' "$(status "$base/assets/missing.js")"
