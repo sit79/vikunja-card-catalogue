@@ -54,7 +54,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 
 ## Back of the card and pencil notes
 
-- **Turning over:** the Turn over button (it reads Front on the back) and, on touch screens, a tap on the card. A mouse click on the card doesn't turn it, and a tap on a control (link, button, field, checkbox) is the control's. Going to another card shows its front.
+- **Turning over:** only with the Turn over button (it reads Front on the back). A tap or a click on the card doesn't turn it: that got in the way of selecting text. Going to another card shows its front.
 - **Pencil notes are read when the back is turned,** all of them, with `comments(taskId)` (Vikunja pages them, 50 a page, oldest first; checked on the real instance). If they can't be read, the back says so and still shows the date stamps. They are read again after every save, so the back is right even if the card was turned meanwhile.
 - **Shown as their HTML,** newest first, sanitised like the description; checklists in them are read-only. Each is signed with its author (display name, else username) and date; all are in the same pencil hand. Every one can be read in full from the card.
 - **Continuation cards:** the back is a card with continuation cards stapled behind it, instead of scrolling. Each holds as many pencil notes as fit. The first holds the date stamps and the "Add a pencil note" field. "Card 2 of 3" with ‹ › turns them.
@@ -120,11 +120,11 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 - **When:** a screen up to 600 px wide that is used with a finger (`(max-width: 600px) and (pointer: coarse)`), asked in one place (`useMedia.ts`); the styles follow its `phone` class. A phone on its side and a narrow desktop window get the desktop layout.
 - **Bottom bar and File sheet:** the sheet is a modal dialog, "File card #12", with the same filing actions as the desktop panel; Close, Escape or a tap beside it puts it away, and so does every action. The bar stays in an empty drawer with only File… working, as that is the way to type a new card. While something is in the typewriter there is no bar.
 - **Header:** the "Inbox drawer · Card 1 of 3" line is left out, as in the design; it is only read out by a screen reader. Log out stays, smaller.
-- **Swiping** works with a finger in both layouts, like the tap that turns the card; the mouse does neither. The first 10 pt decide whether the finger swipes or scrolls. A second finger ends the swipe. On the back a swipe turns the continuation cards; past the last or first one it goes to the next or previous card.
-- **Checklist items:** a tap on an item's text on the front only ticks it and doesn't turn the card; a drag that starts there swipes. In pencil notes, where checklists are read-only, it turns the card.
-- **Text on the front can't be selected** in the iPhone layout, so that a drag never selects it.
+- **Swiping** works with a finger in both layouts, not with the mouse. The first 10 pt decide whether the finger swipes or scrolls. A second finger ends the swipe. While text on the card is selected, a drag changes the selection and doesn't move the card; a tap elsewhere clears it. On the back a swipe turns the continuation cards; past the last or first one it goes to the next or previous card.
+- **Checklist items:** a tap on an item's text on the front ticks it, a drag that starts there swipes, and selecting the text doesn't tick it; the first tap or click on selected text only clears the selection. In pencil notes checklists are read-only, and a tap does nothing.
+- **Text can be selected** with a long press, on the front and on the back. On the front this still has to be tried on a real iPhone, together with swiping.
 - **Home screen:** the manifest is `public/manifest.webmanifest`; the PNG icons are drawn from `public/icon.svg`. There is no service worker. The app expects to be served at the root of its address.
-- **Checked on a real iPhone** (2026-12-23, issue #34), from the home screen: it opens as a standalone app with its icon, and nothing hides under the status bar, the Dynamic Island or the home indicator; with the on-screen keyboard open, the field being typed in, the formatting keys and Cancel and Save stay within reach, on cards and in pencil notes; and a long press to select text on the back doesn't turn the card.
+- **Checked on a real iPhone** (2026-12-23, issue #34), from the home screen: it opens as a standalone app with its icon, and nothing hides under the status bar, the Dynamic Island or the home indicator; with the on-screen keyboard open, the field being typed in, the formatting keys and Cancel and Save stay within reach, on cards and in pencil notes; and text on the back can be selected with a long press.
 
 ## Motion, keyboard and touch
 

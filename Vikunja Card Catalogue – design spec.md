@@ -81,7 +81,7 @@ Moving, retyping, priority changes and new notes show a confirmation slip for 2.
 | Switch board | Board / Dropped toggle | Same toggle | Opens the board’s first drawer |
 | Open a drawer | Drawer front | Drawer front | Shows that column’s first card |
 | Browse cards | Previous / Next buttons, card tabs | Swipe, ‹ › buttons, card tabs | Next card slides in from the matching side; wraps around at the ends |
-| Turn over | Turn over button | Tap the card, or Turn over | 3D flip to the back and back again |
+| Turn over | Turn over button | Same | 3D flip to the back and back again |
 | Move to another column | Drawer button in “File this card” | File… → drawer button | “Refiled to X”; next card in the drawer comes forward |
 | Move to Dropped | Withdraw to “Dropped” | Same, in the File sheet | “Withdrawn to Dropped”; red WITHDRAWN stamp |
 | Move back from Dropped | Drawer button on the Dropped board | Same | “Restored to X” |
@@ -90,7 +90,7 @@ Moving, retyping, priority changes and new notes show a confirmation slip for 2.
 | Add a comment | Pencil notes → field on the back | Same | Note appears on the back and on the front |
 | Edit title and description | Retype title & description | File… → Retype card | “Retyped”; empty titles are not saved |
 
-On the iPhone the card follows your finger and tilts while dragging. A drag over 70 pt switches cards; a shorter one springs back. Taps on the dropdown, checkboxes, fields and buttons never turn the card. The drawer button for the card’s current column is shown as “X · here” and does nothing.
+On the iPhone the card follows your finger and tilts while dragging. A drag over 70 pt switches cards; a shorter one springs back. Tapping the card doesn’t turn it. The drawer button for the card’s current column is shown as “X · here” and does nothing.
 
 ## Visual style
 

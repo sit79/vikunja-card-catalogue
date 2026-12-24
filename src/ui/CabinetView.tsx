@@ -182,7 +182,6 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter }: {
                     card={card}
                     loadPencilNotes={catalogue.loadPencilNotes}
                     loadAttachment={catalogue.loadAttachment}
-                    onTap={turn}
                     onSwipe={swipe}
                     draft={drafts[card.id] ?? NO_DRAFT}
                     onDraft={(draft) => setDrafts((all) => ({ ...all, [card.id]: draft }))}
@@ -199,7 +198,6 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter }: {
                     key={card.id}
                     card={card}
                     loadAttachment={catalogue.loadAttachment}
-                    onTap={turn}
                     onSwipe={swipe}
                     onSetPriority={catalogue.setPriority}
                     onToggleItem={catalogue.toggleChecklistItem}

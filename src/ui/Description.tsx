@@ -2,6 +2,7 @@ import DOMPurify from 'dompurify'
 import { useEffect, useMemo, useRef } from 'react'
 import { checklistItem, imageAddress, MENTION, nameMentions, TASK_ITEM, vikunjaAttachment } from '../catalogue/mapping'
 import type { LoadAttachment } from '../catalogue/store'
+import { hasSelectedText } from './hasSelectedText'
 import { showImage } from './showImage'
 
 const purify = DOMPurify(window)
@@ -79,6 +80,8 @@ export function Description({ html, loadAttachment, onToggleItem, saving = false
     const li = target.closest(TASK_ITEM)
     // The innermost item: a click in a nested item ticks that one, not its parent.
     if (!onToggleItem || !li || target.closest('a') || !box.current) return
+    // Selecting an item's text, with a long press or the mouse, doesn't tick it. Its box always does.
+    if (!target.matches('input') && hasSelectedText(li)) return
     // The box stays as it is: it changes only when the card comes back from Vikunja (the store ignores clicks while saving).
     event.preventDefault()
     onToggleItem([...box.current.querySelectorAll(TASK_ITEM)].indexOf(li), checklistItem(li).text)

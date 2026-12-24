@@ -68,30 +68,18 @@ describe('turning the card over', () => {
     expect(card()).toHaveTextContent('Back up the old laptop.')
   })
 
-  test('a tap on the card turns it over and back; taps on its controls never do', async () => {
+  test('neither a tap nor a mouse click on the card turns it, front or back', async () => {
     render(<App />)
     const user = await logIn()
-
-    await user.pointer({ keys: '[TouchA]', target: within(card()).getByRole('combobox', { name: /Priority/ }) })
-    await user.pointer({ keys: '[TouchA]', target: within(card()).getByRole('link', { name: 'Checklist' }) })
-    expect(card()).toHaveAccessibleName('Card #1')
 
     await user.pointer({ keys: '[TouchA]', target: within(card()).getByText('Back up the old laptop.') })
-    expect(await screen.findByRole('article', { name: 'Card #1, back' })).toBeInTheDocument()
-
-    await user.pointer({ keys: '[TouchA]', target: within(card()).getByRole('button', { name: 'read more' }) })
-    expect(card()).toHaveAccessibleName('Card #1, back')
-
-    await user.pointer({ keys: '[TouchA]', target: within(card()).getByRole('heading', { name: 'Card #1' }) })
-    expect(card()).toHaveAccessibleName('Card #1')
-  })
-
-  test('a mouse click on the card doesn’t turn it: on a desk, Turn over does', async () => {
-    render(<App />)
-    const user = await logIn()
-
     await user.click(within(card()).getByText('Back up the old laptop.'))
     expect(card()).toHaveAccessibleName('Card #1')
+
+    await turnOver(user)
+    await user.pointer({ keys: '[TouchA]', target: within(card()).getByRole('heading', { name: 'Card #1' }) })
+    await user.click(within(card()).getByRole('heading', { name: 'Card #1' }))
+    expect(card()).toHaveAccessibleName('Card #1, back')
   })
 
   test('going to another card shows its front', async () => {
