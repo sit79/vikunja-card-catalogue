@@ -12,7 +12,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
-- **Wait for CI**: `gh run list --branch <branch> --limit 1` for the run's id (a new push takes a few seconds to show up; compare the commit), then `gh run watch <run id> --exit-status --compact`. It prints much less than `gh pr checks --watch`.
+- **Wait for CI**: `gh run list --commit <full hash>` for the run's id (if it lists nothing yet, ask again after a few seconds), then `gh run watch <run id> --exit-status --compact`. It prints much less than `gh pr checks --watch`.
 
 **Issue numbers vs. card numbers.** In this project a bare `#12` means a card number (a Vikunja task's per-project `index`, see `GLOSSARY.md`). In issues, commits and conversation, write GitHub issues as `issue #12` (or `GH-12` in prose) and cards as `card #12`, and say which one you mean when a number could be either. GitHub auto-links a bare `#12` in issue bodies and commit messages to issue 12, so when a card number appears there, write `card #12` or put it in backticks.
 

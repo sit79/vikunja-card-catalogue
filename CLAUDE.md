@@ -13,7 +13,7 @@ The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted
 - `npm run lint`: finds promises whose failure nobody handles. Write `void` before a call only if it can't reject.
 - `npm run build`: typecheck and build the static app into `dist/`.
 - `npm run dev`: dev server. With `VIKUNJA_URL=http://host:port npm run dev` it passes `/api/v2` to that Vikunja, so login works on the same origin.
-- `npm run look`: checks the app in headless Chrome against the fake Vikunja, in both layouts, and prints the paths of the screenshots; look at them after a change to the UI. For your own steps, pass a module: `npm run look -- steps.mjs` (`scripts/look.mjs` says what steps get). It opens a port and starts Chrome, so a sandboxed shell has to run it outside the sandbox. `$TMPDIR` is another folder there, so give the full path of your steps.
+- `npm run look`: checks the app in headless Chrome against the fake Vikunja, in both layouts, and prints the paths of the screenshots; look at them after a change to the UI. For your own steps, pass a module: `npm run look -- steps.mjs` (`scripts/look.mjs` says what steps get). It opens a port and starts Chrome, so a sandboxed shell has to run it outside the sandbox. Outside the sandbox `$TMPDIR` is a different folder, so give the full path of your steps.
 - `deploy/smoke-test/run.sh <base url> <configuration folder>`: checks the running Docker image behind the example proxy; CI runs it (job `image` in `.github/workflows/ci.yml` shows how). Needs Docker, and has to run in the checkout the image was built from, with its history and tags.
 - `scripts/version-from-git.sh`: says which version this checkout is; the build, the smoke test and the release steps use it.
 

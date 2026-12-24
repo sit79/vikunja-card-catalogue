@@ -19,7 +19,7 @@ The script says the last version and the commits since: `v1.2.3-4-gabc1234` is f
 
 Each line of the log is a merged pull request; read the ones whose title doesn't say what changes for the user. If nothing was merged since the last tag, say so and stop.
 
-Check that CI passed on this commit: `gh run list --branch main --commit <full hash of HEAD>`. If it is not listed yet, ask again after a few seconds; if it is still running, wait for it with `gh run watch <run id> --exit-status --compact`; if it failed, tell the user instead of releasing.
+Check that CI passed on this commit: `gh run list --branch main --commit <full hash of HEAD>`. If it isn't finished, wait as in "Wait for CI" in `docs/agents/issue-tracker.md`; if it failed, tell the user instead of releasing.
 
 ## 2. Propose a number
 

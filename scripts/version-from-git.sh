@@ -3,7 +3,7 @@
 # nearest version tag, "abc1234" a commit with no version tag. Fails without git or a repository.
 # The build (vite.config.ts), the smoke test and the release steps all ask here.
 set -eu
-root=$(cd "$(dirname "$0")/.." && pwd -P)
+root=$(CDPATH= cd "$(dirname "$0")/.." && pwd -P)
 # The ceiling keeps git from answering for another repository that this folder lies in.
 GIT_CEILING_DIRECTORIES=$(dirname "$root")
 export GIT_CEILING_DIRECTORIES
