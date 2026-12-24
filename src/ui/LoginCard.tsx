@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { ErrorCode, VikunjaError, type LoginCredentials } from '../vikunja/client'
+import { VersionLine } from './VersionLine'
 
 interface Props {
   onLogin(credentials: LoginCredentials): Promise<void>
+  version: string | null
 }
 
 function messageFor(error: unknown, askedForTotp: boolean): { text: string; needsTotp?: boolean } {
@@ -20,7 +22,7 @@ function messageFor(error: unknown, askedForTotp: boolean): { text: string; need
 }
 
 /** The login card: a ruled index card asking for the Vikunja username and password. */
-export function LoginCard({ onLogin }: Props) {
+export function LoginCard({ onLogin, version }: Props) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [totp, setTotp] = useState('')
@@ -59,6 +61,7 @@ export function LoginCard({ onLogin }: Props) {
         )}
         {message && <p role="alert" className="pencil login-message">{message}</p>}
         <button type="submit" className="btn" disabled={busy}>Log in</button>
+        <VersionLine version={version} />
       </form>
     </main>
   )

@@ -13,6 +13,7 @@ import type { Direction } from './useCardGestures'
 import { useCardMotion } from './useCardMotion'
 import { useKeepFocus } from './useKeepFocus'
 import { usePhone, useReducedMotion } from './useMedia'
+import { VersionLine } from './VersionLine'
 
 /** What is in the typewriter: the card on view (the Retype view), a new card, one of the card's pencil notes, or nothing. */
 type InTypewriter = 'card' | 'new card' | PencilNote | null
@@ -21,6 +22,7 @@ interface Props {
   catalogue: Catalogue
   /** Ends the session; rejects if Vikunja didn't end it. */
   onLogout(): Promise<void>
+  version: string | null
 }
 
 const cardCount = (n: number) => (n === 1 ? '1 card' : `${n} cards`)
@@ -66,7 +68,7 @@ function Header({ state, catalogue, typing, onLogout }: { state: CatalogueReady 
 }
 
 /** The open cabinet: drawer fronts, the open drawer's card tabs, the card on view and the buttons to browse. */
-function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter }: {
+function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, version }: {
   state: CatalogueReady
   catalogue: Catalogue
   /** The iPhone layout: a bottom bar and a File sheet instead of the panel. */
@@ -74,6 +76,7 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter }: {
   /** While something is in the typewriter, everything that would take it away waits until it is saved or cancelled. */
   inTypewriter: InTypewriter
   onTypewriter(inTypewriter: InTypewriter): void
+  version: string | null
 }) {
   const typing = inTypewriter !== null
   const { drawer, card, position } = onView(state)
@@ -218,7 +221,7 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter }: {
             </div>
             {!phone && <FilePanel title={card ? 'File this card' : 'File a card'}>{filingActions}</FilePanel>}
             {phone && sheetOpen && (
-              <FileSheet title={card ? `File card #${card.number}` : 'File a card'} onClose={() => setSheetOpen(false)}>
+              <FileSheet title={card ? `File card #${card.number}` : 'File a card'} onClose={() => setSheetOpen(false)} version={version}>
                 {filingActions}
               </FileSheet>
             )}
@@ -230,7 +233,7 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter }: {
 }
 
 /** A cabinet: name plate, drawer fronts, card tabs and the card on view. */
-export function CabinetView({ catalogue, onLogout }: Props) {
+export function CabinetView({ catalogue, onLogout, version }: Props) {
   const { state } = catalogue
   const ready = state.status === 'ready' ? state : null
   const [inTypewriter, setInTypewriter] = useState<InTypewriter>(null)
@@ -262,7 +265,8 @@ export function CabinetView({ catalogue, onLogout }: Props) {
       {state.status === 'loading' && <p className="status" role="status">Opening the catalogue…</p>}
       {state.status === 'failed' && <NotLoaded onTryAgain={catalogue.tryAgain} />}
       {ready && !ready.cabinet && <p className="status">You have no cabinets yet: no Vikunja project with a kanban view.</p>}
-      {ready?.cabinet && <OpenCabinet state={ready} catalogue={catalogue} phone={phone} inTypewriter={inTypewriter} onTypewriter={setInTypewriter} />}
+      {ready?.cabinet && <OpenCabinet state={ready} catalogue={catalogue} phone={phone} inTypewriter={inTypewriter} onTypewriter={setInTypewriter} version={version} />}
+      {!phone && <VersionLine version={version} />}
       <div className="slip-holder">
         {ready?.slip && (
           <p key={ready.slip.id} role={ready.slip.kind === 'error' ? 'alert' : 'status'} className={`slip slip-${ready.slip.kind}`}>

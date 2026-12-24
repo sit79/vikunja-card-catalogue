@@ -8,17 +8,22 @@ import { createVikunjaClient, SessionEndedError, type LoginCredentials, type Vik
 /** `unknown`: Vikunja couldn't be asked whether there still is a session. */
 type Session = 'starting' | 'unknown' | 'loggedOut' | 'loggedIn'
 
-function Catalogue({ client, onSessionEnded, onLogout, withdrawalCabinet }: {
+function Catalogue({ client, onSessionEnded, onLogout, withdrawalCabinet, version }: {
   client: VikunjaClient
   onSessionEnded(error: unknown): boolean
   onLogout(): Promise<void>
   withdrawalCabinet: WithdrawalCabinetSetting
+  version: string | null
 }) {
   const catalogue = useCatalogue(client, onSessionEnded, withdrawalCabinet)
-  return <CabinetView catalogue={catalogue} onLogout={onLogout} />
+  return <CabinetView catalogue={catalogue} onLogout={onLogout} version={version} />
 }
 
-export function App({ withdrawalCabinet = noWithdrawalCabinet }: { withdrawalCabinet?: WithdrawalCabinetSetting }) {
+export function App({ withdrawalCabinet = noWithdrawalCabinet, version = null }: {
+  withdrawalCabinet?: WithdrawalCabinetSetting
+  /** What git says about the commit the app was built from; null if there is nothing to say. */
+  version?: string | null
+}) {
   // One client per app instance: a reload starts with no access token in memory.
   const [client] = useState(createVikunjaClient)
   const [session, setSession] = useState<Session>('starting')
@@ -60,6 +65,6 @@ export function App({ withdrawalCabinet = noWithdrawalCabinet }: { withdrawalCab
 
   if (session === 'starting') return <p className="status" role="status">Opening the catalogue…</p>
   if (session === 'unknown') return <NotLoaded onTryAgain={tryAgain} />
-  if (session === 'loggedOut') return <LoginCard onLogin={login} />
-  return <Catalogue client={client} onSessionEnded={onSessionEnded} onLogout={logout} withdrawalCabinet={withdrawalCabinet} />
+  if (session === 'loggedOut') return <LoginCard onLogin={login} version={version} />
+  return <Catalogue client={client} onSessionEnded={onSessionEnded} onLogout={logout} withdrawalCabinet={withdrawalCabinet} version={version} />
 }

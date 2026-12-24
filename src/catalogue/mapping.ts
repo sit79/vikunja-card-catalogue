@@ -525,3 +525,16 @@ export function continuationCards<N extends Pick<PencilNote, 'html' | 'created'>
   }
   return cards
 }
+
+/**
+ * What the catalogue says about its own version, from what git says about the commit it was built from:
+ * the nearest version tag, the commits since and the short hash ("v1.0.0-3-gabc1234"), only the hash if
+ * there is no such tag, or null without git (see `vite.config.ts`).
+ */
+export function versionLine(fromGit: string | null): string {
+  if (!fromGit) return 'Unknown version'
+  const tagged = /^v(\d+\.\d+\.\d+)-(\d+)-g([0-9a-f]+)$/.exec(fromGit)
+  if (!tagged) return `Unreleased · ${fromGit}`
+  const [, number, commitsSince, hash] = tagged
+  return `Version ${number}${commitsSince === '0' ? '' : `+${commitsSince}`} · ${hash}`
+}

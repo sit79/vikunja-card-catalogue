@@ -1,14 +1,16 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { VersionLine } from './VersionLine'
 
 interface Props {
   title: string
   onClose(): void
   /** The filing actions. */
   children: ReactNode
+  version: string | null
 }
 
 /** The iPhone's File sheet: the filing actions, slid up over the card. Escape or a tap beside it puts it away, as Close does. */
-export function FileSheet({ title, onClose, children }: Props) {
+export function FileSheet({ title, onClose, children, version }: Props) {
   const sheet = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const dialog = sheet.current!
@@ -35,6 +37,7 @@ export function FileSheet({ title, onClose, children }: Props) {
         <button type="button" className="btn btn-plain" onClick={onClose}>
           Close
         </button>
+        <VersionLine version={version} />
       </div>
     </dialog>
   )
