@@ -31,6 +31,7 @@ The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted
 - `Vikunja Card Catalogue – design spec.md`: the design. It covers the mapping from Vikunja to the catalogue, both layouts (desktop and iPhone home-screen app), card anatomy, interactions and the visual style.
 - `GLOSSARY.md`: the project's vocabulary. Use its terms (cabinet, drawer, card, pencil note, refile, withdraw, …) when talking about the app.
 - `docs/decisions.md`: decisions that go beyond or override the spec, and open questions. Read it before designing or building anything. Where it disagrees with the spec, it wins.
+- `CODING_STANDARDS.md`: what a review checks. Every pull request that changes app code gets one (`/mattpocock-skills:code-review main`) before it is merged; its description says so, or says that it is still to come.
 - `docs/vikunja-api.md`: the Vikunja 2.8 API as checked against a real instance: example board and bucket IDs, which call each card action needs, rich-text handling, login, token permissions.
 - `vikunja-card-catalogue-prototype/`: the clickable prototype from a design canvas. It is a **reference to port from, not code to ship**; it won't run outside the canvas. `extracted/styles.css` and `extracted/logic.js` hold its CSS and all logic; its README explains the `.dc.html` template format.
 
