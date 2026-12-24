@@ -58,6 +58,10 @@ Issues and specs are GitHub Issues on `sit79/vikunja-card-catalogue`, via the `g
 
 The five default triage roles as GitHub labels. See `docs/agents/triage-labels.md`.
 
+### Releases
+
+Made by hand, only when the user asks, and tagged only after their OK. See `docs/agents/releases.md`.
+
 ### Domain docs
 
 Single-context: `GLOSSARY.md` at the root, decisions in `docs/decisions.md` (no `docs/adr/`). See `docs/agents/domain.md`.

@@ -2,7 +2,7 @@
 
 A playful second frontend for a self-hosted [Vikunja](https://vikunja.io). Instead of a kanban board, it shows one task at a time as a typewritten library index card in an oak card-catalogue drawer, for browsing non-urgent tasks the way you'd flip through a real catalogue.
 
-> **Status:** the first version is being finished: the app runs from a Docker image and has been used with Vikunja 2.8 and 2.9.1.
+> **Status:** the first version is out; the [releases](https://github.com/sit79/vikunja-card-catalogue/releases) say what changed. The app runs from a Docker image and has been used with Vikunja 2.8 and 2.9.1.
 
 ## The idea
 
@@ -35,7 +35,7 @@ It comes in two layouts: a desktop page and an iPhone home-screen web app with s
 
 ## How it's being built
 
-The project is developed with [Claude Code](https://claude.com/claude-code) and [Matt Pocock's skills](https://github.com/mattpocock/skills). [`CLAUDE.md`](CLAUDE.md) holds the instructions for the agent, and [`docs/agents/`](docs/agents/) configures the skills: work is tracked in this repo's GitHub Issues with the default triage labels, and decisions go into `docs/decisions.md`.
+The project is developed with [Claude Code](https://claude.com/claude-code) and [Matt Pocock's skills](https://github.com/mattpocock/skills). [`CLAUDE.md`](CLAUDE.md) holds the instructions for the agent, and [`docs/agents/`](docs/agents/) configures the skills and holds the steps for a release: work is tracked in this repo's GitHub Issues with the default triage labels, and decisions go into `docs/decisions.md`.
 
 ## Requirements
 
