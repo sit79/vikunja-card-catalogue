@@ -214,6 +214,12 @@ Vocabulary is in [GLOSSARY.md](../GLOSSARY.md).
 - **Logging out needs Vikunja** (issue #40): only Vikunja can end the session, because the app can't remove the refresh cookie. If the logout call fails, the user stays logged in and an error slip says so and why.
 - **Mentions** (issue #41) show as "@" and the user's name everywhere a description or pencil note is read, also in the pencil note on the front and in a reply's quote. In that quote the name is plain text, so replying doesn't mention the user again.
 
+### When calls to Vikunja fail (2026-12-24)
+
+- **Vikunja down when the app opens:** the app can't tell whether the session is still valid, so it shows "The catalogue could not be loaded from Vikunja." with "Try again" instead of the login card. A 5xx answer counts as down, because that is what the proxy sends. The login card comes only when Vikunja says there is no session.
+- **Every call has a row in `src/failures.test.tsx`** that says what the user sees when it fails. Two have no message of their own: an image that can't be downloaded shows its alt text, and a cabinet whose drawers can't be listed isn't offered for refiling.
+- **Linter:** only the two rules about unhandled promises (`oxlint`, type-aware), run by CI.
+
 ## Open questions
 
 - **Repeating cards and the done drawer:** Vikunja treats a repeating task refiled into the done drawer differently: it moves its dates on, leaves it not done and puts it back in the default drawer. The catalogue reads the drawers again after a refile, so it shows what Vikunja did, but the slip would still say "Refiled to Done." Decide the slip for that case when it comes up; the fake doesn't model repeating tasks yet.

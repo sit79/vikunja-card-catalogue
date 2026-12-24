@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { noWithdrawalCabinet, useCatalogue, type WithdrawalCabinetSetting } from './catalogue/store'
 import { CabinetView } from './ui/CabinetView'
 import { LoginCard } from './ui/LoginCard'
+import { NotLoaded } from './ui/NotLoaded'
 import { createVikunjaClient, SessionEndedError, type LoginCredentials, type VikunjaClient } from './vikunja/client'
 
-type Session = 'starting' | 'loggedOut' | 'loggedIn'
+/** `unknown`: Vikunja couldn't be asked whether there still is a session. */
+type Session = 'starting' | 'unknown' | 'loggedOut' | 'loggedIn'
 
 function Catalogue({ client, onSessionEnded, onLogout, withdrawalCabinet }: {
   client: VikunjaClient
@@ -20,17 +22,24 @@ export function App({ withdrawalCabinet = noWithdrawalCabinet }: { withdrawalCab
   // One client per app instance: a reload starts with no access token in memory.
   const [client] = useState(createVikunjaClient)
   const [session, setSession] = useState<Session>('starting')
+  // Goes up when the user asks to try again.
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let live = true
     client.refresh().then(
       (ok) => live && setSession(ok ? 'loggedIn' : 'loggedOut'),
-      () => live && setSession('loggedOut'),
+      () => live && setSession('unknown'),
     )
     return () => {
       live = false
     }
-  }, [client])
+  }, [attempt, client])
+
+  const tryAgain = useCallback(() => {
+    setSession('starting')
+    setAttempt((n) => n + 1)
+  }, [])
 
   const login = useCallback(async (credentials: LoginCredentials) => {
     await client.login(credentials)
@@ -50,6 +59,7 @@ export function App({ withdrawalCabinet = noWithdrawalCabinet }: { withdrawalCab
   }, [])
 
   if (session === 'starting') return <p className="status" role="status">Opening the catalogue…</p>
+  if (session === 'unknown') return <NotLoaded onTryAgain={tryAgain} />
   if (session === 'loggedOut') return <LoginCard onLogin={login} />
   return <Catalogue client={client} onSessionEnded={onSessionEnded} onLogout={logout} withdrawalCabinet={withdrawalCabinet} />
 }

@@ -102,9 +102,9 @@ describe('setting the priority', () => {
     await user.selectOptions(priority(), 'Medium')
     await screen.findByText('Priority set to Medium.')
 
-    act(() => vi.advanceTimersByTime(2700))
+    act(() => { vi.advanceTimersByTime(2700) })
     expect(screen.getByText('Priority set to Medium.')).toBeInTheDocument()
-    act(() => vi.advanceTimersByTime(200))
+    act(() => { vi.advanceTimersByTime(200) })
     expect(screen.queryByText('Priority set to Medium.')).not.toBeInTheDocument()
   })
 

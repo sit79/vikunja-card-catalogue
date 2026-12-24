@@ -4,7 +4,7 @@ interface Props {
   /** What is being typed, e.g. "Retyping card #12". */
   title: string
   saveLabel: string
-  onSave(): void
+  onSave(): Promise<void>
   /** Takes it out of the typewriter, dropping what wasn't saved. */
   onCancel(): void
   /** A change is on its way to Vikunja: the controls wait. */
@@ -21,7 +21,7 @@ export function TypewriterCard({ title, saveLabel, onSave, onCancel, saving, chi
         className="retype"
         onSubmit={(event) => {
           event.preventDefault()
-          if (!saving) onSave()
+          if (!saving) void onSave()
         }}
       >
         {children}

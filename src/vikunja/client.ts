@@ -40,7 +40,7 @@ export interface LoginCredentials {
 
 export interface VikunjaClient {
   login(credentials: LoginCredentials): Promise<void>
-  /** Renews the access token from the refresh cookie. Resolves to false if there is no session. */
+  /** Renews the access token from the refresh cookie. Resolves to false if there is no session; rejects if Vikunja can't say (it is down). */
   refresh(): Promise<boolean>
   /** Ends the session. If that fails, the session is still valid and the client stays logged in. */
   logout(): Promise<void>
@@ -135,6 +135,8 @@ export function createVikunjaClient(base = '/api/v2'): VikunjaClient {
     refreshing ??= (async () => {
       try {
         const response = await fetch(url('/user/token/refresh'), { method: 'POST', credentials: 'same-origin' })
+        // Also what a proxy answers while Vikunja is down: the session may well still be valid.
+        if (response.status >= 500) return await fail(response)
         if (!response.ok) {
           token = null
           return false

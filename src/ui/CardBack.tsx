@@ -133,7 +133,7 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, onTap, onSwipe
         </ul>
       )}
       {isBack && (
-        <form className="add-pencil-note" onSubmit={add}>
+        <form className="add-pencil-note" onSubmit={(event) => void add(event)}>
           <label htmlFor={fieldId}>{draft.replyTo ? `Reply to ${draft.replyTo.author}` : 'Add a pencil note'}</label>
           {draft.replyTo && (
             <div className="reply-to">
