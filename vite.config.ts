@@ -18,6 +18,7 @@ function versionFromGit(): string | null {
     return execFileSync(
       'git',
       // Only `v` and three numbers is a version: nothing but digits and dots after the v, and no third dot.
+      // deploy/smoke-test/run.sh asks the same way.
       ['describe', '--tags', '--long', '--always', '--abbrev=7', '--match=v[0-9]*.[0-9]*.[0-9]*', '--exclude=*[!v0-9.]*', '--exclude=?*v*', '--exclude=*.*.*.*'],
       // The ceiling keeps git from answering for another repository that this folder lies in.
       { cwd: root, env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(root) }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
