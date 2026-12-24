@@ -41,9 +41,11 @@ jobs:
       COMPOSE_FILE: deploy/compose.example.yml:deploy/smoke-test/compose.yml
       VIKUNJA_UPSTREAM: vikunja:3456
     steps:
+      # With the whole history and the tags: the image shows the version git reports.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       # A configuration left in public/ must not end up in the image; a later step looks for it.
       - run: |
           mkdir deploy/smoke-test/config
@@ -51,6 +53,12 @@ jobs:
       - run: docker compose up --detach --build
       - run: curl -sS -o /dev/null --retry 15 --retry-delay 1 --retry-all-errors --fail http://localhost:8001/
       - run: docker compose exec -T catalogue sh -c 'test -e /srv/index.html && test ! -e /srv/catalogue-config.json'
+      - name: Neither git nor its history is in the finished image
+        run: docker compose exec -T --user root catalogue sh -c '! command -v git && test -z "$(find / -xdev -name "*.git" -o -xdev -name HEAD)"'
       - run: deploy/smoke-test/run.sh http://localhost:8001 deploy/smoke-test/config
+      - name: Without the git history the build goes through, and the app holds no commit hash
+        run: |
+          git archive HEAD | docker build --tag without-git -
+          docker run --rm without-git sh -c "test -e /srv/index.html && ! grep -rqF $(git rev-parse --short=7 HEAD) /srv"
       - if: failure()
         run: docker compose logs
