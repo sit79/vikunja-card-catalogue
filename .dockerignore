@@ -1,4 +1,4 @@
-# Only what the image is built from, so nothing personal can end up in it.
+# Only what the build needs, so nothing personal can end up in the image.
 *
 !package.json
 !package-lock.json
@@ -8,6 +8,8 @@
 !public
 !src
 !deploy/static.Caddyfile
+# For the version. It stays in the build stage; the finished image gets only the built app.
+!.git
 # Given to the container when it runs, never built in.
 **/catalogue-config.json
 **/.DS_Store

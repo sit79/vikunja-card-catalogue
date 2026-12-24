@@ -4,11 +4,16 @@
 # The build's output is the same for every processor, so it runs on the builder's own.
 FROM --platform=$BUILDPLATFORM node:26-alpine AS build
 WORKDIR /app
+# The build asks git for the version it shows.
+RUN apk add --no-cache git
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY tsconfig.json vite.config.ts index.html ./
 COPY public ./public
 COPY src ./src
+# After the install, which stays cached when only the history changed. The brackets make it a pattern,
+# which may match nothing: without the history the build goes through and the app says "Unknown version".
+COPY .gi[t] ./.git/
 # The web server doesn't run as root, so everyone has to be able to read the files.
 RUN npm run build && chmod -R a+rX dist
 
