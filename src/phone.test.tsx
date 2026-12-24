@@ -160,6 +160,9 @@ describe('the File sheet', () => {
 
 type User = Awaited<ReturnType<typeof openCatalogue>>
 
+/** Selects the whole text of something, as a long press and its handles do. */
+const select = (element: Element) => window.getSelection()!.selectAllChildren(element)
+
 /** Puts a finger down on something and drags it, without lifting it yet. */
 async function drag(user: User, target: Element, dx: number, dy = 0) {
   await user.pointer([
@@ -193,7 +196,7 @@ describe('swiping', () => {
     expect(card()).toHaveAccessibleName('Card #3')
   })
 
-  test('a shorter drag springs back, and doesn’t turn the card', async () => {
+  test('a shorter drag springs back', async () => {
     const user = await openCatalogue()
 
     await swipe(user, card(), -70)
@@ -242,7 +245,7 @@ describe('swiping', () => {
     expect(card()).toHaveAccessibleName('Card #1, back')
   })
 
-  test('a tap on a checklist item’s text ticks it and doesn’t turn the card', async () => {
+  test('a tap on a checklist item’s text ticks it', async () => {
     const user = await openCatalogue()
 
     await user.pointer({ keys: '[TouchA]', target: within(card()).getByText('Sand them first') })
@@ -250,6 +253,54 @@ describe('swiping', () => {
     expect(await screen.findByRole('checkbox', { checked: true })).toBeInTheDocument()
     expect(fake.task('Oil the cutting boards.').description).toContain('data-checked="true"')
     expect(card()).toHaveAccessibleName('Card #1')
+  })
+
+  test('selecting a checklist item’s text doesn’t tick it; its box still does', async () => {
+    await openCatalogue()
+    const text = within(card()).getByText('Sand them first')
+
+    select(text)
+    fireEvent.click(text)
+    expect(fake.task('Oil the cutting boards.').description).toContain('data-checked="false"')
+    expect(within(card()).getByRole('checkbox')).toBeEnabled()
+
+    fireEvent.click(within(card()).getByRole('checkbox'))
+    expect(await screen.findByRole('checkbox', { checked: true })).toBeInTheDocument()
+    expect(fake.task('Oil the cutting boards.').description).toContain('data-checked="true"')
+  })
+
+  test('a long press on a checklist item’s text doesn’t tick it, even if it selects nothing', async () => {
+    const user = await openCatalogue()
+    const text = within(card()).getByText('Sand them first')
+
+    await user.pointer({ keys: '[TouchA>]', target: text })
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    await user.pointer({ keys: '[/TouchA]', target: text })
+    expect(within(card()).getByRole('checkbox')).toBeEnabled()
+    expect(fake.task('Oil the cutting boards.').description).toContain('data-checked="false"')
+
+    await user.pointer({ keys: '[TouchA]', target: text })
+    expect(await screen.findByRole('checkbox', { checked: true })).toBeInTheDocument()
+  })
+
+  test('while text on the card is selected, a drag doesn’t move the card', async () => {
+    await openCatalogue()
+    const title = within(card()).getByText('Oil the cutting boards.')
+    const finger = { pointerId: 7, pointerType: 'touch', isPrimary: true, clientY: 300 }
+    const dragLeft = (transform: string) => {
+      fireEvent.pointerDown(title, { ...finger, clientX: 200 })
+      fireEvent.pointerMove(title, { ...finger, clientX: 100 })
+      expect(card().style.transform).toBe(transform)
+      fireEvent.pointerUp(title, { ...finger, clientX: 100 })
+    }
+
+    select(title)
+    dragLeft('')
+    expect(card()).toHaveAccessibleName('Card #1')
+
+    window.getSelection()!.removeAllRanges()
+    dragLeft('translateX(-100px) rotate(-4deg)')
+    expect(card()).toHaveAccessibleName('Card #2')
   })
 
   test('does nothing while the card is in the typewriter', async () => {
@@ -300,13 +351,14 @@ describe('swiping on the back', () => {
     expect(card().scrollTop).toBe(0)
   })
 
-  test('a tap on a checklist in a pencil note turns the card: there it can’t be ticked', async () => {
+  test('a tap on a checklist in a pencil note does nothing: there it can’t be ticked', async () => {
     const user = await openCatalogue()
     await user.click(button('Next card'))
     await user.click(button('Turn over'))
 
     await user.pointer({ keys: '[TouchA]', target: await screen.findByText('Mini-USB') })
-    expect(card()).toHaveAccessibleName('Card #2')
+    expect(card()).toHaveAccessibleName('Card #2, back')
+    expect(fake.task('Sort the old cables.').comments[0].comment).toContain('data-checked="false"')
   })
 
   test('a back without continuation cards goes to the next card', async () => {

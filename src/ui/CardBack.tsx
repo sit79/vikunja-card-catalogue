@@ -12,8 +12,6 @@ interface Props {
   card: Card
   loadPencilNotes(cardId: number): Promise<PencilNote[]>
   loadAttachment: LoadAttachment
-  /** Turns the card over. */
-  onTap(): void
   /** Goes to the next or previous card. */
   onSwipe(direction: Direction): void
   draft: PencilNoteDraft
@@ -48,7 +46,7 @@ type PencilNotes = { status: 'reading' } | { status: 'failed'; reason: string } 
  * The back of the card: "Card #index", its date stamps and every pencil note, newest first. Pencil
  * notes that don't fit go on continuation cards stapled behind it, turned with ‹ › ("Card 2 of 3").
  */
-export function CardBack({ card, loadPencilNotes, loadAttachment, onTap, onSwipe, draft, onDraft, onAdd, onToggleCrossedOut, editing, onEditing, onSaveEdited, saves, saving }: Props) {
+export function CardBack({ card, loadPencilNotes, loadAttachment, onSwipe, draft, onDraft, onAdd, onToggleCrossedOut, editing, onEditing, onSaveEdited, saves, saving }: Props) {
   const [pencilNotes, setPencilNotes] = useState<PencilNotes>({ status: 'reading' })
   // Which card of the back was turned to: 0 is the back itself, then its continuation cards.
   const [turnedTo, setTurnedTo] = useState(0)
@@ -93,7 +91,7 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, onTap, onSwipe
     if (turnTo in cards) setTurnedTo(turnTo)
     else onSwipe(direction)
   }
-  const gestures = useCardGestures({ onTap: () => onTap(), onSwipe: swipe })
+  const gestures = useCardGestures({ onSwipe: swipe })
 
   const face = useRef<HTMLElement>(null)
   useLayoutEffect(() => {

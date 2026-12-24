@@ -1,9 +1,10 @@
 import { useRef } from 'react'
+import { hasSelectedText } from './hasSelectedText'
 
-/** A finger put down on these is theirs: it never swipes the card or turns it over. */
+/** A finger put down on these is theirs: it never swipes the card. */
 const CONTROLS = 'a, button, input, select, option, textarea, label, summary, [role="button"]'
-/** A finger that moves less than this taps. */
-const TAP_SLOP = 10
+/** A finger that moves less than this isn't going anywhere yet. */
+const SLOP = 10
 /** A drag has to go further than this to switch cards. */
 const SWIPE_DISTANCE = 70
 /** How many points of drag tilt the card by one degree. */
@@ -14,7 +15,7 @@ interface Drag {
   card: HTMLElement
   x: number
   y: number
-  /** What the finger is doing; decided once it has moved further than a tap does. */
+  /** What the finger is doing; decided once it has moved further than the slop. */
   going: 'nowhere yet' | 'sideways' | 'up or down'
 }
 
@@ -22,17 +23,15 @@ interface Drag {
 export type Direction = 1 | -1
 
 interface Gestures {
-  /** The card was tapped, on this part of it. */
-  onTap(target: Element): void
   onSwipe(direction: Direction): void
 }
 
 /**
- * Handlers for a card that is used with a finger: it follows a sideways drag and tilts, and a tap
- * turns it over. Scrolling up and down is the browser's (`touch-action` in the styles). The mouse
- * does neither.
+ * Handlers for a card that is used with a finger: it follows a sideways drag and tilts. Scrolling up
+ * and down is the browser's (`touch-action` in the styles), and so is a drag while text on the card is
+ * selected: it changes the selection. The mouse doesn't swipe.
  */
-export function useCardGestures({ onTap, onSwipe }: Gestures) {
+export function useCardGestures({ onSwipe }: Gestures) {
   const drag = useRef<Drag | null>(null)
 
   /** Ends the drag. The card's place goes back to the styles, which make it spring back. */
@@ -57,7 +56,9 @@ export function useCardGestures({ onTap, onSwipe }: Gestures) {
       const dx = event.clientX - current.x
       const dy = event.clientY - current.y
       if (current.going === 'nowhere yet') {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < TAP_SLOP) return
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < SLOP) return
+        // A long press selected text, now or before: the finger is at the selection.
+        if (hasSelectedText(current.card)) return letGo()
         current.going = Math.abs(dx) > Math.abs(dy) ? 'sideways' : 'up or down'
         // The card keeps the finger even if what is under it is redrawn meanwhile. (jsdom has no pointer capture.)
         if (current.going === 'sideways') current.card.setPointerCapture?.(event.pointerId)
@@ -72,11 +73,7 @@ export function useCardGestures({ onTap, onSwipe }: Gestures) {
       if (current?.pointerId !== event.pointerId) return
       letGo()
       const dx = event.clientX - current.x
-      if (current.going === 'sideways') {
-        if (Math.abs(dx) > SWIPE_DISTANCE) onSwipe(dx < 0 ? 1 : -1)
-      } else if (current.going === 'nowhere yet') {
-        onTap(event.target as Element)
-      }
+      if (current.going === 'sideways' && Math.abs(dx) > SWIPE_DISTANCE) onSwipe(dx < 0 ? 1 : -1)
     },
     onPointerCancel: letGo,
   }
