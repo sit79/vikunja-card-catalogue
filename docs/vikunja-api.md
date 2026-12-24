@@ -11,14 +11,14 @@ The instance has since moved to **v2.9.1**. On 2026-12-23 the app's main actions
 - Lists are paginated with `page` and `per_page`; the instance maximum is 50 per page. The kanban endpoint below is not paginated.
 - Auth schemes: API token, JWT (`Authorization: Bearer …`), basic.
 
-## Projects and views (as of 2026-12-11)
+## Projects and views (Board as of 2026-12-11, Dropped as of 2026-12-24)
 
-These IDs are from the instance the API was checked against; they are examples, and other instances will differ. The app must read them from Vikunja, not hard-code them. They may also change (Dropped is about to lose two buckets).
+These IDs are from the instance the API was checked against; they are examples, and other instances will differ. The app must read them from Vikunja, not hard-code them.
 
 | Project | Kanban view | Buckets |
 | --- | --- | --- |
 | Board, id 1 | view 4 (`bucket_configuration_mode: manual`) | Inbox 1 (default bucket), Open 7, Doing 2, Done 3 (done bucket) |
-| Dropped, id 2 | view 12 (`manual`) | To-Do 8 (default bucket), Doing 9, Done 10 (done bucket) |
+| Dropped, id 2 | view 12 (`manual`) | one bucket, 11: both the default and the done bucket. Until December 2026 it had three: To-Do 8 (default), Doing 9, Done 10 (done) |
 
 - Projects have no `identifier`, so tasks have no textual identifier like `PROJ-12`.
 - Each project also has List, Gantt and Table views; the app uses only the kanban view.
@@ -39,7 +39,7 @@ Task fields of interest: `id` (global), `index` (per project, shown in Vikunja a
 
 Reading a task does not mark it as read; that is a separate `PUT /tasks/{id}/read`.
 
-## Writing (not tried yet)
+## Writing
 
 | Card action | Call | Notes |
 | --- | --- | --- |
