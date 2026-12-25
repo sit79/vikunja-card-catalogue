@@ -55,7 +55,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
   - Each related card is named once, lowest number first. Of more than three, the first three are named and the rest counted: `I. See also #14, #22, #31 + 3.`
   - A related card in another cabinet is named with it, after those in the card's own cabinet: `I. See also #14, Dropped #3.` A card number alone would point to the wrong card, and a related card shouldn't disappear from the line when a card is withdrawn. A related task outside every cabinet, such as in an archived project, isn't a card and is left out.
   - Finished cards are named like any others.
-  - A saved change keeps the related cards read with the drawers, as it keeps the pencil notes, because it isn't checked whether Vikunja's reply to a change holds them. A Vikunja relation added or removed meanwhile shows when the drawers are read again.
+  - A saved change keeps the related cards read with the drawers, because it isn't checked whether Vikunja's reply to a change holds them. A Vikunja relation added or removed meanwhile shows when the drawers are read again.
   - The numbers are plain text. Opening a related card is left for later, as it needs a way back.
   - The reply with the drawers already holds `related_tasks`, with each task's `index` and `project_id` (checked on the real instance, 2026-12-25), so this takes no further call.
 - **Imprint line:** cabinet › drawer, year received and checklist progress.
