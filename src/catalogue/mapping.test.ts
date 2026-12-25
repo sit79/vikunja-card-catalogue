@@ -659,7 +659,7 @@ describe('retypedFields', () => {
     ['a cleared description', { title: 'Oil the boards.', description: '<p></p>' }, { description: '<p></p>' }],
     ['both', { title: 'Wax.', description: '<p>Once.</p>' }, { title: 'Wax.', description: '<p>Once.</p>' }],
   ])('%s', (_name, typed, expected) => {
-    expect(retypedFields(card, typed)).toEqual(expected)
+    expect(retypedFields({ opened: card, ...typed })).toEqual(expected)
   })
 })
 
@@ -673,11 +673,11 @@ describe('retypedFields for a title with an emoji', () => {
     ['the same emoji typed again', '🖥️ Mend the fan', {}],
     ['only an emoji typed', '🌱', { title: '🌱' }],
   ])('%s', (_name, title, expected) => {
-    expect(retypedFields(card, { title, description: null })).toEqual(expected)
+    expect(retypedFields({ opened: card, title, description: null })).toEqual(expected)
   })
 
   test('words typed over a title of only emoji, which was not hidden, replace it', () => {
-    expect(retypedFields({ title: '🏠', description: '' }, { title: 'Sweep', description: null })).toEqual({ title: 'Sweep' })
+    expect(retypedFields({ opened: { title: '🏠', description: '' }, title: 'Sweep', description: null })).toEqual({ title: 'Sweep' })
   })
 })
 

@@ -298,6 +298,8 @@ export function vikunjaAttachment(src: string): AttachmentRef | null {
 
 /** What a card looks like after retyping: its title as typed, without the emoji that was hidden, its description's HTML (null when nothing was typed there) and its label. */
 export interface Retyped {
+  /** The card's title and description as stored when the Retype view opened; empty for a new card. What was typed is compared with these, also when the card has been read again since. */
+  opened: Pick<Card, 'title' | 'description'>
   title: string
   description: string | null
   label: TypedLabel | null
@@ -346,14 +348,19 @@ export function labelSuggestions(labels: CardLabel[], text: string): { labels: C
  * The fields retyping changed, for Vikunja: a title without the spaces around it, and nothing that
  * stayed the same. The emoji hidden while retyping go back in front, unless others were typed there.
  */
-export function retypedFields(card: Pick<Card, 'title' | 'description'>, typed: Pick<Retyped, 'title' | 'description'>): Pick<TaskChanges, 'title' | 'description'> {
-  const { emoji, words } = titleParts(card.title)
+export function retypedFields({ opened, ...typed }: Omit<Retyped, 'label'>): Pick<TaskChanges, 'title' | 'description'> {
+  const { emoji, words } = titleParts(opened.title)
   const typedTitle = typed.title.trim()
   const title = LEADING_EMOJI.test(typedTitle) ? typedTitle : emoji + typedTitle
   return {
-    ...(typed.title !== words && typedTitle !== words && title !== card.title ? { title } : {}),
-    ...(typed.description !== null && typed.description !== card.description ? { description: typed.description } : {}),
+    ...(typed.title !== words && typedTitle !== words && title !== opened.title ? { title } : {}),
+    ...(typed.description !== null && typed.description !== opened.description ? { description: typed.description } : {}),
   }
+}
+
+/** Whether saving a retyped field would overwrite what was changed in Vikunja since the Retype view opened. Not if Vikunja already holds what was typed. */
+export function changedMeanwhile(typed: string | undefined, opened: string, now: string): boolean {
+  return typed !== undefined && now !== opened && now !== typed
 }
 
 /** The address for a link as typed: `example.org` becomes `https://example.org`; empty if nothing was typed. */

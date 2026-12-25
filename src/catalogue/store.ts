@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SessionEndedError, type TaskChanges, type VikunjaClient } from '../vikunja/client'
 import type { AttachmentRef, Bucket, Comment, Label, Task } from '../vikunja/types'
-import { cardAfterRefile, ChangedMeanwhileError, checklist, crossOut, editedPencilNote, failureReason, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, labelChange, labelNamed, NoSuchLabelError, PRIORITY_NAMES, retypedFields, toCardLabel, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, type Retyped, type TypedLabel } from './mapping'
+import { cardAfterRefile, changedMeanwhile, ChangedMeanwhileError, checklist, crossOut, editedPencilNote, failureReason, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, labelChange, labelNamed, NoSuchLabelError, PRIORITY_NAMES, retypedFields, toCardLabel, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, type Retyped, type TypedLabel } from './mapping'
 import type { Cabinet, CabinetWithDrawers, Card, CardLabel, Drawer, PencilNote, Place } from './types'
 
 export interface CatalogueReady {
@@ -483,17 +483,18 @@ export function useCatalogue(
         update((s) => ({ ...s, slip: slip('error', 'Card not retyped: the title is empty.') }))
         return false
       }
-      const changes = retypedFields(onViewCard, typed)
+      const changes = retypedFields(typed)
       const fieldsChanged = Object.keys(changes).length > 0
       const label = labelChange(onViewCard.labels, typed.label)
       if (!fieldsChanged && !label) return true
       return changeCard(
         async (card) => {
-          // The card may have been read long ago: a change made elsewhere since then isn't overwritten.
+          // The view may have been opened long ago: a change made elsewhere since then isn't overwritten.
+          // The card on view won't do for comparing: it is read again when only some of the calls worked.
           const now = await client.task(card.id)
           const overwrites =
-            (changes.title !== undefined && now.title !== card.title) ||
-            (changes.description !== undefined && (now.description ?? '') !== card.description) ||
+            changedMeanwhile(changes.title, typed.opened.title, now.title) ||
+            changedMeanwhile(changes.description, typed.opened.description, now.description ?? '') ||
             (label !== null && !hasLabels(now, card))
           if (overwrites) throw new ChangedMeanwhileError()
 
