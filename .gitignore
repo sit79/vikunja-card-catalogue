@@ -11,6 +11,7 @@ dist/
 # Claude Code personal settings and instance details
 .claude/settings.local.json
 CLAUDE.local.md
+scripts/*.local.sh
 
 # Deploy-time configuration (usernames and project ids); see catalogue-config.example.json
 public/catalogue-config.json
