@@ -226,9 +226,9 @@ export function imprint(cabinetName: string, drawerName: string, created: string
 }
 
 /** The tracings: every label numbered, in Vikunja's order, then the see-also or, without one, the title entry. */
-export function tracings(labels: Pick<Label, 'title'>[], seeAlso: string | null): string {
+export function tracings(labels: Pick<Label, 'title'>[], also: string | null): string {
   const entry = (title: string) => (title.endsWith('.') ? title : `${title}.`)
-  return [...labels.map((l, i) => `${i + 1}. ${entry(l.title)}`), `I. ${seeAlso ?? 'Title'}.`].join(' ')
+  return [...labels.map((l, i) => `${i + 1}. ${entry(l.title)}`), `I. ${also ?? 'Title'}.`].join(' ')
 }
 
 /** How many related cards the see-also names; the rest are counted. */

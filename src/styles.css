@@ -106,7 +106,7 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .slip-error { border: 2px solid #a3352b; color: #7a2219; }
 @keyframes slipIn { from { transform: translateY(16px); opacity: 0 } to { transform: none; opacity: 1 } }
 
-/* The front: a fixed frame holds clip, stamps, pencil note and rod hole; the typed text scrolls inside. */
+/* The front: a fixed frame holds clip, the drawer's stamp, pencil note and rod hole; the typed text scrolls inside, under the DO NOW stamp. */
 .card-front { display: flex; flex-direction: column; padding: 0; overflow: hidden; max-height: max(440px, calc(100dvh - 250px)); }
 .card-text { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px 96px; }
 .imprint { text-indent: 2em; }

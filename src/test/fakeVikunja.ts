@@ -18,8 +18,9 @@ interface FakeTask {
   position: number
   labelIds: number[]; description: string; priority: number; comments: FakeComment[]
 }
+type RelationKind = 'related' | 'blocking' | 'blocked'
 /** One task's side of a relation; the other task holds the other side. */
-interface FakeRelation { taskId: number; kind: string; otherId: number }
+interface FakeRelation { taskId: number; kind: RelationKind; otherId: number }
 interface FakeAttachment { id: number; taskId: number; name: string }
 interface FakeBucket { id: number; title: string; viewId: number; /** 0: no limit. */ limit: number }
 type FakeView = ProjectView
@@ -186,9 +187,9 @@ class FakeVikunja {
     return this.task(title).labelIds.map((id) => this.labels.find((l) => l.id === id)!.title)
   }
 
-  /** Relates two tasks, by title. As in Vikunja, the other one gets the opposite kind. */
-  relate(title: string, kind: 'related' | 'blocking' | 'blocked', other: string) {
-    const opposite = { related: 'related', blocking: 'blocked', blocked: 'blocking' }[kind]
+  /** Relates two tasks, by title. As in Vikunja 2.9.1, the other one holds the opposite kind (read on the real instance). */
+  relate(title: string, kind: RelationKind, other: string) {
+    const opposite = ({ related: 'related', blocking: 'blocked', blocked: 'blocking' } as const)[kind]
     const [taskId, otherId] = [this.task(title).id, this.task(other).id]
     this.relations.push({ taskId, kind, otherId }, { taskId: otherId, kind: opposite, otherId: taskId })
   }

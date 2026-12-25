@@ -107,18 +107,24 @@ describe('the full front of a card', () => {
     expect(card()).toHaveTextContent(/#1\s*1\. Music\. 2\. Archive\. I\. Title\.\s*Rip the remaining CDs/)
   })
 
-  test('the tracings name the related cards, also after a change to the card', async () => {
+  test('the tracings name the related cards', async () => {
     fake.relate('Rip the remaining CDs to FLAC.', 'related', 'Oil the cutting boards.')
     fake.relate('Rip the remaining CDs to FLAC.', 'blocked', 'Renew the passport.')
     render(<App />)
-    const user = await logIn()
+    await logIn()
 
     expect(card()).toHaveTextContent('2. Archive. I. See also #3, #4.')
+  })
+
+  test('the see-also stays after a change to the card (assumed: Vikunja’s reply leaves out the related tasks)', async () => {
+    fake.relate('Rip the remaining CDs to FLAC.', 'related', 'Oil the cutting boards.')
+    render(<App />)
+    const user = await logIn()
     await user.selectOptions(within(card()).getByRole('combobox', { name: 'Priority' }), 'Low')
     await screen.findByText('Priority set to Low.')
 
     expect(fake.task('Rip the remaining CDs to FLAC.').priority).toBe(1)
-    expect(card()).toHaveTextContent('2. Archive. I. See also #3, #4.')
+    expect(card()).toHaveTextContent('2. Archive. I. See also #4.')
   })
 
   test('a related card that is withdrawn is named with its new cabinet and number', async () => {

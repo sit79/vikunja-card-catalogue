@@ -266,7 +266,7 @@ describe('seeAlso', () => {
     ['related tasks not returned', undefined, null],
     ['no related cards', {}, null],
     ['one related card', { related: [related(14)] }, 'See also #14'],
-    ['every kind of relation reads the same, lowest number first', { related: [related(22)], blocked: [related(9)], blocking: [related(14)] }, 'See also #9, #14, #22'],
+    ['every kind of Vikunja relation reads the same, lowest number first', { related: [related(22)], blocked: [related(9)], blocking: [related(14)] }, 'See also #9, #14, #22'],
     ['a card related in two ways is named once', { related: [related(14)], blocking: [related(14)] }, 'See also #14'],
     ['of more than three, the rest are counted', { related: [31, 14, 22, 40, 41, 42].map((n) => related(n)) }, 'See also #14, #22, #31 + 3'],
     ['cards in other cabinets are named with them, after its own', { related: [related(3, DROPPED), related(5, GARDEN), related(14)] }, 'See also #14, Garden #5, Dropped #3'],
