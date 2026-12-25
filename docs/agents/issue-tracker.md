@@ -4,7 +4,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 ## Conventions
 
-- **Run `gh` as a command of its own**, from inside the clone: without `cd`, a heredoc, a redirect, a loop, or other commands around it. On macOS `gh` can't verify certificates in Claude Code's sandbox, and the setting that lets it out (`gh *` in `sandbox.excludedCommands`) only covers such plain calls.
+- **Run `gh` as a command of its own**, without `allowed_domains` (the call is refused with it), from inside the clone: without `cd`, a heredoc, a redirect, a loop, or other commands around it. On macOS `gh` can't verify certificates in Claude Code's sandbox, and the setting that lets it out (`gh *` in `sandbox.excludedCommands`) only covers such plain calls.
 - **Create an issue**: `gh issue create --title "..." --body "..."`. For a multi-line body, write it to a temporary file first and pass `--body-file <file>`.
 - **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`.
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
@@ -12,7 +12,8 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
-- **Wait for CI**: `gh run list --commit <full hash>` for the run's id (if it lists nothing yet, ask again after a few seconds), then `gh run watch <run id> --exit-status --compact`. It prints much less than `gh pr checks --watch`.
+- **Pull requests that change nothing for the user** (tests, tooling, docs) get the label `internal`: `gh pr create --label internal ...`. The release notes leave them out.
+- **Wait for CI**: `gh run list --commit <full hash>` for the run's id (if it lists nothing yet, ask again after a few seconds), then `gh run watch <run id> --exit-status --compact --interval 20`; the default interval of 3 seconds prints the jobs over and over. Skip `gh pr checks --watch`: right after a push it can end with success before the CI jobs are listed.
 
 **Issue numbers vs. card numbers.** In this project a bare `#12` means a card number (a Vikunja task's per-project `index`, see `GLOSSARY.md`). In issues, commits and conversation, write GitHub issues as `issue #12` (or `GH-12` in prose) and cards as `card #12`, and say which one you mean when a number could be either. GitHub auto-links a bare `#12` in issue bodies and commit messages to issue 12, so when a card number appears there, write `card #12` or put it in backticks.
 

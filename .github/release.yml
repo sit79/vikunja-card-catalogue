@@ -1,0 +1,5 @@
+# What the generated notes of a GitHub release leave out: pull requests that change nothing for the user.
+changelog:
+  exclude:
+    labels:
+      - internal

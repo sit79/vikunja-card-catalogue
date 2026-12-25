@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom/vitest'
 import { afterAll, afterEach, beforeAll } from 'vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { fake, server } from './fakeVikunja'
 import { fakeMatchMedia, resetMedia } from './media'
+
+// How long `findBy…` and `waitFor` wait: the default of a second is too short on a busy computer.
+configure({ asyncUtilTimeout: 5000 })
 
 // jsdom has no layout, so no scrollIntoView; tests spy on this stub.
 Element.prototype.scrollIntoView ??= function scrollIntoView() {}

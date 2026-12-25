@@ -33,6 +33,8 @@ The decisions say what the numbers mean. Take the highest one that any merged pu
 
 If only documentation, tests or tooling changed, the app is the same: tell the user so before proposing a number.
 
+The notes leave out pull requests with the label `internal` (`.github/release.yml`). Add it to any that change nothing for the user and don't have it yet: `gh pr edit <number> --add-label internal`.
+
 GitHub can show the notes without creating anything:
 
 ```sh
