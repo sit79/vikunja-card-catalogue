@@ -175,12 +175,39 @@ export interface ChecklistItem { text: string; checked: boolean }
 /** Vikunja's checklist item element (TipTap's `taskItem`). */
 export const TASK_ITEM = 'li[data-type="taskItem"]'
 
+/** What a checklist item element holds besides its box: its text, with any lists nested in it. */
+const besidesBox = (li: Element) => [...li.childNodes].filter((node) => !['LABEL', 'INPUT'].includes(node.nodeName))
+
 /** A checklist item element's text and state; `data-checked` is the truth, as in Vikunja's editor. */
 export function checklistItem(li: Element): ChecklistItem {
-  const own = li.querySelector(':scope > div')?.cloneNode(true) as Element | undefined
-  own?.querySelectorAll('ul, ol').forEach((nested) => nested.remove())
-  if (own) nameMentions(own)
-  return { text: (own?.textContent ?? '').trim(), checked: li.getAttribute('data-checked') === 'true' }
+  const own = li.ownerDocument.createElement('div')
+  own.append(...besidesBox(li).map((node) => node.cloneNode(true)))
+  own.querySelectorAll('ul, ol').forEach((nested) => nested.remove())
+  nameMentions(own)
+  return { text: (own.textContent ?? '').trim(), checked: li.getAttribute('data-checked') === 'true' }
+}
+
+/**
+ * Gives a checklist item the box and the block around its text that Vikunja's editor writes. Other
+ * clients may leave them out; Vikunja's editor shows such an item with its box all the same, because
+ * TipTap draws the box itself (seen in the Retype view, which uses the same extension). For showing
+ * only: what is stored stays as it is.
+ */
+export function completeChecklistItem(li: Element): void {
+  const doc = li.ownerDocument
+  const hasBox = [...li.querySelectorAll('input[type="checkbox"]')].some((box) => box.closest(TASK_ITEM) === li)
+  if (!hasBox) {
+    const label = doc.createElement('label')
+    label.append(Object.assign(doc.createElement('input'), { type: 'checkbox' }))
+    li.prepend(label)
+  }
+  const content = besidesBox(li)
+  const blocks = content.filter((node) => node.nodeName !== '#text' || node.textContent?.trim())
+  if (blocks.length !== 1 || blocks[0].nodeName !== 'DIV') {
+    const text = doc.createElement('div')
+    text.append(...content)
+    li.append(text)
+  }
 }
 
 /** The checklist items in a description (Vikunja's `taskItem`s, in order) and how many are ticked. */
@@ -434,7 +461,7 @@ export function toggleChecklistItem(html: string, index: number): string {
   const tagEnd = item.index + tag.length
   const before = html.slice(0, item.index) + newTag
 
-  // The item's own box sits in its label, before its text (the div) and before anything else.
+  // The item's own box, if one is stored, sits in its label, before its text and before anything else.
   const rest = html.slice(tagEnd)
   const ownPart = rest.search(/<div\b|<\/li>|<li\b/i)
   const box = rest.match(/<input\b[^>]*>/i)

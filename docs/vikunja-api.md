@@ -74,6 +74,7 @@ Reading a task does not mark it as read; that is a separate `PUT /tasks/{id}/rea
   ```
 
   The same checklist in Markdown: `- [x] Item text`.
+- A checklist can also be stored without `label` and `div`: `<li data-type="taskItem" data-checked="true"><p>Item text</p></li>`. Vikunja keeps it as sent (seen on real cards, 2026-12-25, probably written through the API). `data-checked` holds the state either way.
 - An attached image is stored by Vikunja's editor (from its source, v2.8.0) as `<img data-src="…/tasks/{id}/attachments/{id}" src="#" id="tiptap-image-…">`: the address is in `data-src`.
 - Comments can be long and contain lists (e.g. comments from `bot-claude`).
 

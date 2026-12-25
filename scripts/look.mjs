@@ -52,7 +52,11 @@ function seed(fake) {
             ],
           },
           { title: 'Oil the wooden cutting boards.', labels: ['Home', 'Garden'], description: `<p>${'Rub the oil in along the grain and leave it to soak. '.repeat(30)}</p>` },
-          'Sort the drawer of old cables.',
+          // A checklist as other clients write it, without boxes.
+          {
+            title: 'Sort the drawer of old cables.',
+            description: '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Empty it on the table</p></li><li data-type="taskItem" data-checked="false"><p>Test the USB cables</p></li></ul>',
+          },
         ],
       },
       { title: 'Doing' },

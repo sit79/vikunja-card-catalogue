@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, titleParts, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, wouldOverwrite, holdsFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine } from './mapping'
+import { callNumber, checklist, completeChecklistItem, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, titleParts, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, wouldOverwrite, holdsFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine } from './mapping'
 import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -210,6 +210,24 @@ describe('checklist', () => {
       [{ text: 'Ship it', checked: false }, { text: 'Tests', checked: true }, { text: 'Docs', checked: false }],
       '1/3',
     ],
+    [
+      'items without a box or text block, as other clients write them',
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Ship it</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false">Docs</li></ul></li></ul>',
+      [{ text: 'Ship it', checked: true }, { text: 'Docs', checked: false }],
+      '1/2',
+    ],
+    [
+      'a box without a text block: the label is no part of the text',
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><label><input type="checkbox"><span>box</span></label><p>Ship it</p></li></ul>',
+      [{ text: 'Ship it', checked: false }],
+      '0/1',
+    ],
+    [
+      'a block that is only part of the text doesn’t hide the rest',
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Ship it</p><div> today</div></li></ul>',
+      [{ text: 'Ship it today', checked: false }],
+      '0/1',
+    ],
     ['an ordinary bullet list is not a checklist', '<ul><li><p>milk</p></li></ul>', [], '0/0'],
   ])('%s', (_name, html, items, progress) => {
     const result = checklist(html)
@@ -317,6 +335,25 @@ describe('vikunjaAttachment', () => {
     ['a data URL', 'data:image/png;base64,iVBORw0KGgo=', null],
   ])('%s', (_name, src, expected) => {
     expect(vikunjaAttachment(src)).toEqual(expected)
+  })
+})
+
+describe('completeChecklistItem', () => {
+  const BOX = '<label><input type="checkbox"></label>'
+  test.each([
+    ['neither box nor text block', '<p>A</p>', `${BOX}<div><p>A</p></div>`],
+    ['plain text', 'A', `${BOX}<div>A</div>`],
+    ['as Vikunja’s editor writes it: nothing changes', `${BOX}<div><p>A</p></div>`, `${BOX}<div><p>A</p></div>`],
+    ['a box without a text block', `${BOX}<p>A</p>`, `${BOX}<div><p>A</p></div>`],
+    ['a text block without a box', '<div><p>A</p></div>', `${BOX}<div><p>A</p></div>`],
+    ['a box further in gets no second one', '<p><input type="checkbox"> A</p>', '<div><p><input type="checkbox"> A</p></div>'],
+    ['a block that is only part of the text', '<p>A</p><div>more</div>', `${BOX}<div><p>A</p><div>more</div></div>`],
+    ['the box of a nested item is not its own', `<p>A</p><ul><li data-type="taskItem">${BOX}<div>B</div></li></ul>`, `${BOX}<div><p>A</p><ul><li data-type="taskItem">${BOX}<div>B</div></li></ul></div>`],
+  ])('%s', (_name, html, expected) => {
+    const doc = new DOMParser().parseFromString(`<ul><li data-type="taskItem">${html}</li></ul>`, 'text/html')
+    const li = doc.querySelector('li')!
+    completeChecklistItem(li)
+    expect(li.innerHTML).toBe(expected)
   })
 })
 
