@@ -44,6 +44,17 @@ beforeEach(() => {
 })
 
 describe('typing a new card', () => {
+  test('an emoji typed at the start of the title is stored, but hidden on the card', async () => {
+    const user = await openBlank()
+    await user.type(title(), `🌱 ${NEW}`)
+    await user.click(save())
+
+    expect(await screen.findByText('Card #3 typed and filed in Inbox.')).toBeInTheDocument()
+    expect(card()).toHaveTextContent(NEW)
+    expect(screen.queryByText(/🌱/)).not.toBeInTheDocument()
+    expect(fake.task(`🌱 ${NEW}`).title).toBe(`🌱 ${NEW}`)
+  })
+
   test('files it into the default drawer of the cabinet on view and shows it there', async () => {
     const user = await openBlank()
     expect(card()).toHaveAccessibleName('Typing a new card')

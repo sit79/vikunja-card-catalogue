@@ -18,7 +18,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 - **Switching cabinets:** one button per cabinet in the header, none if there is only one.
 - **A cabinet that can't be opened:** an error slip says why, and the cabinet, drawer and card that were on view come back.
 - **Many drawers:** drawer fronts are at least 44 px wide; those that don't fit go on a second row.
-- **Card tabs** show `#index` and the title, cut to 20 characters plus "…" when it is longer than 22. They are a single row that scrolls sideways in both layouts, because real drawers hold many cards. Scrolling stops at the first and last card, while Previous and Next wrap around. The current card's tab is scrolled into view when the card changes.
+- **Card tabs** show `#index` and the title without the emoji at its start, cut to 20 characters plus "…" when it is longer than 22. They are a single row that scrolls sideways in both layouts, because real drawers hold many cards. Scrolling stops at the first and last card, while Previous and Next wrap around. The current card's tab is scrolled into view when the card changes.
 
 ## Card number, call number and stamps
 
