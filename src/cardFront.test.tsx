@@ -100,6 +100,42 @@ describe('the full front of a card', () => {
     expect(card()).toHaveTextContent('1. Music. 2. Archive. I. Title.')
   })
 
+  test('the tracings stand between the top line and the title', async () => {
+    render(<App />)
+    await logIn()
+
+    expect(card()).toHaveTextContent(/#1\s*1\. Music\. 2\. Archive\. I\. Title\.\s*Rip the remaining CDs/)
+  })
+
+  test('the tracings name the related cards, also after a change to the card', async () => {
+    fake.relate('Rip the remaining CDs to FLAC.', 'related', 'Oil the cutting boards.')
+    fake.relate('Rip the remaining CDs to FLAC.', 'blocked', 'Renew the passport.')
+    render(<App />)
+    const user = await logIn()
+
+    expect(card()).toHaveTextContent('2. Archive. I. See also #3, #4.')
+    await user.selectOptions(within(card()).getByRole('combobox', { name: 'Priority' }), 'Low')
+    await screen.findByText('Priority set to Low.')
+
+    expect(fake.task('Rip the remaining CDs to FLAC.').priority).toBe(1)
+    expect(card()).toHaveTextContent('2. Archive. I. See also #3, #4.')
+  })
+
+  test('a related card that is withdrawn is named with its new cabinet and number', async () => {
+    fake.relate('Rip the remaining CDs to FLAC.', 'related', 'Renew the passport.')
+    render(<App withdrawalCabinet={(username) => (username === 'ada' ? dropped.id : null)} />)
+    const user = await logIn()
+    await user.click(tabs().getByRole('button', { name: /Renew the passport/ }))
+    expect(card()).toHaveTextContent('I. See also #1.')
+
+    await user.click(screen.getByRole('button', { name: 'Withdraw to “Dropped”' }))
+    await screen.findByText('Withdrawn to Dropped.')
+    await user.click(tabs().getByRole('button', { name: /Rip the remaining/ }))
+
+    expect(fake.whereIs('Renew the passport.')).toMatchObject({ project: 'Dropped', index: 2 })
+    expect(card()).toHaveTextContent('I. See also Dropped #2.')
+  })
+
   test('the first line of the newest pencil note is shown handwritten', async () => {
     render(<App />)
     await logIn()

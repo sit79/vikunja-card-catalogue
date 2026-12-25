@@ -71,7 +71,7 @@ export interface Card {
   imprint: string
   /** Vikunja's description HTML, as stored (sanitised only when shown). */
   description: string
-  /** e.g. `1. Home. I. Title.` */
+  /** e.g. `1. Home. I. Title.` or `1. Home. I. See also #14, #22.` */
   tracings: string
   /** The card's labels, in Vikunja's order; the first gives the call number. */
   labels: CardLabel[]

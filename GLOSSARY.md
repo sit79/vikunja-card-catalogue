@@ -42,8 +42,12 @@ The up-to-six-letter form of a label used in call numbers, e.g. AFU for Amateurf
 _Avoid_: abbreviation, prefix
 
 **Tracings**:
-The card's labels, listed numbered at the bottom of the front.
+The line under the call number on the front that says where else a card belongs: its labels, numbered, then its see-also or, without one, “I. Title.”, which is decoration.
 _Avoid_: tags
+
+**See also**:
+The last entry of the tracings on a card with related cards, naming them by card number, e.g. `I. See also #14, #22.` It stands for every kind of Vikunja task relation.
+_Avoid_: relation, link
 
 **Struck twice**:
 Typed a second time slightly to the right of the first: the typewriter's bold, used for the title on the front and for typed bold text.

@@ -44,7 +44,12 @@ export interface Task {
   priority: number
   /** Only with `expand=comments`: the first 50, oldest first; null when there are none. */
   comments?: Comment[] | null
+  /** By kind of relation, e.g. `blocking`; an empty object when there are none. */
+  related_tasks?: Record<string, RelatedTask[]> | null
 }
+
+/** What the catalogue reads of a related task; Vikunja sends the whole task. */
+export type RelatedTask = Pick<Task, 'id' | 'index' | 'project_id'>
 
 /** Points to one of a task's attachments. */
 export interface AttachmentRef {

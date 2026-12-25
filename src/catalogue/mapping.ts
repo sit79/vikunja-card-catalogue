@@ -25,6 +25,7 @@ export function toDrawer(
   bucket: Bucket,
   cabinet: { name: string; view: Pick<Cabinet['view'], 'default_bucket_id' | 'done_bucket_id'> },
   inWithdrawalCabinet: boolean,
+  cabinets: Pick<Cabinet, 'id' | 'name'>[],
 ): Drawer {
   const word = stampWord(bucket, cabinet.view, inWithdrawalCabinet)
   return {
@@ -41,7 +42,7 @@ export function toDrawer(
       dateStamps: dateStamps(t),
       imprint: imprint(cabinet.name, bucket.title, t.created, description),
       description,
-      tracings: tracings(t.labels ?? []),
+      tracings: tracings(t.labels ?? [], seeAlso(t, cabinets)),
       labels: (t.labels ?? []).map(toCardLabel),
       pencilNote: pencilNote(t.comments),
       priority: priorityInfo(t.priority),
@@ -224,10 +225,31 @@ export function imprint(cabinetName: string, drawerName: string, created: string
   return total ? `${line} Checklist ${done}/${total}.` : line
 }
 
-/** The tracings: every label numbered, in Vikunja's order, then the title entry. */
-export function tracings(labels: Pick<Label, 'title'>[]): string {
+/** The tracings: every label numbered, in Vikunja's order, then the see-also or, without one, the title entry. */
+export function tracings(labels: Pick<Label, 'title'>[], seeAlso: string | null): string {
   const entry = (title: string) => (title.endsWith('.') ? title : `${title}.`)
-  return [...labels.map((l, i) => `${i + 1}. ${entry(l.title)}`), 'I. Title.'].join(' ')
+  return [...labels.map((l, i) => `${i + 1}. ${entry(l.title)}`), `I. ${seeAlso ?? 'Title'}.`].join(' ')
+}
+
+/** How many related cards the see-also names; the rest are counted. */
+const MAX_SEE_ALSO = 3
+
+/**
+ * The see-also: a card's related cards by number, whatever the kind of relation, e.g. `See also #14, Dropped #3`.
+ * Those in its own cabinet come first; the others are named with their cabinet, in the order of the cabinets.
+ * A related task outside every cabinet isn't a card and is left out. Null when there is nothing to name.
+ */
+export function seeAlso(task: Pick<Task, 'project_id' | 'related_tasks'>, cabinets: Pick<Cabinet, 'id' | 'name'>[]): string | null {
+  // Two tasks can be related in several ways; each is named once.
+  const related = [...new Map(Object.values(task.related_tasks ?? {}).flat().map((r) => [r.id, r])).values()]
+  const inCabinet = (id: number) => related.filter((r) => r.project_id === id).sort((a, b) => a.index - b.index)
+  const cards = [
+    ...inCabinet(task.project_id).map((r) => `#${r.index}`),
+    ...cabinets.filter((c) => c.id !== task.project_id).flatMap((c) => inCabinet(c.id).map((r) => `${c.name} #${r.index}`)),
+  ]
+  if (!cards.length) return null
+  const more = cards.length - MAX_SEE_ALSO
+  return `See also ${cards.slice(0, MAX_SEE_ALSO).join(', ')}${more > 0 ? ` + ${more}` : ''}`
 }
 
 /** A Vikunja label as the Retype view shows it. */

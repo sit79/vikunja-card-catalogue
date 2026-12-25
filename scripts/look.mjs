@@ -64,7 +64,10 @@ function seed(fake) {
     ],
   })
   fake.addProject({ title: 'Garden', buckets: [{ title: 'Beds', tasks: ['Mulch the roses.'] }] })
-  return { withdrawalCabinets: { ada: fake.addProject({ title: 'Dropped', buckets: [{ title: 'Dropped', tasks: ['Learn to juggle.'] }] }).id } }
+  const dropped = fake.addProject({ title: 'Dropped', buckets: [{ title: 'Dropped', tasks: ['Learn to juggle.'] }] })
+  fake.relate('🏠 Replace the silicone seal around the bathtub.', 'related', 'Oil the wooden cutting boards.')
+  fake.relate('🏠 Replace the silicone seal around the bathtub.', 'blocking', 'Descale the kettle.')
+  return { withdrawalCabinets: { ada: dropped.id } }
 }
 
 /**

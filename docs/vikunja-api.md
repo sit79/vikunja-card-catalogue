@@ -29,7 +29,7 @@ These IDs are from the instance the API was checked against; they are examples, 
 | Need | Call |
 | --- | --- |
 | Projects with their views | `GET /projects` |
-| All drawers with their cards | `GET /projects/{p}/views/{v}/buckets/tasks`, not paginated. The reply is `{items, total}`; each bucket's tasks are sorted by `position`, smallest first, and an empty bucket has no `tasks` field at all. Useful options: `expand=comment_count`, `expand=comments` (first 50, oldest first; `null` when there are none; both can be given together), `format=markdown` |
+| All drawers with their cards | `GET /projects/{p}/views/{v}/buckets/tasks`, not paginated. The reply is `{items, total}`; each bucket's tasks are sorted by `position`, smallest first, and an empty bucket has no `tasks` field at all. Useful options: `expand=comment_count`, `expand=comments` (first 50, oldest first; `null` when there are none; both can be given together), `format=markdown`. Each task has its `related_tasks` without asking: an object grouped by kind, empty when there are none, with each related task whole (checked on the real instance, 2026-12-25) |
 | One task | `GET /tasks/{id}`, includes `labels` and `related_tasks` (grouped by kind, e.g. `blocking`) |
 | A task by its per-project number | `GET /projects/{p}/tasks/by-index/{index}` |
 | Labels | `GET /labels`, paginated: the user's own and those on tasks they can access |

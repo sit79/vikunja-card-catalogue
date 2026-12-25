@@ -7,7 +7,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 - **No deletions:** tasks, comments and labels are never deleted, and the app offers no delete action. A card that is no longer wanted is withdrawn, an unwanted pencil note is crossed out. Taking a label off a card is not a deletion: the label stays in Vikunja and on other cards. The only exception is test cards, which are removed once the tests are done.
 - **Users:** the app is meant for every account on this Vikunja instance; the first version is built for you. Each user logs in with their own Vikunja account. Other Vikunja servers are out of scope, so the app keeps the same origin as the instance.
 - **Words:** the catalogue's words are the official terms. Code that talks to the API keeps Vikunja's words.
-- **Left out of the first version:** related tasks and uploading images. There is no estimated time.
+- **Left out of the first version:** related tasks (the front names them since, see “See also” under “Front of the card”) and uploading images. There is no estimated time.
 
 ## Cabinets and drawers
 
@@ -45,13 +45,26 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 
 - **Emoji at the start of a title are hidden,** with the space after them, on the front, on the card tabs and in the Retype view: they are useful in Vikunja's own frontend but don't fit a typewritten card. They stay in Vikunja. All emoji there are hidden, whichever they are; emoji further on, and digits and symbols shown as text (`3D`, `#1`, `©`), stay. A title of only emoji is shown as it is. Emoji outside card titles are shown, and there is no setting.
 - **Struck twice:** the title on the front is bold the way a typist made it, with every letter typed a second time slightly to the right. So is bold text in descriptions (table headings included), in whatever is in the typewriter, and on the typewriter's bold key. Special Elite has no bold, and the browser's imitation hardly shows; Courier Prime's real bold looks like a second typewriter. The card tabs are too small for it, the title field in the Retype view stays plain, and pencil notes are handwritten, so they aren't struck twice.
+- **Tracings** are the second line of the front, under the call number and flush with it, and the red line runs under them. They used to be below the description.
+  - Tracings too long for one line wrap, and the red line, the text below and the DO NOW stamp move down with them. They scroll away with the text, like the top line.
+  - A card without a label still has them, so the red line stays at the same height from card to card.
+  - The frame of the priority dropdown is drawn about one line high, so that it doesn't reach into them; its touch area stays 44 px.
+  - Only the front has the lower red line. On every other card and sheet it stays under the first line, and in the Retype view the Tracings field stays below the description.
+- **See also:** the last entry of the tracings names the related cards, e.g. `1. Home. I. See also #14, #22.` A card without any keeps “I. Title.”, the entry real catalogue cards end with.
+  - All kinds of Vikunja relation read “See also”; telling blocking cards apart needs a design of its own.
+  - Each related card is named once, lowest number first. Of more than three, the first three are named and the rest counted: `I. See also #14, #22, #31 + 3.`
+  - A related card in another cabinet is named with it, after those in the card's own cabinet: `I. See also #14, Dropped #3.` A card number alone would point to the wrong card, and a relation shouldn't disappear when a card is withdrawn. A related task outside every cabinet, such as in an archived project, isn't a card and is left out.
+  - Finished cards are named like any others.
+  - A saved change keeps the relations read with the drawers, because it isn't checked whether Vikunja's reply to it holds them.
+  - The numbers are plain text. Opening a related card is left for later, as it needs a way back.
+  - The reply with the drawers already holds `related_tasks`, with each task's `index` and `project_id` (checked on the real instance, 2026-12-25), so this takes no further call.
 - **Imprint line:** cabinet › drawer, year received and checklist progress.
 - **Pencil note on the front:** the first non-empty line of the newest one. A reply shows its own words, not the quote it starts with; a crossed-out one is struck through. The drawers are read with `expand=comments`, which brings each card's first 50 comments, oldest first, so a card with more would show the 50th; the back reads them all.
 - **Description HTML** is sanitised with DOMPurify before it is shown: no scripts, event handlers, styles or form controls except checklist boxes. A box shows Vikunja's `data-checked` on its item. Links open in a new tab.
 - **Mentions** show as "@" and the user's name wherever a description or pencil note is read, also in the pencil note on the front and in a reply's quote.
 - **Images:** Vikunja's editor stores an attached image with its address in `data-src` and `src="#"`; the front, the back and the Retype view all read `data-src` first. Images that are Vikunja attachments (`…/api/v1|v2/tasks/{id}/attachments/{id}`, on any host) need the login, so the app downloads them through the client and shows them from memory; the browser never requests them itself. Other images load as they are.
 - **Checklists:** ticking a box changes `data-checked` in the stored HTML (and the box's `checked`, which Vikunja's editor keeps in step) and leaves everything else untouched. The HTML is edited as text, not parsed and rewritten; the result is accepted only if, read again, exactly that one item flipped. A checklist the catalogue can't tick safely, or whose items on screen don't match the stored ones, is left alone with the error slip "this checklist can't be ticked here; tick it in Vikunja". Items that another client stored without a box or a block around the text are shown with both, as in Vikunja's editor; ticking one never writes a box into the stored HTML.
-- **A long front:** the card is a frame at least 440 px high that grows with its text up to the height of the window (less the header); it holds the signal clip, stamps, pencil note and rod hole. The typed text scrolls inside it, also with the keyboard: it is a Tab stop of its own.
+- **A long front:** the card is a frame at least 440 px high that grows with its text up to the height of the window (less the header); it holds the signal clip, the drawer's stamp, pencil note and rod hole. The typed text scrolls inside it, under the DO NOW stamp, which stays in view, also with the keyboard: it is a Tab stop of its own.
 - **The signal clip** sits at the middle of the card's top edge, since the priority dropdown takes the top right.
 
 ## Back of the card and pencil notes
