@@ -18,6 +18,9 @@ interface FakeTask {
   position: number
   labelIds: number[]; description: string; priority: number; comments: FakeComment[]
 }
+type RelationKind = 'related' | 'blocking' | 'blocked'
+/** One task's side of a relation; the other task holds the other side. */
+interface FakeRelation { taskId: number; kind: RelationKind; otherId: number }
 interface FakeAttachment { id: number; taskId: number; name: string }
 interface FakeBucket { id: number; title: string; viewId: number; /** 0: no limit. */ limit: number }
 type FakeView = ProjectView
@@ -66,6 +69,7 @@ class FakeVikunja {
   tasks: FakeTask[] = []
   labels: Label[] = []
   attachments: FakeAttachment[] = []
+  relations: FakeRelation[] = []
   private nextId = 1
   private accessTokens = new Map<string, number>()
   /** The browser's refresh cookie, as the fake would have set it. */
@@ -81,7 +85,7 @@ class FakeVikunja {
   constructor() { this.reset() }
 
   reset() {
-    this.users = []; this.projects = []; this.views = []; this.buckets = []; this.tasks = []; this.labels = []; this.attachments = []
+    this.users = []; this.projects = []; this.views = []; this.buckets = []; this.tasks = []; this.labels = []; this.attachments = []; this.relations = []
     this.nextId = 1; this.accessTokens.clear(); this.refreshCookie = null; this.validRefresh.clear()
     this.violations = []; this.requests = []; this.writes = []; this.failures = []; this.held?.open(); this.held = null
     this.addUser({ username: 'ada', password: 'correct horse' })
@@ -118,7 +122,7 @@ class FakeVikunja {
   }
 
   /** Removes all projects, e.g. to set up a different cabinet layout in a test. */
-  clearProjects() { this.projects = []; this.views = []; this.buckets = []; this.tasks = [] }
+  clearProjects() { this.projects = []; this.views = []; this.buckets = []; this.tasks = []; this.relations = [] }
 
   addProject(spec: ProjectSpec) {
     const owner = this.users.find((u) => u.username === (spec.owner ?? 'ada'))!
@@ -181,6 +185,13 @@ class FakeVikunja {
   /** The titles of the labels on a task, by the task's title. */
   labelsOn(title: string): string[] {
     return this.task(title).labelIds.map((id) => this.labels.find((l) => l.id === id)!.title)
+  }
+
+  /** Relates two tasks, by title. As in Vikunja 2.9.1, the other one holds the opposite kind (read on the real instance). */
+  relate(title: string, kind: RelationKind, other: string) {
+    const opposite = ({ related: 'related', blocking: 'blocked', blocked: 'blocking' } as const)[kind]
+    const [taskId, otherId] = [this.task(title).id, this.task(other).id]
+    this.relations.push({ taskId, kind, otherId }, { taskId: otherId, kind: opposite, otherId: taskId })
   }
 
   /** Attaches a file to a task and returns the attachment id. */
@@ -268,13 +279,26 @@ class FakeVikunja {
     return { id: c.id, comment: c.comment, created: c.created, updated: c.created, author: { id: c.authorId, username: author?.username ?? '', name: '' } }
   }
 
+  /**
+   * A task's related tasks by kind, an empty object without any (checked on the real instance, 2.9.1). Vikunja
+   * sends each one whole; this holds what tells them apart.
+   */
+  private relatedJson(t: FakeTask) {
+    const byKind: Record<string, Pick<FakeTask, 'id' | 'index' | 'title' | 'project_id'>[]> = {}
+    for (const r of this.relations.filter((r) => r.taskId === t.id)) {
+      const { id, index, title, project_id } = this.tasks.find((x) => x.id === r.otherId)!
+      ;(byKind[r.kind] ??= []).push({ id, index, title, project_id })
+    }
+    return byKind
+  }
+
   /** A task as Vikunja returns it; `expand` as in the bucket call (`comment_count`, `comments`: the first 50, oldest first). */
   private taskJson(t: FakeTask, expand: string[] = []) {
     const labels = t.labelIds.map((id) => this.labels.find((l) => l.id === id)!)
     const comments = this.commentsOldestFirst(t).slice(0, 50)
     return {
       id: t.id, index: t.index, title: t.title, project_id: t.project_id, bucket_id: t.bucket_id, position: t.position, description: t.description, priority: t.priority,
-      done: t.done, done_at: t.done_at, created: t.created, updated: t.updated, labels: labels.length ? labels : null,
+      done: t.done, done_at: t.done_at, created: t.created, updated: t.updated, labels: labels.length ? labels : null, related_tasks: this.relatedJson(t),
       ...(expand.includes('comment_count') ? { comment_count: t.comments.length } : {}),
       ...(expand.includes('comments') ? { comments: comments.length ? comments.map((c) => this.commentJson(c)) : null } : {}),
     }
@@ -415,7 +439,8 @@ class FakeVikunja {
         if (changes.description !== undefined) task.description = changes.description
         task.updated = new Date().toISOString()
         // As Vikunja 2.8 does (checked on a test card): the whole task, without comments and with bucket_id 0.
-        return HttpResponse.json({ ...this.taskJson(task), bucket_id: 0 })
+        // Assumed, as the worse case: the reply says nothing about related tasks.
+        return HttpResponse.json({ ...this.taskJson(task), bucket_id: 0, related_tasks: null })
       })),
 
       // Refile: Vikunja moves the task into the bucket, sets done when it enters the view's done bucket
