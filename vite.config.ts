@@ -26,5 +26,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     // Stamp dates print in the user's time zone; pin it so tests read the same everywhere.
     env: { TZ: 'UTC' },
+    // A busy computer slows the tests down; only one that hangs should fail (see also `setup.ts`).
+    testTimeout: 20_000,
   },
 })

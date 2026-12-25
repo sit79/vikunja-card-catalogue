@@ -32,7 +32,7 @@ The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted
 - `Vikunja Card Catalogue – design spec.md`: the design. It covers the mapping from Vikunja to the catalogue, both layouts (desktop and iPhone home-screen app), card anatomy, interactions and the visual style.
 - `GLOSSARY.md`: the project's vocabulary. Use its terms (cabinet, drawer, card, pencil note, refile, withdraw, …) when talking about the app.
 - `docs/decisions.md`: decisions that go beyond or override the spec, by topic, and open questions. Before designing or building, list its headings and read the sections you are about to touch; the whole file is long. Where it disagrees with the spec, it wins.
-- `CODING_STANDARDS.md`: what a review checks. Every pull request that changes app code gets one (`/mattpocock-skills:code-review main`) before it is merged; its description says so, or says that it is still to come. Commit before the review, and leave the files alone until its reports are in.
+- `CODING_STANDARDS.md`: what a review checks. Every pull request that changes app code gets one (`/mattpocock-skills:code-review main`) before it is merged; its description says so, or says that it is still to come. Commit before the review, and leave the files alone until its reports are in. If the review leads to changes in app code, one reviewer checks that commit too.
 - `docs/vikunja-api.md`: the Vikunja 2.8 API as checked against a real instance: example board and bucket IDs, which call each card action needs, rich-text handling, login, token permissions.
 - `vikunja-card-catalogue-prototype/`: the clickable prototype from a design canvas. It is a **reference to port from, not code to ship**; it won't run outside the canvas. `extracted/styles.css` and `extracted/logic.js` hold its CSS and all logic; its README explains the `.dc.html` template format.
 
@@ -53,7 +53,7 @@ The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted
 
 ### Issue tracker
 
-Issues and specs are GitHub Issues on `sit79/vikunja-card-catalogue`, via the `gh` CLI. Run each `gh` call as a command of its own, with nothing before or after it, or the sandbox stops it. See `docs/agents/issue-tracker.md`.
+Issues and specs are GitHub Issues on `sit79/vikunja-card-catalogue`, via the `gh` CLI. Run each `gh` call as a command of its own, with nothing before or after it, or the sandbox stops it. Read `docs/agents/issue-tracker.md` before creating issues or pull requests and before waiting for CI.
 
 ### Triage labels
 

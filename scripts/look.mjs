@@ -76,6 +76,8 @@ function seed(fake) {
  * - `shot(name)`: saves a screenshot, once nothing moves any more
  * - `fake`: the fake Vikunja (`fake.fail(…)`, `fake.writes`, …), with the cards from `seed`
  * - `layout`: 'desktop' or 'phone'; they run once in each, every time from the start
+ *
+ * To show other data, change it in `fake` and call `page.reload()`: the login lasts, so don't log in again.
  */
 async function tour({ page, logIn, button, drawer, shot, fake, layout }) {
   const phone = layout === 'phone'

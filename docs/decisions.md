@@ -155,7 +155,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 
 ## Versions and releases
 
-- **A version is a git tag on a commit of `main`**, such as `v1.0.0`, set when the user decides that the merged work is worth a number, not on every merge. Every tag gets a GitHub release with notes generated from the merged pull requests. Only `v` and three numbers count as a version; the build ignores other tags.
+- **A version is a git tag on a commit of `main`**, such as `v1.0.0`, set when the user decides that the merged work is worth a number, not on every merge. Every tag gets a GitHub release with notes generated from the merged pull requests, except those labelled `internal`, which change nothing for the user. Only `v` and three numbers count as a version; the build ignores other tags.
 - **The first version is `v1.0.0`**, on the first commit with everything a release needs: the app shows its version, also from the Docker image, and the release steps are written down. Earlier commits stay untagged.
 - **What the numbers mean:** major: whoever runs the app has to do something when updating (change the configuration, upgrade Vikunja); minor: there is something new to see or do; patch: only fixes.
 - **The build reads the tag itself.** For this `.git` goes into the build stage of the Docker image, so updating needs no extra step that could be forgotten; the finished image still holds only the app.
