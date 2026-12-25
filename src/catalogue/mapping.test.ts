@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, titleParts, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine } from './mapping'
+import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, titleParts, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, wouldOverwrite, holdsFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine } from './mapping'
 import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -678,6 +678,29 @@ describe('retypedFields for a title with an emoji', () => {
 
   test('words typed over a title of only emoji, which was not hidden, replace it', () => {
     expect(retypedFields({ opened: { title: '🏠', description: '' }, title: 'Sweep', description: null })).toEqual({ title: 'Sweep' })
+  })
+})
+
+describe('wouldOverwrite', () => {
+  test.each([
+    ['a field not retyped', undefined, 'A', 'B', false],
+    ['nothing changed in Vikunja', 'C', 'A', 'A', false],
+    ['changed in Vikunja to something else', 'C', 'A', 'B', true],
+    ['Vikunja already holds what was typed', 'C', 'A', 'C', false],
+  ])('%s', (_name, typed, opened, now, expected) => {
+    expect(wouldOverwrite(typed, opened, now)).toBe(expected)
+  })
+})
+
+describe('holdsFields', () => {
+  const task = { title: 'Wax.', description: '<p>Once.</p>' }
+  test.each([
+    ['the same title', { title: 'Wax.' }, true],
+    ['another title', { title: 'Oil.' }, false],
+    ['the same description', { description: '<p>Once.</p>' }, true],
+    ['the same title, another description', { title: 'Wax.', description: '<p>Twice.</p>' }, false],
+  ])('%s', (_name, fields, expected) => {
+    expect(holdsFields(task, fields)).toBe(expected)
   })
 })
 

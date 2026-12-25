@@ -296,7 +296,7 @@ export function vikunjaAttachment(src: string): AttachmentRef | null {
   return m ? { taskId: Number(m[1]), attachmentId: Number(m[2]) } : null
 }
 
-/** What a card looks like after retyping: its title as typed, without the emoji that was hidden, its description's HTML (null when nothing was typed there) and its label. */
+/** What was typed in the Retype view, and what it opened with: the title as typed, without the emoji that was hidden, its description's HTML (null when nothing was typed there) and its label. */
 export interface Retyped {
   /** The card's title and description as stored when the Retype view opened; empty for a new card. What was typed is compared with these, also when the card has been read again since. */
   opened: Pick<Card, 'title' | 'description'>
@@ -359,8 +359,13 @@ export function retypedFields({ opened, ...typed }: Omit<Retyped, 'label'>): Pic
 }
 
 /** Whether saving a retyped field would overwrite what was changed in Vikunja since the Retype view opened. Not if Vikunja already holds what was typed. */
-export function changedMeanwhile(typed: string | undefined, opened: string, now: string): boolean {
+export function wouldOverwrite(typed: string | undefined, opened: string, now: string): boolean {
   return typed !== undefined && now !== opened && now !== typed
+}
+
+/** Whether Vikunja's card holds these retyped fields already: a call can reach Vikunja although its reply is lost. */
+export function holdsFields(task: Pick<Task, 'title' | 'description'>, fields: Pick<TaskChanges, 'title' | 'description'>): boolean {
+  return (fields.title === undefined || task.title === fields.title) && (fields.description === undefined || (task.description ?? '') === fields.description)
 }
 
 /** The address for a link as typed: `example.org` becomes `https://example.org`; empty if nothing was typed. */

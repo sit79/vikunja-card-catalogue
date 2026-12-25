@@ -312,6 +312,48 @@ describe('when Vikunja refuses', () => {
       expect(fake.labelsOn(task.title)).toEqual(['Garden'])
     })
 
+    test('a typed description is refused when it was changed in Vikunja during the first save', async () => {
+      const task = fake.task(BOARDS)
+      fake.fail('PATCH', /^\/tasks\/\d+$/, 'network')
+      const user = await openRetype(BOARDS)
+      await user.click(description())
+      await user.keyboard('Twice a year.')
+      await user.click(field())
+      await pickGarden(user)
+      fake.delay('POST', TASK_LABELS)
+      await user.click(save())
+      await vi.waitFor(() => expect(fake.writes).toHaveLength(1))
+      task.description = '<p>Changed in Vikunja.</p>'
+      fake.release()
+      expect(await screen.findByRole('alert')).toHaveTextContent('“Garden” put on, but description not retyped')
+
+      fake.stopFailing()
+      await user.click(save())
+      expect(await screen.findByText(new RegExp(CHANGED))).toBeInTheDocument()
+      expect(task.description).toBe('<p>Changed in Vikunja.</p>')
+      expect(description()).toHaveTextContent('Twice a year.')
+    })
+
+    test('a title that Vikunja took although its reply was lost counts as retyped', async () => {
+      const task = fake.task(BOARDS)
+      fake.fail('PATCH', /^\/tasks\/\d+$/, 'network')
+      const user = await openRetype(BOARDS)
+      await user.clear(title())
+      await user.type(title(), 'Wax the boards.')
+      await user.click(field())
+      await pickGarden(user)
+      // The fake refuses the PATCH without taking it, so the title is set here in its place.
+      fake.delay('POST', TASK_LABELS)
+      await user.click(save())
+      await vi.waitFor(() => expect(fake.writes).toHaveLength(1))
+      task.title = 'Wax the boards.'
+      fake.release()
+
+      expect(await screen.findByText('Retyped.')).toBeInTheDocument()
+      expect(card()).toHaveAccessibleName('Card #2')
+      expect(card()).toHaveTextContent('Wax the boards.')
+    })
+
     test('a retyped title that Vikunja already holds is not refused', async () => {
       const task = fake.task(SEAL)
       const user = await saveHalf(undefined, async (user) => {
