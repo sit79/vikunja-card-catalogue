@@ -168,7 +168,7 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
   background-repeat: no-repeat, repeat;
   background-attachment: local, local;
 }
-/* Struck twice, the typewriter's bold: Special Elite has no bold, and the browser's imitation hardly shows. Pencil notes are handwritten and keep theirs. */
+/* Struck twice, the typewriter's bold: Special Elite has no bold, and the browser's imitation hardly shows. Pencil notes on the back are handwritten and keep theirs. */
 .card-title, .key-bold, .description:not(.pencil-note-text) :is(strong, b, th) { font-weight: 400; text-shadow: 0.5px 0 0 currentColor; }
 .typed { font-family: var(--typewriter); font-size: 15px; line-height: 22px; margin: 0; }
 .pencil { font-family: var(--pencil); font-size: 24px; line-height: 22px; color: #4a4038; margin: 0; }
