@@ -96,9 +96,30 @@ export function shortForm(label: Pick<Label, 'title' | 'description'>): string {
   return (whole[0] + whole.slice(1).replace(/[AEIOUÄÖÜ]/g, '')).slice(0, MAX_SHORT_FORM)
 }
 
+/**
+ * The emoji at the start of a title, with the spaces around them. An emoji is a character shown as a
+ * picture, with its skin tone or variation mark and whatever is joined to it (👩‍💻), or a keycap (1️⃣).
+ * Digits and symbols shown as text (3, #, ©) are none.
+ */
+const LEADING_EMOJI = (() => {
+  const mark = String.raw`[\uFE0F\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*`
+  // Newer emoji are pictures by themselves; older symbols (✂, ❤) only with a mark after them.
+  const picture = String.raw`(?:\p{Emoji_Presentation}|(?=[\u{1F000}-\u{1FAFF}])\p{Emoji}|\p{Extended_Pictographic}(?=\uFE0F|\p{Emoji_Modifier}))(?!\uFE0E)`
+  const joined = String.raw`(?:\u200D\p{Emoji}${mark})*`
+  const keycap = String.raw`[0-9#*]\uFE0F?\u20E3`
+  return new RegExp(String.raw`^\s*(?:(?:${picture}${mark}${joined}|${keycap})\s*)+`, 'u')
+})()
+
+/** A title as stored, taken apart: the emoji at its start, which the catalogue hides, and the words it shows. A title of only emoji is all words. */
+export function titleParts(title: string): { emoji: string; words: string } {
+  const emoji = title.match(LEADING_EMOJI)?.[0] ?? ''
+  const words = title.slice(emoji.length)
+  return words ? { emoji, words } : { emoji: '', words: title }
+}
+
 /** The cutter from the title: its first letter or digit and 10 + (id mod 89), e.g. S58. */
 export function titleCutter(task: Pick<Task, 'id' | 'title'>): string {
-  const first = task.title.match(/[\p{L}\p{N}]/u)?.[0]?.toUpperCase() ?? 'X'
+  const first = titleParts(task.title).words.match(/[\p{L}\p{N}]/u)?.[0]?.toUpperCase() ?? 'X'
   return `${first}${10 + (task.id % 89)}`
 }
 
@@ -143,9 +164,10 @@ export function stampDate(word: string, task: Pick<Task, 'created' | 'updated' |
   return formatStampDate(task.updated)
 }
 
-/** A card's title as its tab shows it: cut to 20 characters plus "…" when longer than 22. */
+/** A card's title as its tab shows it: without the emoji at its start, cut to 20 characters plus "…" when longer than 22. */
 export function tabTitle(title: string): string {
-  return title.length > 22 ? `${title.slice(0, 20)}…` : title
+  const { words } = titleParts(title)
+  return words.length > 22 ? `${words.slice(0, 20)}…` : words
 }
 
 export interface ChecklistItem { text: string; checked: boolean }
@@ -274,7 +296,7 @@ export function vikunjaAttachment(src: string): AttachmentRef | null {
   return m ? { taskId: Number(m[1]), attachmentId: Number(m[2]) } : null
 }
 
-/** What a card looks like after retyping: its title, its description's HTML (null when nothing was typed there) and its label. */
+/** What a card looks like after retyping: its title as typed, without the emoji that was hidden, its description's HTML (null when nothing was typed there) and its label. */
 export interface Retyped {
   title: string
   description: string | null
@@ -320,11 +342,16 @@ export function labelSuggestions(labels: CardLabel[], text: string): { labels: C
   }
 }
 
-/** The fields retyping changed, for Vikunja: a title without the spaces around it, and nothing that stayed the same. */
+/**
+ * The fields retyping changed, for Vikunja: a title without the spaces around it, and nothing that
+ * stayed the same. The emoji hidden while retyping go back in front, unless others were typed there.
+ */
 export function retypedFields(card: Pick<Card, 'title' | 'description'>, typed: Pick<Retyped, 'title' | 'description'>): Pick<TaskChanges, 'title' | 'description'> {
-  const title = typed.title.trim()
+  const { emoji, words } = titleParts(card.title)
+  const typedTitle = typed.title.trim()
+  const title = LEADING_EMOJI.test(typedTitle) ? typedTitle : emoji + typedTitle
   return {
-    ...(typed.title !== card.title && title !== card.title ? { title } : {}),
+    ...(typed.title !== words && typedTitle !== words && title !== card.title ? { title } : {}),
     ...(typed.description !== null && typed.description !== card.description ? { description: typed.description } : {}),
   }
 }

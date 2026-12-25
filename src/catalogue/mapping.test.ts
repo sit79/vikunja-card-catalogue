@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine } from './mapping'
+import { callNumber, checklist, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, tabTitle, titleCutter, titleParts, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine } from './mapping'
 import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -93,6 +93,7 @@ describe('titleCutter', () => {
     ['the id wraps at 89', { id: 89, title: 'Sort cables' }, 'S10'],
     ['a title that starts with a digit uses the digit', { id: 5, title: '3D printer filament' }, '315'],
     ['leading punctuation is skipped', { id: 5, title: '“Quoted” title' }, 'Q15'],
+    ['a keycap emoji at the start is skipped', { id: 5, title: '1️⃣ Sort cables' }, 'S15'],
     ['an empty title uses X', { id: 5, title: '' }, 'X15'],
   ])('%s', (_name, task, expected) => {
     expect(titleCutter(task)).toBe(expected)
@@ -141,10 +142,36 @@ describe('stampDate', () => {
   })
 })
 
+describe('titleParts', () => {
+  test.each([
+    ['an emoji and the space after it', '🏠 Hang the mirror', '🏠 ', 'Hang the mirror'],
+    ['an emoji with a variation mark', '🖥️ Mend the fan', '🖥️ ', 'Mend the fan'],
+    ['the same emoji without the mark', '🖥 Mend the fan', '🖥 ', 'Mend the fan'],
+    ['an older symbol shown as an emoji', '✂️ Cut the hedge', '✂️ ', 'Cut the hedge'],
+    ['no space after the emoji', '🌱Repot', '🌱', 'Repot'],
+    ['several emoji', '🏠🌱 🧭 Repot', '🏠🌱 🧭 ', 'Repot'],
+    ['joined emoji', '👩‍💻 Code', '👩‍💻 ', 'Code'],
+    ['joined emoji with a variation mark', '❤️‍🔥 Glow', '❤️‍🔥 ', 'Glow'],
+    ['a skin tone', '✌🏽 Wave', '✌🏽 ', 'Wave'],
+    ['a flag', '🇩🇪 Vote', '🇩🇪 ', 'Vote'],
+    ['a flag of a region', '🏴󠁧󠁢󠁳󠁣󠁴󠁿 Hike', '🏴󠁧󠁢󠁳󠁣󠁴󠁿 ', 'Hike'],
+    ['a keycap', '1️⃣ Begin', '1️⃣ ', 'Begin'],
+    ['an emoji further on stays', 'Buy a 🎁 for Ben', '', 'Buy a 🎁 for Ben'],
+    ['a digit at the start stays', '3D-print a hook', '', '3D-print a hook'],
+    ['a number sign at the start stays', '#1 priority', '', '#1 priority'],
+    ['a symbol shown as text stays', '© notice', '', '© notice'],
+    ['only emoji', '🏠 🌱', '', '🏠 🌱'],
+    ['an empty title', '', '', ''],
+  ])('%s', (_name, title, emoji, words) => {
+    expect(titleParts(title)).toEqual({ emoji, words })
+  })
+})
+
 describe('tabTitle', () => {
   test.each([
     ['a title of up to 22 characters is shown whole', 'Oil the cutting boards', 'Oil the cutting boards'],
     ['a longer title is cut to 20 characters plus an ellipsis', 'Replace the silicone seal around the bathtub.', 'Replace the silicone…'],
+    ['the emoji at the start is hidden before the title is cut', '🏠 Oil the cutting boards', 'Oil the cutting boards'],
   ])('%s', (_name, title, expected) => {
     expect(tabTitle(title)).toBe(expected)
   })
@@ -633,6 +660,24 @@ describe('retypedFields', () => {
     ['both', { title: 'Wax.', description: '<p>Once.</p>' }, { title: 'Wax.', description: '<p>Once.</p>' }],
   ])('%s', (_name, typed, expected) => {
     expect(retypedFields(card, typed)).toEqual(expected)
+  })
+})
+
+describe('retypedFields for a title with an emoji', () => {
+  const card = { title: '🖥️ Mend the fan', description: '' }
+  test.each([
+    ['nothing typed', 'Mend the fan', {}],
+    ['only spaces added', ' Mend the fan ', {}],
+    ['new words keep the emoji', 'Replace the fan', { title: '🖥️ Replace the fan' }],
+    ['another emoji replaces it', '🌱 Mend the fan', { title: '🌱 Mend the fan' }],
+    ['the same emoji typed again', '🖥️ Mend the fan', {}],
+    ['only an emoji typed', '🌱', { title: '🌱' }],
+  ])('%s', (_name, title, expected) => {
+    expect(retypedFields(card, { title, description: null })).toEqual(expected)
+  })
+
+  test('words typed over a title of only emoji, which was not hidden, replace it', () => {
+    expect(retypedFields({ title: '🏠', description: '' }, { title: 'Sweep', description: null })).toEqual({ title: 'Sweep' })
   })
 })
 

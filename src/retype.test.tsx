@@ -61,6 +61,25 @@ describe('retyping the title', () => {
     ])
   })
 
+  test('the emoji at the start of the title is hidden and kept', async () => {
+    const id = fake.task(TITLE).id
+    fake.task(TITLE).title = `🏠 ${TITLE}`
+    const user = await openRetype()
+    expect(title()).toHaveValue(TITLE)
+
+    await user.clear(title())
+    await user.click(save())
+    expect(await screen.findByRole('alert')).toHaveTextContent('Card not retyped: the title is empty.')
+
+    await user.type(title(), 'Reseal the bathtub.')
+    await user.click(save())
+
+    expect(await screen.findByText('Retyped.')).toBeInTheDocument()
+    expect(card()).toHaveTextContent('Reseal the bathtub.')
+    expect(screen.queryByText(/🏠/)).not.toBeInTheDocument()
+    expect(fake.tasks.find((t) => t.id === id)?.title).toBe('🏠 Reseal the bathtub.')
+  })
+
   test('an empty title is refused before any call, and the view stays', async () => {
     const user = await openRetype()
     const calls = fake.requests.length

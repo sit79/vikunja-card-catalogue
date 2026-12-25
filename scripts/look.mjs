@@ -39,7 +39,7 @@ function seed(fake) {
         title: 'Open',
         tasks: [
           {
-            title: 'Replace the silicone seal around the bathtub.', labels: ['Home'], priority: 5,
+            title: '🏠 Replace the silicone seal around the bathtub.', labels: ['Home'], priority: 5,
             description:
               '<p>The old seal is <strong>greying</strong> at the corners; ask <mention-user data-id="grace" data-label="Grace" data-mention-suggestion-char="@"></mention-user> or see <a href="https://example.org/seal">this guide</a>.</p>' +
               `<ul data-type="taskList">${checkItem('Buy white silicone', true)}${checkItem('Remove the old bead')}${checkItem('Let it dry overnight')}</ul>`,

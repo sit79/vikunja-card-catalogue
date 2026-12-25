@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import type { Retyped, TypedLabel } from '../catalogue/mapping'
+import { titleParts, type Retyped, type TypedLabel } from '../catalogue/mapping'
 import type { LoadAttachment } from '../catalogue/store'
 import type { Card, CardLabel } from '../catalogue/types'
 import { TracingsLine } from './TracingsLine'
@@ -24,7 +24,7 @@ interface Props {
 export function RetypeCard({ card, loadAttachment, loadLabels, onSave, onClose, saving }: Props) {
   const id = useId()
   const titleField = useRef<HTMLInputElement>(null)
-  const [title, setTitle] = useState(card?.title ?? '')
+  const [title, setTitle] = useState(card ? titleParts(card.title).words : '')
   const [description, setDescription] = useState<string | null>(null)
   const [label, setLabel] = useState<TypedLabel | null>(card?.labels[0] ?? null)
 
