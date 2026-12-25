@@ -157,12 +157,12 @@ const FILING = {
 
 /**
  * The buckets with one task replaced by the task Vikunja returned. A change to a card's fields
- * never changes its comments or relations, so the task keeps the ones read with the drawers, whatever the reply holds.
+ * never changes its comments, so the task keeps the ones read with the drawers, whatever the reply holds.
  */
 function withTask(buckets: Bucket[], saved: Task): Bucket[] {
   return buckets.map((b) => ({
     ...b,
-    tasks: b.tasks?.map((t) => (t.id === saved.id ? { ...saved, comments: t.comments, related_tasks: t.related_tasks } : t)) ?? null,
+    tasks: b.tasks?.map((t) => (t.id === saved.id ? { ...saved, comments: t.comments } : t)) ?? null,
   }))
 }
 
