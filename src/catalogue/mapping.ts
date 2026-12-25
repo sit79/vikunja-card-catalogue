@@ -177,10 +177,29 @@ export const TASK_ITEM = 'li[data-type="taskItem"]'
 
 /** A checklist item element's text and state; `data-checked` is the truth, as in Vikunja's editor. */
 export function checklistItem(li: Element): ChecklistItem {
-  const own = li.querySelector(':scope > div')?.cloneNode(true) as Element | undefined
-  own?.querySelectorAll('ul, ol').forEach((nested) => nested.remove())
-  if (own) nameMentions(own)
-  return { text: (own?.textContent ?? '').trim(), checked: li.getAttribute('data-checked') === 'true' }
+  const own = (li.querySelector(':scope > div') ?? li).cloneNode(true) as Element
+  own.querySelectorAll(':scope > label, ul, ol').forEach((other) => other.remove())
+  nameMentions(own)
+  return { text: (own.textContent ?? '').trim(), checked: li.getAttribute('data-checked') === 'true' }
+}
+
+/**
+ * Gives a checklist item the box and the block around its text that Vikunja's editor writes. Other
+ * clients may leave them out; Vikunja's editor shows such an item with its box all the same. For
+ * showing only: what is stored stays as it is.
+ */
+export function completeChecklistItem(li: Element): void {
+  const doc = li.ownerDocument
+  if (!li.querySelector(':scope > label input, :scope > input')) {
+    const label = doc.createElement('label')
+    label.append(Object.assign(doc.createElement('input'), { type: 'checkbox' }))
+    li.prepend(label)
+  }
+  if (!li.querySelector(':scope > div')) {
+    const text = doc.createElement('div')
+    text.append(...[...li.childNodes].filter((node) => !['LABEL', 'INPUT'].includes(node.nodeName)))
+    li.append(text)
+  }
 }
 
 /** The checklist items in a description (Vikunja's `taskItem`s, in order) and how many are ticked. */

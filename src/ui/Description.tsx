@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify'
 import { useEffect, useMemo, useRef } from 'react'
-import { checklistItem, imageAddress, MENTION, nameMentions, TASK_ITEM, vikunjaAttachment } from '../catalogue/mapping'
+import { checklistItem, completeChecklistItem, imageAddress, MENTION, nameMentions, TASK_ITEM, vikunjaAttachment } from '../catalogue/mapping'
 import type { LoadAttachment } from '../catalogue/store'
 import { hasSelectedText } from './hasSelectedText'
 import { showImage } from './showImage'
@@ -24,6 +24,7 @@ function sanitiseDescription(html: string): string {
     RETURN_DOM_FRAGMENT: true,
   }) ?? document.createDocumentFragment()
   nameMentions(fragment)
+  fragment.querySelectorAll(TASK_ITEM).forEach(completeChecklistItem)
   for (const input of fragment.querySelectorAll('input')) {
     const li = input.closest(TASK_ITEM)
     if (input.type !== 'checkbox' || !li) {

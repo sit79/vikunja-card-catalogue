@@ -49,6 +49,37 @@ describe('ticking checklist items', () => {
     expect(card()).toHaveTextContent('Board › Inbox, 2026. Checklist 2/3.')
   })
 
+  describe('in the short form other clients write, without a box or a text block', () => {
+    // As seen on a real card: Vikunja stores it as sent, and its editor shows the boxes all the same.
+    const short =
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Sharpen the plan</p></li>' +
+      '<li data-type="taskItem" data-checked="false"><p>Read the <em>terms</em> &#45; twice</p><ul data-type="taskList">' +
+      '<li data-type="taskItem" data-checked="false"><p>Take notes</p></li></ul></li></ul>'
+
+    beforeEach(() => { fake.task(TITLE).description = short })
+
+    test('every item has its box, named after it', async () => {
+      render(<App />)
+      await logIn()
+      expect(box('Sharpen the plan')).toBeChecked()
+      expect(box('Read the terms - twice')).not.toBeChecked()
+      expect(box('Take notes')).not.toBeChecked()
+      expect(within(card()).getAllByRole('checkbox')).toHaveLength(3)
+      expect(card()).toHaveTextContent('Checklist 1/3.')
+    })
+
+    test('ticking changes only the item’s data-checked; no box is written', async () => {
+      render(<App />)
+      const user = await logIn()
+      await user.click(box('Read the terms - twice'))
+
+      expect(await screen.findByText('Ticked “Read the terms - twice”.')).toBeInTheDocument()
+      expect(box('Read the terms - twice')).toBeChecked()
+      expect(box('Take notes')).not.toBeChecked()
+      expect(fake.task(TITLE).description).toBe(short.replace('data-checked="false"><p>Read', 'data-checked="true"><p>Read'))
+    })
+  })
+
   test('clicking the item’s text ticks it too', async () => {
     render(<App />)
     const user = await logIn()

@@ -210,6 +210,18 @@ describe('checklist', () => {
       [{ text: 'Ship it', checked: false }, { text: 'Tests', checked: true }, { text: 'Docs', checked: false }],
       '1/3',
     ],
+    [
+      'items without a box or text block, as other clients write them',
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Ship it</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false">Docs</li></ul></li></ul>',
+      [{ text: 'Ship it', checked: true }, { text: 'Docs', checked: false }],
+      '1/2',
+    ],
+    [
+      'a box without a text block: the label is no part of the text',
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><label><input type="checkbox"><span>box</span></label><p>Ship it</p></li></ul>',
+      [{ text: 'Ship it', checked: false }],
+      '0/1',
+    ],
     ['an ordinary bullet list is not a checklist', '<ul><li><p>milk</p></li></ul>', [], '0/0'],
   ])('%s', (_name, html, items, progress) => {
     const result = checklist(html)
