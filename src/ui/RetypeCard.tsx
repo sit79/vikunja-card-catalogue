@@ -24,12 +24,14 @@ interface Props {
 export function RetypeCard({ card, loadAttachment, loadLabels, onSave, onClose, saving }: Props) {
   const id = useId()
   const titleField = useRef<HTMLInputElement>(null)
-  const [title, setTitle] = useState(card ? titleParts(card.title).words : '')
+  // Kept from the start: `card` is replaced when it is read again after a save that worked only in part.
+  const [opened] = useState({ title: card?.title ?? '', description: card?.description ?? '' })
+  const [title, setTitle] = useState(titleParts(opened.title).words)
   const [description, setDescription] = useState<string | null>(null)
   const [label, setLabel] = useState<TypedLabel | null>(card?.labels[0] ?? null)
 
   async function save() {
-    if (await onSave({ title, description, label })) onClose()
+    if (await onSave({ opened, title, description, label })) onClose()
     else if (!title.trim()) titleField.current?.focus()
   }
 

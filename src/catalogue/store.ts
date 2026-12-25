@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SessionEndedError, type TaskChanges, type VikunjaClient } from '../vikunja/client'
 import type { AttachmentRef, Bucket, Comment, Label, Task } from '../vikunja/types'
-import { cardAfterRefile, ChangedMeanwhileError, checklist, crossOut, editedPencilNote, failureReason, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, labelChange, labelNamed, NoSuchLabelError, PRIORITY_NAMES, retypedFields, toCardLabel, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, type Retyped, type TypedLabel } from './mapping'
+import { cardAfterRefile, ChangedMeanwhileError, checklist, crossOut, editedPencilNote, failureReason, holdsFields, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, labelChange, labelNamed, NoSuchLabelError, PRIORITY_NAMES, retypedFields, toCardLabel, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, wouldOverwrite, type Retyped, type TypedLabel } from './mapping'
 import type { Cabinet, CabinetWithDrawers, Card, CardLabel, Drawer, PencilNote, Place } from './types'
 
 export interface CatalogueReady {
@@ -483,17 +483,19 @@ export function useCatalogue(
         update((s) => ({ ...s, slip: slip('error', 'Card not retyped: the title is empty.') }))
         return false
       }
-      const changes = retypedFields(onViewCard, typed)
+      const changes = retypedFields(typed)
       const fieldsChanged = Object.keys(changes).length > 0
       const label = labelChange(onViewCard.labels, typed.label)
       if (!fieldsChanged && !label) return true
       return changeCard(
         async (card) => {
-          // The card may have been read long ago: a change made elsewhere since then isn't overwritten.
+          // The view may have been opened long ago: a change made elsewhere since then isn't overwritten.
+          // The title and description are compared with what the view opened with, because the card on view is
+          // read again when only some of the calls worked. Labels are compared with that card: they show what is left.
           const now = await client.task(card.id)
           const overwrites =
-            (changes.title !== undefined && now.title !== card.title) ||
-            (changes.description !== undefined && (now.description ?? '') !== card.description) ||
+            wouldOverwrite(changes.title, typed.opened.title, now.title) ||
+            wouldOverwrite(changes.description, typed.opened.description, now.description ?? '') ||
             (label !== null && !hasLabels(now, card))
           if (overwrites) throw new ChangedMeanwhileError()
 
@@ -522,6 +524,7 @@ export function useCatalogue(
           }
           const done = putOn?.created ? [`New label “${putOn.label.title}” created`] : []
           let partialSlip: Slip | undefined
+          let onlyFieldsMissing = false
           for (const [i, step] of steps.entries()) {
             try {
               task = await step.send()
@@ -529,6 +532,7 @@ export function useCatalogue(
             } catch (error) {
               if (done.length === 0 || onSessionEnded(error)) throw error
               const missing = steps.slice(i).map((s) => s.missing)
+              onlyFieldsMissing = fieldsChanged && missing.length === 1
               partialSlip = slip('error', `${done.join(', ')}, but ${missing.join(', ')}: ${failureReason(error)}.`)
               break
             }
@@ -540,6 +544,8 @@ export function useCatalogue(
               return task
             })
           }
+          // Vikunja took the title and description after all; only its reply was lost.
+          if (onlyFieldsMissing && holdsFields(task, changes)) partialSlip = undefined
           return { apply: (s) => (s.buckets ? withBuckets(s, withTask(s.buckets, task)) : s), slip: partialSlip }
         },
         { confirmation: 'Retyped.', failure: 'Card not retyped' },
