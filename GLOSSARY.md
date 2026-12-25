@@ -45,6 +45,9 @@ _Avoid_: abbreviation, prefix
 The card's labels, listed numbered at the bottom of the front.
 _Avoid_: tags
 
+**Struck twice**:
+Typed a second time slightly to the right of the first: the typewriter's bold, used for the title on the front and for bold text in a description.
+
 **Continuation card**:
 A further card stapled behind a card's back to hold more pencil notes; you flip through them like pages.
 _Avoid_: page

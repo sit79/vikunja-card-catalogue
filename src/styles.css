@@ -124,7 +124,6 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .description code { font-family: var(--typewriter); background: rgba(0,0,0,0.05); }
 .description a { color: #2d4f7c; text-decoration: underline; }
 .description img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
-.description strong, .description b { font-weight: 700; }
 
 /* Checklists: typed boxes, ticked ones with an X and the item struck through */
 .description ul[data-type="taskList"] { list-style: none; padding-left: 0; }
@@ -169,6 +168,8 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
   background-repeat: no-repeat, repeat;
   background-attachment: local, local;
 }
+/* Struck twice, the typewriter's bold: Special Elite has no bold, and the browser's imitation hardly shows. Pencil notes are handwritten and keep theirs. */
+.card-title, .key-bold, .description:not(.pencil-note-text) :is(strong, b, th) { font-weight: 400; text-shadow: 0.5px 0 0 currentColor; }
 .typed { font-family: var(--typewriter); font-size: 15px; line-height: 22px; margin: 0; }
 .pencil { font-family: var(--pencil); font-size: 24px; line-height: 22px; color: #4a4038; margin: 0; }
 .card-heading { margin: 0 0 16px; font-family: var(--typewriter); font-weight: 400; font-size: 20px; line-height: 22px; letter-spacing: 0.08em; }
@@ -266,7 +267,6 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .key[aria-pressed="true"] { background: var(--brass); color: var(--text); }
 .key:disabled { opacity: 0.6; cursor: progress; }
 .key:focus-visible { outline-offset: 1px; }
-.key-bold { font-weight: 700; }
 .key-italic { font-style: italic; }
 .key-underline, .key-link { text-decoration: underline; }
 .key-strikethrough { text-decoration: line-through; }
