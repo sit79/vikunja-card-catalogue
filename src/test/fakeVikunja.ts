@@ -439,8 +439,8 @@ class FakeVikunja {
         if (changes.description !== undefined) task.description = changes.description
         task.updated = new Date().toISOString()
         // As Vikunja 2.8 does (checked on a test card): the whole task, without comments and with bucket_id 0.
-        // Assumed, as the worse case: the reply says nothing about related tasks.
-        return HttpResponse.json({ ...this.taskJson(task), bucket_id: 0, related_tasks: null })
+        // Its related tasks are in it too (checked on a test card, 2.9.1).
+        return HttpResponse.json({ ...this.taskJson(task), bucket_id: 0 })
       })),
 
       // Refile: Vikunja moves the task into the bucket, sets done when it enters the view's done bucket
