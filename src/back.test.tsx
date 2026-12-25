@@ -131,6 +131,19 @@ describe('the back', () => {
     expect(within(older[0]).getByText('photos').tagName).toBe('STRONG')
   })
 
+  test('a checklist stored without boxes shows them read-only in a pencil note', async () => {
+    fake.clearProjects()
+    const comment = '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Measure twice</p></li></ul>'
+    fake.addProject({ title: 'Board', buckets: [{ title: 'Inbox', tasks: [{ title: 'Cut the shelf.', comments: [{ comment, created: day(1), author: 'bot-claude' }] }] }] })
+    render(<App />)
+    const user = await logIn()
+    await turnOver(user)
+
+    const box = await pencilNotes().findByRole('checkbox', { name: 'Measure twice' })
+    expect(box).toBeChecked()
+    expect(box).toBeDisabled()
+  })
+
   test('a long pencil note collapses with “read more”, and opens in full', async () => {
     render(<App />)
     const user = await logIn()
