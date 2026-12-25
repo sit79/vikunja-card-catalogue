@@ -5,6 +5,7 @@
  *   npm run look                    the tour below
  *   npm run look -- steps.mjs       your own steps: a module whose default export replaces the tour
  *   npm run look -- --serve         only serve it, to try it by hand (log in as ada / correct horse)
+ *   npm run look -- --serve-lan     the same for a phone on the same network; it serves only the built app, not the project's files
  *
  * It fails on an error in the page, a call the fake forbids, a page wider than the screen, or a front
  * whose parts aren't where they belong (`checkFront`). CI runs the tour. Uses the installed Chrome.
@@ -15,7 +16,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { getResponse } from 'msw'
 import { chromium } from 'playwright-core'
-import { createServer } from 'vite'
+import { build, createServer, preview } from 'vite'
 
 const LAYOUTS = {
   desktop: { viewport: { width: 1200, height: 900 } },
@@ -211,13 +212,16 @@ let config
 /** Answers the API and the configuration in place of Vikunja and the proxy; everything else is Vite's. */
 const fakeVikunja = {
   name: 'fake-vikunja',
-  configureServer(server) {
-    server.middlewares.use((req, res, next) => {
-      if (req.url.startsWith('/catalogue-config.json')) return res.setHeader('Content-Type', 'application/json').end(JSON.stringify(config))
-      if (!req.url.startsWith('/api/')) return next()
-      answer(req, res).catch(next)
-    })
-  },
+  configureServer: answerInItsPlace,
+  configurePreviewServer: answerInItsPlace,
+}
+
+function answerInItsPlace(server) {
+  server.middlewares.use((req, res, next) => {
+    if (req.url.startsWith('/catalogue-config.json')) return res.setHeader('Content-Type', 'application/json').end(JSON.stringify(config))
+    if (!req.url.startsWith('/api/')) return next()
+    answer(req, res).catch(next)
+  })
 }
 
 async function answer(req, res) {
@@ -241,7 +245,12 @@ config = seed(fake)
 await server.listen()
 const address = server.resolvedUrls.local[0]
 
-if (arg === '--serve') {
+if (arg === '--serve-lan') {
+  const outDir = await mkdtemp(join(tmpdir(), 'card-catalogue-built-'))
+  await build({ root, logLevel: 'error', build: { outDir, emptyOutDir: true } })
+  const built = await preview({ root, plugins: [fakeVikunja], logLevel: 'error', build: { outDir }, preview: { host: true, port: 5200, strictPort: true } })
+  console.log(`${built.resolvedUrls.network.join('  ')}  (ada / correct horse; Ctrl+C stops it)`)
+} else if (arg === '--serve') {
   console.log(`${address}  (ada / correct horse; Ctrl+C stops it)`)
 } else {
   process.exitCode = await look(arg ? (await import(pathToFileURL(resolve(arg)))).default : tour)
