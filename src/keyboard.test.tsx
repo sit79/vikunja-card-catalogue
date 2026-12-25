@@ -133,7 +133,8 @@ describe('the focus stays where the user is working', () => {
     await screen.findByText('Refiled to Doing.')
     await waitFor(() => expect(button('Doing')).toHaveFocus())
     await user.keyboard('{Enter}')
-    expect((await screen.findByText('This drawer is empty.')).parentElement).toHaveFocus()
+    const empty = await screen.findByText('This drawer is empty.')
+    await waitFor(() => expect(empty.parentElement).toHaveFocus())
   })
 
   test('at the last continuation card: on the button that turns back', async () => {
