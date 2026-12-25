@@ -6,8 +6,8 @@
  *   npm run look -- steps.mjs       your own steps: a module whose default export replaces the tour
  *   npm run look -- --serve         only serve it, to try it by hand (log in as ada / correct horse)
  *
- * It fails on an error in the page, a call the fake forbids, or a page wider than the screen. Uses
- * the installed Chrome.
+ * It fails on an error in the page, a call the fake forbids, a page wider than the screen, or a front
+ * whose parts aren't where they belong (`checkFront`). CI runs the tour. Uses the installed Chrome.
  */
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -51,7 +51,8 @@ function seed(fake) {
               ...[14, 15, 16, 17, 18].map((day) => note(`tried the corner by the taps, part ${day - 13}`, day)),
             ],
           },
-          { title: 'Oil the wooden cutting boards.', labels: ['Home', 'Garden'], description: `<p>${'Rub the oil in along the grain and leave it to soak. '.repeat(30)}</p>` },
+          // Everything that can push the parts of the front about: tracings that wrap on a phone, a DO NOW stamp and a text that scrolls.
+          { title: 'Oil the wooden cutting boards.', labels: ['Home', 'Garden', 'Kitchen', 'Woodwork', 'Repairs'], priority: 5, description: `<p>${'Rub the oil in along the grain and leave it to soak. '.repeat(90)}</p>` },
           // A checklist as other clients write it, without boxes.
           {
             title: 'Sort the drawer of old cables.',
@@ -77,16 +78,27 @@ function seed(fake) {
  * - `button(name)`: the button with exactly this name
  * - `drawer(name)`: opens a drawer
  * - `shot(name)`: saves a screenshot, once nothing moves any more
+ * - `check(what, holds)`: reports a problem unless `holds`
  * - `fake`: the fake Vikunja (`fake.fail(…)`, `fake.writes`, …), with the cards from `seed`
  * - `layout`: 'desktop' or 'phone'; they run once in each, every time from the start
  *
  * To show other data, change it in `fake` and call `page.reload()`: the login lasts, so don't log in again.
  */
-async function tour({ page, logIn, button, drawer, shot, fake, layout }) {
+async function tour({ page, logIn, button, drawer, shot, check, fake, layout }) {
   const phone = layout === 'phone'
   const file = async () => { if (phone) await button('File…').click() }
   await drawer('Open')
   await shot('front')
+  await checkFront(page, check)
+  await page.getByRole('navigation', { name: 'Cards in this drawer' }).getByRole('button', { name: /Oil the wooden/ }).click()
+  await shot('long-front')
+  const lines = await checkFront(page, check)
+  if (phone) check('the long tracings wrap, so that the checks see it', lines > 1)
+  const scrolled = await page.locator('.card-text').evaluate((text) => { text.scrollTop = 300; return text.scrollTop })
+  check('the long text scrolls, so that the next check sees it', scrolled === 300)
+  const { text, stamp } = await frontParts(page)
+  check('the DO NOW stamp stays in view when the text scrolls', stamp.top >= text.top && stamp.bottom <= text.bottom)
+  await drawer('Open')
   await page.getByRole('combobox', { name: 'Priority' }).selectOption('Medium')
   await page.getByText('Priority set to Medium.').waitFor()
   await shot('slip')
@@ -118,6 +130,40 @@ async function tour({ page, logIn, button, drawer, shot, fake, layout }) {
   await logIn()
   await button('Try again').waitFor()
   await shot('not-loaded')
+}
+
+/** Where the parts of the front on view are. Tests run without a layout, so only a browser can tell. */
+function frontParts(page) {
+  return page.evaluate(() => {
+    const at = (selector) => document.querySelector(selector).getBoundingClientRect()
+    /** Where the letters are, without the room above and below them in their line. */
+    const letters = (selector) => {
+      const range = document.createRange()
+      range.selectNodeContents(document.querySelector(selector))
+      const lines = [...range.getClientRects()]
+      return { top: Math.min(...lines.map((r) => r.top)), bottom: Math.max(...lines.map((r) => r.bottom)), lines: new Set(lines.map((r) => r.top)).size }
+    }
+    /** A line or frame drawn with a pseudo-element, from its place in the element. */
+    const drawn = (selector, pseudo) => {
+      const { top, height } = getComputedStyle(document.querySelector(selector), pseudo)
+      const start = at(selector).top + parseFloat(top)
+      return { top: start, bottom: start + parseFloat(height) }
+    }
+    const plain = ({ top, bottom }) => ({ top, bottom })
+    return {
+      text: plain(at('.card-text')), stampPlace: plain(at('.stamp-do-now-place')), stamp: plain(at('.stamp-do-now')), titleLine: plain(at('.card-title')),
+      tracings: letters('.tracings'), title: letters('.card-title'), redLine: drawn('.card-head', '::after'), priorityFrame: drawn('.priority-frame', '::before'),
+    }
+  })
+}
+
+/** Checks the front of a DO NOW card, not scrolled; resolves to how many lines its tracings take. */
+async function checkFront(page, check) {
+  const { stampPlace, titleLine, tracings, title, redLine, priorityFrame } = await frontParts(page)
+  check('the red line is between the tracings and the title', tracings.bottom <= redLine.top && redLine.bottom <= title.top)
+  check('the priority frame stays clear of the tracings', priorityFrame.bottom <= tracings.top)
+  check('the DO NOW stamp is measured from the title', Math.abs(stampPlace.top - titleLine.top) <= 1)
+  return tracings.lines
 }
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -199,7 +245,8 @@ async function look(steps) {
         await logIn()
         await page.getByRole('heading', { level: 1 }).waitFor()
         const drawer = (name) => page.getByRole('navigation', { name: 'Drawers' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
-        await steps({ page, logIn, button, drawer, shot, fake, layout })
+        const check = (what, holds) => { if (!holds) problem(`not so: ${what}`) }
+        await steps({ page, logIn, button, drawer, shot, check, fake, layout })
       } catch (error) {
         await shot('stopped-here').catch(() => {})
         problem(`stopped: ${error.stack.split('\n').filter((line) => !line.includes('node_modules')).join('\n')}`)

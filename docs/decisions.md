@@ -187,6 +187,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
   2. The pure catalogue mapping (call numbers, short forms, stamps, checklist ticking), tested with input/output tables.
   3. `deploy/smoke-test/run.sh` checks the image and the example proxy over HTTP, with a stand-in for Vikunja, for what the app's own tests can't see. CI runs it.
   4. `scripts/version-from-git.sh`, which says which tags count as a version, runs in throwaway git repositories (`src/versionFromGit.test.ts`).
+- **The layout** is checked by `npm run look` in a real browser, because the app's tests run without one. CI runs its tour, which fails when the parts of the front aren't where they belong; how it looks is for a person to judge from the screenshots.
 - **Every client call has a row in `src/failures.test.tsx`** that says what the user sees when it fails.
 - **Linter:** only the two rules about unhandled promises (`oxlint`, type-aware), run by CI.
 
