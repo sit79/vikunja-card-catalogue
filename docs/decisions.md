@@ -35,7 +35,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 
   A card with no label uses `GEN`. Two labels may have the same short form; the tracings show the full names.
 - **Your labels get:** Amateurfunk AFU, Career CAREER, CoderDojo DOJO, Finances FIN, Home HOME, Homelab HOMLAB, Personal PERS. These are set in the label descriptions, not in the code.
-- **Title cutter:** the first letter or digit of the title in capitals, then 10 + (`id` mod 89), e.g. `S58`; `X` for a title without letters or digits.
+- **Title cutter:** the first letter or digit of the title as shown (without the emoji at its start) in capitals, then 10 + (`id` mod 89), e.g. `S58`; `X` for a title without letters or digits.
 - **Stamp words:** the default drawer → Received, the done drawer → Completed, a drawer named Open → Shelved, Doing → On loan, any other → its own name in capitals. Every card in the withdrawal cabinet gets Withdrawn.
 - **Stamp dates:** Received uses `created`, Completed `done_at` (without one, `updated`), every other stamp `updated`. That any small edit moves those dates forward is accepted; Vikunja doesn't record when a card was refiled.
 - **Dates** print as `14 MAR 2026`, in the user's time zone. Vikunja's zero time (`0001-01-01…`) means a date was never set.
@@ -43,6 +43,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 
 ## Front of the card
 
+- **Emoji at the start of a title are hidden,** with the space after them, on the front, on the card tabs and in the Retype view: they are useful in Vikunja's own frontend but don't fit a typewritten card. They stay in Vikunja. All emoji there are hidden, whichever they are; emoji further on, and digits and symbols shown as text (`3D`, `#1`, `©`), stay. A title of only emoji is shown as it is. Emoji outside card titles are shown, and there is no setting.
 - **Imprint line:** cabinet › drawer, year received and checklist progress.
 - **Pencil note on the front:** the first non-empty line of the newest one. A reply shows its own words, not the quote it starts with; a crossed-out one is struck through. The drawers are read with `expand=comments`, which brings each card's first 50 comments, oldest first, so a card with more would show the 50th; the back reads them all.
 - **Description HTML** is sanitised with DOMPurify before it is shown: no scripts, event handlers, styles or form controls except checklist boxes. A box shows Vikunja's `data-checked` on its item. Links open in a new tab.
@@ -90,6 +91,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 ## The typewriter: retyping a card
 
 - **While something is in the typewriter** (a card, a new card or a pencil note), the drawers, card tabs, cabinet switch and File panel wait and Previous, Turn over and Next are hidden, so nothing typed is lost by going to another card. Saved or cancelled, a card comes back front up.
+- **The hidden emoji of a title** go back in front of it on Save card, exactly as they were stored. An emoji typed at the start replaces them; taking them off without another is done in Vikunja. A new card is saved as typed, and changing a label doesn't change the emoji.
 - **The editor reads and writes the same HTML as Vikunja 2.8's** (checked against Vikunja's public source): TipTap's starter kit plus link, sub- and superscript, tables, checklists, images and typography, checklist items with their `data-task-id`, quotes with their `data-comment-id`, coloured table cells and mentions. Vikunja's pop-ups (commands, emoji, mentions), code colouring and Markdown paste are left out; none of them changes how stored HTML is read. HTML that another client wrote is tidied the way Vikunja's editor tidies it, but only when the text is really changed. Images stored inside the HTML (`data:`) are kept, which Vikunja's own editor doesn't do.
 - **Unchanged** means the editor's HTML is what it was when the view opened, not that it equals the stored HTML. Empty lines at the end don't count. Saving with nothing changed sends nothing, closes the view and shows no slip.
 - **Keys:** one row of typewriter keys: bold, italic, underline, strikethrough, heading, bullet, numbered and check lists, link, quote, code.

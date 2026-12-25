@@ -60,6 +60,7 @@ export interface Card {
   id: number
   /** The card number, Vikunja's per-project `index`. Display only. */
   number: number
+  /** As stored; shown without the emoji at its start (`titleParts`). */
   title: string
   /** e.g. `AFU 12 S58` */
   callNumber: string

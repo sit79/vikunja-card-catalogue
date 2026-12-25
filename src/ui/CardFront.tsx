@@ -1,4 +1,4 @@
-import { PRIORITY_NAMES } from '../catalogue/mapping'
+import { PRIORITY_NAMES, titleParts } from '../catalogue/mapping'
 import type { Card } from '../catalogue/types'
 import type { LoadAttachment } from '../catalogue/store'
 import { Description } from './Description'
@@ -47,7 +47,7 @@ export function CardFront({ card, loadAttachment, onSwipe, onSetPriority, onTogg
           </div>
           <p className="card-number">#{card.number}</p>
         </div>
-        <p className="card-title">{card.title}</p>
+        <p className="card-title">{titleParts(card.title).words}</p>
         <p className="imprint">{card.imprint}</p>
         <Description html={card.description} loadAttachment={loadAttachment} onToggleItem={onToggleItem} saving={saving} />
         <p className="tracings">{card.tracings}</p>
