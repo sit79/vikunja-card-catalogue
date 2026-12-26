@@ -4,7 +4,7 @@
  * input → output lives here.
  */
 import type { AttachmentRef, Bucket, Comment, Label, Project, ProjectView, Task } from '../vikunja/types'
-import type { Cabinet, CabinetWithDrawers, Card, CardLabel, DateStamp, Drawer, FrontPencilNote, PencilNote, Place, Priority, RelatedCard } from './types'
+import type { Cabinet, CabinetWithDrawers, Card, CardLabel, DateStamp, Drawer, PencilNote, Place, Priority, RelatedCard } from './types'
 import { ErrorCode, VikunjaError, type TaskChanges } from '../vikunja/client'
 
 /** The project's kanban view: the one the catalogue shows as drawers. */
@@ -45,7 +45,7 @@ export function toDrawer(
       description,
       seeAlso: seeAlso(t, cabinets, withdrawalCabinetId),
       labels: (t.labels ?? []).map(toCardLabel),
-      pencilNote: pencilNote(t.comments),
+      hasPencilNotes: Boolean(t.comments?.length),
       priority: priorityInfo(t.priority),
       withdrawn: inWithdrawalCabinet,
       }
@@ -265,14 +265,6 @@ function firstLine(html: string): string | null {
   const doc = new DOMParser().parseFromString(html, 'text/html')
   doc.body.querySelectorAll('blockquote').forEach((quote) => quote.remove())
   return first(doc.body.innerHTML) ?? first(html)
-}
-
-/** The pencil note on the front: the first line of the newest comment, and whether it is crossed out. */
-export function pencilNote(comments: Comment[] | null | undefined): FrontPencilNote | null {
-  if (!comments?.length) return null
-  const newest = comments.reduce((a, b) => (Date.parse(b.created) > Date.parse(a.created) ? b : a))
-  const text = firstLine(newest.comment)
-  return text === null ? null : { text, crossedOut: isCrossedOut(newest.comment) }
 }
 
 const CROSSED_OUT = { start: '<s>', end: '</s>' }

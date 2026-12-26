@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { tabTitle } from '../catalogue/mapping'
 import type { Card } from '../catalogue/types'
+import { PencilAsterisk } from './PencilAsterisk'
 import { SignalClip } from './SignalClip'
 
 interface Props {
@@ -32,7 +33,7 @@ export function CardTabs({ cards, current, onPick, disabled }: Props) {
           onClick={() => onPick(c.id)}
         >
           <SignalClip priority={c.priority} className="tab-clip" />
-          #{c.number}
+          #{c.number}<PencilAsterisk card={c} />
           <br />
           {tabTitle(c.title)}
         </button>

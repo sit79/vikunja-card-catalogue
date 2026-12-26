@@ -24,7 +24,7 @@ Every Vikunja concept has a library counterpart, so the metaphor holds in every 
 | Related tasks | See also | “Cf. #14, #22, #3†.”; the dagger marks a withdrawn card |
 | Column | Stamp | Received, Shelved, On loan, Completed, Withdrawn |
 | Priority | Signal clip + dropdown | Orange clip for High, red for Urgent and DO NOW |
-| Comments | Pencil notes | Handwritten on the back; newest one on the front |
+| Comments | Pencil notes | Handwritten on the back; an asterisk after the call number and on the card tab says there are some |
 | Description checklist | Typed checkboxes | X typed in the box, item struck through |
 | `created`, `updated`, `done_at` | Date stamps | Listed on the back of the card |
 | Moving a task to any drawer | Refiling | “File” sheet or panel |
@@ -60,7 +60,7 @@ A card has three faces: the front for reading, the back for date stamps and penc
 3. Title.
 4. Imprint line: cabinet › drawer, year received, and checklist progress when there is one (“Checklist 1/3”).
 5. Description: paragraphs, plus checklist items as real checkboxes.
-6. Pencil note (bottom left): the newest comment, handwritten.
+6. Pencil asterisk: handwritten after the call number if the card has pencil notes, also after the number on its card tab.
 7. Column stamp (bottom right) in the ink colour; a larger red WITHDRAWN stamp on dropped cards.
 8. Rod hole at the bottom centre.
 
@@ -87,7 +87,7 @@ Moving, retyping, priority changes and new notes show a confirmation slip for 2.
 | Move back from Dropped | Drawer button on the Dropped board | Same | “Restored to X” |
 | Change priority | Dropdown on the card | Same | “Priority set to X”; clip and stamp update |
 | Tick a checklist item | Checkbox or its text | Same | X typed in the box, item struck through, progress updates |
-| Add a comment | Pencil notes → field on the back | Same | Note appears on the back and on the front |
+| Add a comment | Pencil notes → field on the back | Same | Note appears on the back; the front and the card tab show the pencil asterisk |
 | Edit title and description | Retype title & description | File… → Retype card | “Retyped”; empty titles are not saved |
 
 On the iPhone the card follows your finger and tilts while dragging. A drag over 70 pt switches cards; a shorter one springs back. Tapping the card doesn’t turn it. The drawer button for the card’s current column is shown as “X · here” and does nothing.

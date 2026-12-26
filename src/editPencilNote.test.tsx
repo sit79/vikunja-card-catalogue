@@ -100,17 +100,6 @@ describe('editing a pencil note', () => {
     await waitFor(() => expect(editor()).toHaveFocus())
   })
 
-  test('the newest pencil note shows its new text on the front', async () => {
-    const user = await atTheLampsBack()
-    await user.click(edit())
-    selectText(editor(), 'measure')
-    await user.keyboard('check')
-    await user.click(save())
-    await screen.findByText('Pencil note edited.')
-    await user.click(screen.getByRole('button', { name: 'Front' }))
-    expect(screen.getByTestId('pencil-note')).toHaveTextContent('check the socket')
-  })
-
   test('saving it unchanged sends nothing and shows no slip', async () => {
     const user = await atTheLampsBack()
     await user.click(edit())

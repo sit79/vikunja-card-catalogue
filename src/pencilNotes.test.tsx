@@ -15,6 +15,8 @@ async function logIn() {
 }
 
 const card = () => screen.getByRole('article')
+/** A tab shows only the start of a title. */
+const tabOf = (title: string) => within(screen.getByRole('navigation', { name: 'Cards in this drawer' })).getByRole('button', { name: new RegExp(title.slice(0, 8)) })
 const field = () => within(card()).getByRole('textbox', { name: 'Add a pencil note' })
 const add = () => within(card()).getByRole('button', { name: 'Add' })
 const pencilNotes = () => within(screen.getByRole('list', { name: 'Pencil notes' })).getAllByRole('listitem')
@@ -59,7 +61,7 @@ beforeEach(() => {
 })
 
 describe('adding a pencil note', () => {
-  test('Add posts it as HTML; it appears first on the back and on the front, and a slip shows', async () => {
+  test('Add posts it as HTML; it appears first on the back, and a slip shows', async () => {
     const user = await atTheLampsBack()
 
     await user.type(field(), 'ask <Bob> & Eve first')
@@ -72,9 +74,22 @@ describe('adding a pencil note', () => {
     expect(fake.writes).toEqual([
       { method: 'POST', path: expect.stringMatching(/\/tasks\/\d+\/comments$/), contentType: 'application/json', body: { comment: '<p>ask &lt;Bob&gt; &amp; Eve first</p>' } },
     ])
+  })
 
+  test('the first pencil note on a card brings the pencil asterisk to its front and its tab', async () => {
+    render(<App />)
+    const user = await logIn()
+    await user.click(tabOf(BOARDS))
+    expect(within(card()).queryByRole('img', { name: 'Has pencil notes' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+    await user.type(field(), 'use linseed oil{Enter}')
+    await screen.findByText(/^Pencil note added/)
     await user.click(screen.getByRole('button', { name: 'Front' }))
-    expect(screen.getByTestId('pencil-note')).toHaveTextContent('ask <Bob> & Eve first')
+
+    expect(within(card()).getByRole('img', { name: 'Has pencil notes' })).toBeInTheDocument()
+    expect(within(tabOf(BOARDS)).getByRole('img', { name: 'Has pencil notes' })).toBeInTheDocument()
+    expect(stored(BOARDS)).toEqual(['<p>use linseed oil</p>'])
   })
 
   test('the date stamps are Vikunja’s after the pencil note', async () => {
@@ -195,9 +210,6 @@ describe('replying to a pencil note', () => {
     await showsPencilNotes(3)
     expect(within(pencilNotes()[0]).getByText('E27 is in stock').closest('blockquote')).not.toBeNull()
     expect(field()).toHaveValue('')
-
-    await user.click(screen.getByRole('button', { name: 'Front' }))
-    expect(screen.getByTestId('pencil-note')).toHaveTextContent(/^then buy two$/)
   })
 
   test('a reply can be called off; the typed text stays as a pencil note of its own', async () => {
@@ -282,15 +294,18 @@ describe('crossing out a pencil note', () => {
     expect(within(pencilNoteWith('E27')).queryByRole('button', { name: 'Cross out' })).not.toBeInTheDocument()
   })
 
-  test('a crossed-out newest pencil note is struck through on the front too', async () => {
-    const user = await atTheLampsBack()
-    await user.type(field(), 'ask Bob{Enter}')
-    await showsPencilNotes(3)
-    await user.click(within(pencilNotes()[0]).getByRole('button', { name: 'Cross out' }))
+  test('a card whose only pencil note is crossed out keeps its pencil asterisk', async () => {
+    render(<App />)
+    const user = await logIn()
+    await user.click(tabOf(BOARDS))
+    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+    await user.type(field(), 'use linseed oil{Enter}')
+    await user.click(await within(card()).findByRole('button', { name: 'Cross out' }))
     await screen.findByText('Pencil note crossed out.')
-
     await user.click(screen.getByRole('button', { name: 'Front' }))
-    expect(within(screen.getByTestId('pencil-note')).getByText('ask Bob').tagName).toBe('S')
+
+    expect(within(card()).getByRole('img', { name: 'Has pencil notes' })).toBeInTheDocument()
+    expect(stored(BOARDS)).toEqual(['<s><p>use linseed oil</p></s>'])
   })
 
   test.each([

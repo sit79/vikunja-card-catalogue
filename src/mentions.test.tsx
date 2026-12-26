@@ -26,12 +26,11 @@ beforeEach(() => {
   })
 })
 
-test('a mention shows the user’s name in the description and in the pencil note on the front', async () => {
+test('a mention shows the user’s name in the description', async () => {
   render(<App />)
   await logIn()
 
   expect(within(card()).getByText(/^Ask/)).toHaveTextContent('Ask @Bob B. about it')
-  expect(screen.getByTestId('pencil-note')).toHaveTextContent('@Bob B. has it')
 })
 
 test('and in the pencil notes on the back and the quote of a reply', async () => {

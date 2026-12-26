@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, completeChecklistItem, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, seeAlso, tabTitle, titleCutter, titleParts, toDrawer, toggleChecklistItem, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, wouldOverwrite, holdsFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine } from './mapping'
+import { callNumber, checklist, completeChecklistItem, imprint, isCabinet, priorityInfo, shortForm, stampDate, stampWord, seeAlso, tabTitle, titleCutter, titleParts, toDrawer, toggleChecklistItem, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, wouldOverwrite, holdsFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine } from './mapping'
 import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -46,7 +46,7 @@ describe('toDrawer', () => {
         id: 142, number: 12, title: 'Replace the seal.', callNumber: 'HOME 12 R63', stamp: { word: 'Shelved', date: '02 SEP 2026' },
         dateStamps: [{ label: 'Received', date: '14 MAR 2026' }, { label: 'Last changed', date: '02 SEP 2026' }],
         imprint: 'Board › Open, 2026.', description: '<p>Old seal is greying.</p>', seeAlso: [{ id: 150, cabinetId: 1, title: 'Buy silicone.', printed: '#14', name: '#14' }], labels: [{ id: 5, name: 'Home' }],
-        pencilNote: { text: 'wait for the sale', crossedOut: false }, priority: { value: 3, name: 'High', clip: '#d9822b', doNow: false }, withdrawn: false,
+        hasPencilNotes: true, priority: { value: 3, name: 'High', clip: '#d9822b', doNow: false }, withdrawn: false,
       }],
     })
   })
@@ -55,6 +55,16 @@ describe('toDrawer', () => {
     const card = toDrawer({ id: 1, title: 'Dropped', tasks: [task] }, cabinet, [], cabinet.id).cards[0]
     expect(card.stamp.word).toBe('Withdrawn')
     expect(card.withdrawn).toBe(true)
+  })
+
+  test.each([
+    ['no comments returned', null, false],
+    ['an empty list', [], false],
+    ['a comment', task.comments, true],
+    ['only a crossed-out one', [{ ...task.comments[0], comment: '<s><p>wait for the sale</p></s>' }], true],
+    ['only an image', [{ ...task.comments[0], comment: '<p><img src="x"></p>' }], true],
+  ])('whether a card has pencil notes: %s → %s', (_name, comments, expected) => {
+    expect(toDrawer({ id: 7, title: 'Open', tasks: [{ ...task, comments }] }, cabinet, [], null).cards[0].hasPencilNotes).toBe(expected)
   })
 
   test('a bucket without tasks becomes an empty drawer', () => {
@@ -277,31 +287,6 @@ describe('seeAlso', () => {
     expect(seeAlso({ project_id: BOARD, related_tasks: { related: [related(3, DROPPED)] } }, cabinets, DROPPED)).toEqual([
       { id: 2003, cabinetId: DROPPED, title: 'Buy silicone.', printed: '#3†', name: 'Dropped #3' },
     ])
-  })
-})
-
-describe('pencilNote', () => {
-  const comment = (id: number, comment: string, created: string) => ({ id, comment, created, author: { id: 1, username: 'ada', name: '' } })
-  test.each([
-    ['no comments', null, null],
-    ['an empty list', [], null],
-    ['the only comment', [comment(1, '<p>not before March!</p>', '2026-10-04T12:00:00Z')], 'not before March!'],
-    [
-      'the newest comment, whatever the order',
-      [comment(9, '<p>newest</p>', '2026-12-01T12:00:00Z'), comment(3, '<p>older</p>', '2026-08-11T12:00:00Z')],
-      'newest',
-    ],
-    ['only its first line', [comment(1, '<p>Advice from a chat:</p><ul><li><p>a Pi 4 is plenty</p></li></ul>', '2026-11-21T12:00:00Z')], 'Advice from a chat:'],
-    ['empty paragraphs are skipped and entities decoded', [comment(1, '<p></p><p>  fish &amp; chips  </p>', '2026-11-21T12:00:00Z')], 'fish & chips'],
-    ['a line break inside a paragraph ends the first line', [comment(1, '<p>first<br>second</p>', '2026-11-21T12:00:00Z')], 'first'],
-    ['a reply shows its own words, not the quote it starts with', [comment(1, '<blockquote><p>is it in stock?</p></blockquote><p>from Monday</p>', '2026-11-21T12:00:00Z')], 'from Monday'],
-    ['a pencil note that is only a quote shows the quote', [comment(1, '<blockquote><p>measure twice</p></blockquote>', '2026-11-21T12:00:00Z')], 'measure twice'],
-  ])('%s', (_name, comments, expected) => {
-    expect(pencilNote(comments)?.text ?? null).toBe(expected)
-  })
-
-  test('says whether the newest pencil note is crossed out', () => {
-    expect(pencilNote([comment(1, '<s><p>not before March!</p></s>', '2026-10-04T12:00:00Z')])).toEqual({ text: 'not before March!', crossedOut: true })
   })
 })
 
@@ -662,6 +647,9 @@ describe('replyQuote', () => {
   test.each([
     ['a short pencil note whole', '<p>done with the NAS</p>', 'done with the NAS'],
     ['only the first line', '<p>Two things:</p><ul><li><p>one</p></li></ul>', 'Two things:'],
+    ['the first line, without empty paragraphs before it', '<p></p><p>  fish &amp; chips  </p>', 'fish &amp; chips'],
+    ['the first line, up to a line break in the paragraph', '<p>first<br>second</p>', 'first'],
+    ['what it quotes, if there is nothing else', '<blockquote><p>measure twice</p></blockquote>', 'measure twice'],
     ['a long line cut at a word', '<p>The balcony lamp needs a new seal before the winter, otherwise the rain gets in.</p>', 'The balcony lamp needs a new seal before the winter,…'],
     ['a long word cut anywhere', `<p>${'x'.repeat(80)}</p>`, `${'x'.repeat(60)}…`],
     ['a reply’s own words, not what it quotes', '<blockquote><p>is it in stock?</p></blockquote><p>from Monday</p>', 'from Monday'],

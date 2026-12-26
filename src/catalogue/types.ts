@@ -41,13 +41,6 @@ export interface PencilNote {
   own: boolean
 }
 
-/** The newest pencil note as the front shows it. */
-export interface FrontPencilNote {
-  /** Its first line. */
-  text: string
-  crossedOut: boolean
-}
-
 /** A label a card has or can be given. */
 export interface CardLabel {
   /** Vikunja's label id. */
@@ -89,7 +82,8 @@ export interface Card {
   seeAlso: RelatedCard[]
   /** The card's labels, in Vikunja's order; the first gives the call number. */
   labels: CardLabel[]
-  pencilNote: FrontPencilNote | null
+  /** It has at least one, crossed out or not: the pencil asterisk shows. */
+  hasPencilNotes: boolean
   priority: Priority
   /** In the withdrawal cabinet. */
   withdrawn: boolean
