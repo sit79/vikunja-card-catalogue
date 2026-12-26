@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, completeChecklistItem, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, seeAlso, tabTitle, titleCutter, titleParts, toDrawer, toggleChecklistItem, tracings, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, wouldOverwrite, holdsFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine } from './mapping'
+import { callNumber, checklist, completeChecklistItem, imprint, isCabinet, pencilNote, priorityInfo, shortForm, stampDate, stampWord, seeAlso, tabTitle, titleCutter, titleParts, toDrawer, toggleChecklistItem, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, wouldOverwrite, holdsFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine } from './mapping'
 import { VikunjaError } from '../vikunja/client'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -29,7 +29,7 @@ describe('isCabinet', () => {
 })
 
 describe('toDrawer', () => {
-  const cabinet = { name: 'Board', view: { default_bucket_id: 1, done_bucket_id: 3 } }
+  const cabinet = { id: 1, name: 'Board', view: { default_bucket_id: 1, done_bucket_id: 3 } }
   const task = {
     id: 142, index: 12, title: 'Replace the seal.', project_id: 1, bucket_id: 7,
     created: '2026-03-14T12:00:00Z', updated: '2026-09-02T12:00:00Z', done: false, done_at: '0001-01-01T00:00:00Z',
@@ -39,26 +39,26 @@ describe('toDrawer', () => {
   }
 
   test('a bucket becomes a drawer; its tasks become cards with everything the front shows', () => {
-    expect(toDrawer({ id: 7, title: 'Open', tasks: [{ ...task, related_tasks: { related: [{ id: 150, index: 14, project_id: 1 }] } }] }, cabinet, false, [{ id: 1, name: 'Board' }])).toEqual({
+    expect(toDrawer({ id: 7, title: 'Open', tasks: [{ ...task, related_tasks: { related: [{ id: 150, index: 14, title: 'Buy silicone.', project_id: 1 }] } }] }, cabinet, [{ id: 1, name: 'Board' }], null)).toEqual({
       id: 7,
       name: 'Open',
       cards: [{
         id: 142, number: 12, title: 'Replace the seal.', callNumber: 'HOME 12 R63', stamp: { word: 'Shelved', date: '02 SEP 2026' },
         dateStamps: [{ label: 'Received', date: '14 MAR 2026' }, { label: 'Last changed', date: '02 SEP 2026' }],
-        imprint: 'Board › Open, 2026.', description: '<p>Old seal is greying.</p>', tracings: '1. Home. I. See also #14.', labels: [{ id: 5, name: 'Home' }],
+        imprint: 'Board › Open, 2026.', description: '<p>Old seal is greying.</p>', seeAlso: [{ id: 150, cabinetId: 1, title: 'Buy silicone.', printed: '#14', name: '#14' }], labels: [{ id: 5, name: 'Home' }],
         pencilNote: { text: 'wait for the sale', crossedOut: false }, priority: { value: 3, name: 'High', clip: '#d9822b', doNow: false }, withdrawn: false,
       }],
     })
   })
 
   test('cards in the withdrawal cabinet are stamped Withdrawn', () => {
-    const card = toDrawer({ id: 1, title: 'Dropped', tasks: [task] }, cabinet, true, []).cards[0]
+    const card = toDrawer({ id: 1, title: 'Dropped', tasks: [task] }, cabinet, [], cabinet.id).cards[0]
     expect(card.stamp.word).toBe('Withdrawn')
     expect(card.withdrawn).toBe(true)
   })
 
   test('a bucket without tasks becomes an empty drawer', () => {
-    expect(toDrawer({ id: 3, title: 'Done', tasks: null }, cabinet, false, []).cards).toEqual([])
+    expect(toDrawer({ id: 3, title: 'Done', tasks: null }, cabinet, [], null).cards).toEqual([])
   })
 })
 
@@ -245,35 +245,38 @@ describe('imprint', () => {
   })
 })
 
-describe('tracings', () => {
-  test.each([
-    ['no labels: only the title entry', [], null, 'I. Title.'],
-    ['one label', [label('Home')], null, '1. Home. I. Title.'],
-    ['a see-also takes the place of the title entry', [label('Home')], 'See also #14, #22', '1. Home. I. See also #14, #22.'],
-    ['a see-also without labels', [], 'See also #14', 'I. See also #14.'],
-    ['all labels, numbered, in Vikunja’s order', [label('Household'), label('Bathroom'), label('Repairs')], null, '1. Household. 2. Bathroom. 3. Repairs. I. Title.'],
-    ['a label ending in a full stop gets no second one', [label('Misc.')], null, '1. Misc. I. Title.'],
-  ])('%s', (_name, labels, also, expected) => {
-    expect(tracings(labels, also)).toBe(expected)
-  })
-})
-
 describe('seeAlso', () => {
   const BOARD = 1, DROPPED = 2, GARDEN = 3, ARCHIVED = 9
   const cabinets = [{ id: BOARD, name: 'Board' }, { id: GARDEN, name: 'Garden' }, { id: DROPPED, name: 'Dropped' }]
-  const related = (index: number, project_id = BOARD) => ({ id: project_id * 1000 + index, index, project_id })
+  const related = (index: number, project_id = BOARD) => ({ id: project_id * 1000 + index, index, title: 'Buy silicone.', project_id })
+  const printed = (project_id: number, related_tasks: Parameters<typeof seeAlso>[0]['related_tasks'], withdrawalCabinetId: number | null = DROPPED) =>
+    seeAlso({ project_id, related_tasks }, cabinets, withdrawalCabinetId).map((c) => c.printed)
+
   test.each([
-    ['related tasks not returned', undefined, null],
-    ['no related cards', {}, null],
-    ['one related card', { related: [related(14)] }, 'See also #14'],
-    ['every kind of Vikunja relation reads the same, lowest number first', { related: [related(22)], blocked: [related(9)], blocking: [related(14)] }, 'See also #9, #14, #22'],
-    ['a card related in two ways is named once', { related: [related(14)], blocking: [related(14)] }, 'See also #14'],
-    ['of more than three, the rest are counted', { related: [31, 14, 22, 40, 41, 42].map((n) => related(n)) }, 'See also #14, #22, #31 + 3'],
-    ['cards in other cabinets are named with them, after its own', { related: [related(3, DROPPED), related(5, GARDEN), related(14)] }, 'See also #14, Garden #5, Dropped #3'],
-    ['a related task outside every cabinet is left out', { related: [related(7, ARCHIVED), related(14)] }, 'See also #14'],
-    ['only related tasks outside every cabinet', { related: [related(7, ARCHIVED)] }, null],
+    ['related tasks not returned', undefined, []],
+    ['no related cards', {}, []],
+    ['one related card', { related: [related(14)] }, ['#14']],
+    ['every kind of Vikunja relation reads the same, lowest number first', { related: [related(22)], blocked: [related(9)], blocking: [related(14)] }, ['#9', '#14', '#22']],
+    ['a card related in two ways is named once', { related: [related(14)], blocking: [related(14)] }, ['#14']],
+    ['all of many are named', { related: [31, 14, 22, 40, 41, 42].map((n) => related(n)) }, ['#14', '#22', '#31', '#40', '#41', '#42']],
+    ['cards in other cabinets are named with them, after its own; a withdrawn one has a dagger', { related: [related(3, DROPPED), related(5, GARDEN), related(14)] }, ['#14', 'Garden #5', '#3†']],
+    ['a related task outside every cabinet is left out', { related: [related(7, ARCHIVED), related(14)] }, ['#14']],
   ])('%s', (_name, related_tasks, expected) => {
-    expect(seeAlso({ project_id: BOARD, related_tasks }, cabinets)).toBe(expected)
+    expect(printed(BOARD, related_tasks)).toEqual(expected)
+  })
+
+  test('a withdrawn card has the dagger on a withdrawn card too', () => {
+    expect(printed(DROPPED, { related: [related(12), related(3, DROPPED)] })).toEqual(['#3†', 'Board #12'])
+  })
+
+  test('without a withdrawal cabinet nothing is withdrawn', () => {
+    expect(printed(BOARD, { related: [related(3, DROPPED)] }, null)).toEqual(['Dropped #3'])
+  })
+
+  test('each says where the card is and, for a withdrawn one, names its cabinet in full', () => {
+    expect(seeAlso({ project_id: BOARD, related_tasks: { related: [related(3, DROPPED)] } }, cabinets, DROPPED)).toEqual([
+      { id: 2003, cabinetId: DROPPED, title: 'Buy silicone.', printed: '#3†', name: 'Dropped #3' },
+    ])
   })
 })
 

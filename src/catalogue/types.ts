@@ -55,6 +55,20 @@ export interface CardLabel {
   name: string
 }
 
+/** A related card as the see-also names it. */
+export interface RelatedCard {
+  /** Vikunja's global task id. */
+  id: number
+  /** The cabinet it was in when the drawers were read. */
+  cabinetId: number
+  /** As stored, with the emoji at its start. */
+  title: string
+  /** As the card shows it: `#14`, `Garden #5`, or `#3†` for a withdrawn card. */
+  printed: string
+  /** In words, for a slip or a screen reader: the same, but `Dropped #3` for a withdrawn card. */
+  name: string
+}
+
 export interface Card {
   /** Vikunja's global task id: how the app identifies a card. */
   id: number
@@ -71,8 +85,8 @@ export interface Card {
   imprint: string
   /** Vikunja's description HTML, as stored (sanitised only when shown). */
   description: string
-  /** e.g. `1. Home. I. Title.` or `1. Home. I. See also #14, #22.` */
-  tracings: string
+  /** The related cards the front names, in that order. */
+  seeAlso: RelatedCard[]
   /** The card's labels, in Vikunja's order; the first gives the call number. */
   labels: CardLabel[]
   pencilNote: FrontPencilNote | null

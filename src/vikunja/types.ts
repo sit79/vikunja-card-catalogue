@@ -49,7 +49,7 @@ export interface Task {
 }
 
 /** What the catalogue reads of a related task; Vikunja sends the whole task. */
-export type RelatedTask = Pick<Task, 'id' | 'index' | 'project_id'>
+export type RelatedTask = Pick<Task, 'id' | 'index' | 'title' | 'project_id'>
 
 /** Points to one of a task's attachments. */
 export interface AttachmentRef {

@@ -62,6 +62,30 @@ describe('cards slide in from the matching side', () => {
     expect(animation(card())).toBe('none')
   })
 
+  test('a related card further left in the drawer from the left, any other from the right', async () => {
+    fake.relate('Repot the monstera.', 'related', 'Sort the old cables.')
+    fake.relate('Sort the old cables.', 'related', 'Bake rye crackers.')
+    const user = await openCatalogue()
+    await user.click(tab(/Repot/))
+    await user.click(button('#2: Sort the old cables.'))
+    expect(animation(card())).toMatch(FROM_LEFT)
+    await user.click(button('#4: Bake rye crackers.'))
+    expect(animation(card())).toMatch(FROM_RIGHT)
+  })
+
+  test('a related card that left the drawer for another cabinet from the right, though its old copy is further left', async () => {
+    fake.relate('Repot the monstera.', 'related', 'Sort the old cables.')
+    const user = await openCatalogue()
+    await user.click(tab(/Repot/))
+    const dropped = fake.projects.find((p) => p.title === 'Dropped')!.id
+    Object.assign(fake.task('Sort the old cables.'), { project_id: dropped, bucket_id: fake.task('Learn to juggle.').bucket_id, index: 9 })
+    await user.selectOptions(within(card()).getByRole('combobox', { name: 'Priority' }), 'High')
+    await screen.findByText('Priority set to High.')
+    await user.click(button('Dropped #9: Sort the old cables.'))
+    expect(await screen.findByRole('article')).toHaveAccessibleName('Card #9')
+    expect(animation(card())).toMatch(FROM_RIGHT)
+  })
+
   test('the next card from the right, the previous one from the left, also around the ends of the drawer', async () => {
     const user = await openCatalogue()
     await user.click(button('Previous card'))

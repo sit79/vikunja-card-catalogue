@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { titleParts, type Retyped, type TypedLabel } from '../catalogue/mapping'
 import type { LoadAttachment } from '../catalogue/store'
 import type { Card, CardLabel } from '../catalogue/types'
-import { TracingsLine } from './TracingsLine'
+import { LabelLine } from './LabelLine'
 import { TypewriterCard } from './TypewriterCard'
 import { TypewriterEditor } from './TypewriterEditor'
 
@@ -54,7 +54,7 @@ export function RetypeCard({ card, loadAttachment, loadLabels, onSave, onClose, 
       </span>
       <TypewriterEditor html={card?.description ?? ''} onChange={setDescription} labelledBy={`${id}-description`} loadAttachment={loadAttachment} saving={saving} />
       <p className="retype-hint">A line starting with “- [ ] ” becomes a checkbox.</p>
-      <TracingsLine card={card} label={label} onChange={setLabel} loadLabels={loadLabels} saving={saving} />
+      <LabelLine card={card} label={label} onChange={setLabel} loadLabels={loadLabels} saving={saving} />
     </TypewriterCard>
   )
 }
