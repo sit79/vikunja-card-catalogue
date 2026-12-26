@@ -99,7 +99,7 @@ describe('the full front of a card', () => {
     render(<App />)
     await logIn()
 
-    expect(card()).toHaveTextContent(/#1\s*Cf\. #3, #4\.\s*Rip the remaining CDs/)
+    expect(card()).toHaveTextContent(/DO NOW\s*Cf\. #3, #4\.\s*Rip the remaining CDs/)
     expect(within(card()).getByRole('group', { name: 'See also' })).toHaveTextContent('Cf. #3, #4.')
   })
 

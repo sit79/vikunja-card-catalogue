@@ -87,15 +87,15 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .card-face p { margin: 0; }
 .card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-top: -11px; }
 .call-number { letter-spacing: 0.06em; }
-.card-number { font-size: 13px; letter-spacing: 0.06em; }
 
 /* The priority dropdown on the front */
 .priority { position: relative; z-index: 1; display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .priority label { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
-/* The frame is about one line high, to stay clear of the see-also; the select, which a finger hits, is 44px and lies over them. */
+/* The frame reaches further above the letters than below, to stay clear of the see-also; the select, which a finger hits, is 44px and lies over them. Its fill hides the ruling. */
 .priority-frame { position: relative; display: flex; }
-.priority-frame::before { content: ''; position: absolute; inset: 10px 0; box-sizing: border-box; background: rgba(255,255,255,0.45); border: 1px dashed #8a6d2c; border-radius: 3px; }
-.priority-select { position: relative; min-height: 44px; padding: 0 6px; background: transparent; border: none; font-family: var(--typewriter); font-size: 15px; color: var(--text); cursor: pointer; }
+.priority-frame::before { content: ''; position: absolute; inset: 6px 0 10px; box-sizing: border-box; background: var(--card); border: 1px dashed #8a6d2c; border-radius: 3px; }
+/* The clear border on the right moves the browser's own arrows in from the frame, which padding doesn't do in Chrome. */
+.priority-select { position: relative; min-height: 44px; padding: 0 9px 0 14px; background: transparent; border: solid transparent; border-width: 0 5px 0 0; font-family: var(--typewriter); font-size: 15px; color: var(--text); cursor: pointer; }
 .priority-select:focus-visible { outline: none; }
 .priority-frame:has(:focus-visible)::before { outline: 3px solid var(--focus); }
 .priority-select:disabled { cursor: progress; opacity: 0.7; }

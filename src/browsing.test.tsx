@@ -135,6 +135,7 @@ describe('the front of a card', () => {
     await user.click(screen.getByRole('button', { name: 'Next card' }))
 
     expect(within(card()).getByText(/^AFU 3 B\d+$/)).toBeInTheDocument()
+    expect(within(card()).queryByText('#3')).not.toBeInTheDocument()
   })
 
   test('a card without a label has the call number prefix GEN', async () => {

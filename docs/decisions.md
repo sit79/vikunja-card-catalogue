@@ -48,7 +48,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 - **See also** is the second line of the front, under the call number and flush with it, and the red line runs under it. It names the related cards: `Cf. #14, #22, #3†.` ("Cf." is short for "compare".) Until December 2026 this line was the tracings, which also held the labels and “I. Title.”; the call number already stands for the label. A card with several labels therefore shows only the first one on the front.
   - A card without related cards has an empty line there, so the red line stays at the same height from card to card.
   - A see-also too long for one line wraps, and the red line, the text below and the DO NOW stamp move down with it. It scrolls away with the text, like the top line.
-  - The frame of the priority dropdown is drawn about one line high, so that it doesn't reach into it; its touch area stays 44 px.
+  - The frame of the priority dropdown reaches further above its letters than below, so that it doesn't reach into it; its touch area stays 44 px.
   - Only the front has the lower red line. On every other card and sheet it stays under the first line.
   - All kinds of Vikunja relation read the same; telling blocking cards apart needs a design of its own.
   - Every related card is named, once: those in the card's own cabinet first, then the other cabinets' in their order, lowest number first in each. None are only counted, because each can be looked up.
@@ -71,6 +71,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 - **Checklists:** ticking a box changes `data-checked` in the stored HTML (and the box's `checked`, which Vikunja's editor keeps in step) and leaves everything else untouched. The HTML is edited as text, not parsed and rewritten; the result is accepted only if, read again, exactly that one item flipped. A checklist the catalogue can't tick safely, or whose items on screen don't match the stored ones, is left alone with the error slip "this checklist can't be ticked here; tick it in Vikunja". Items that another client stored without a box or a block around the text are shown with both, as in Vikunja's editor; ticking one never writes a box into the stored HTML.
 - **A long front:** the card is a frame at least 440 px high that grows with its text up to the height of the window (less the header); it holds the signal clip, the drawer's stamp, pencil note and rod hole. The typed text scrolls inside it, also with the keyboard: it is a Tab stop of its own. The DO NOW stamp stays in view while it scrolls.
 - **The signal clip** sits at the middle of the card's top edge, since the priority dropdown takes the top right.
+- **The priority dropdown** ends at the right margin and has the card's own colour, so only its dashed frame and the arrows set it apart. The browser draws the arrows, so they look different in Safari and Chrome. The card number stood to its right until December 2026; on the front, the call number and the card's tab show it.
 
 ## Back of the card and pencil notes
 
