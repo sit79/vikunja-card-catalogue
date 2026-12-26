@@ -12,6 +12,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
+- **Touch and motion are tried on the real iPhone first:** before opening a pull request that changes them, ask the user to try it (`npm run look -- --serve-lan`) and wait for the answer. Its result goes into `docs/decisions.md` in the same pull request.
 - **Pull requests that change nothing for the user** (tests, tooling, docs) get the label `internal`: `gh pr create --label internal ...`. The release notes leave them out.
 - **Wait for CI**: `gh run list --commit <full hash>` for the run's id (if it lists nothing yet, ask again after a few seconds), then `gh run watch <run id> --exit-status --compact --interval 20`; the default interval of 3 seconds prints the jobs over and over. Skip `gh pr checks --watch`: right after a push it can end with success before the CI jobs are listed.
 
