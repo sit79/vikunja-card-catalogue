@@ -117,13 +117,14 @@ describe('browsing a drawer', () => {
 })
 
 describe('the front of a card', () => {
-  test('shows the card number, call number, title and stamp', async () => {
+  test('shows the call number, with the card number only in it, the title and the stamp', async () => {
     render(<App />)
     const user = await logIn()
     await user.click(drawers().getByRole('button', { name: /Open/ }))
 
     expect(card()).toHaveAccessibleName('Card #2')
     expect(within(card()).getByText(/^HOME 2 R\d+$/)).toBeInTheDocument()
+    expect(within(card()).queryByText('#2')).not.toBeInTheDocument()
     expect(within(card()).getByText('Replace the silicone seal around the bathtub.')).toBeInTheDocument()
     expect(within(card()).getByTestId('stamp')).toHaveTextContent('Shelved02 SEP 2026')
   })
@@ -135,7 +136,6 @@ describe('the front of a card', () => {
     await user.click(screen.getByRole('button', { name: 'Next card' }))
 
     expect(within(card()).getByText(/^AFU 3 B\d+$/)).toBeInTheDocument()
-    expect(within(card()).queryByText('#3')).not.toBeInTheDocument()
   })
 
   test('a card without a label has the call number prefix GEN', async () => {
