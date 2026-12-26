@@ -161,6 +161,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
   - **A drawer's only card** has just the blank cards behind it: it follows the finger and springs back, and Previous and Next don't move it.
   - **Simply there, without movement:** the first card after logging in; the first card on view in another cabinet, also when it was looked up, because the desk is empty while the cabinet is read; and a new card just typed.
   - **In the desktop layout** the leaving card goes about one card width, over the filing panel, and fades out towards the end. Until the present card is let go, the card behind is cut to its height, so that a longer one doesn't cover the buttons.
+  - Checked on a real iPhone (2026-12-26, PR #76).
   - Tucking the leaving card in at the back of the pile was turned down: closer to a real drawer, but slower and busier when going through many cards.
 - **The flip** plays only when the card is turned over, not when another card comes forward.
 - **Reduce Motion** is asked in one place (`useMedia.ts`), which leaves the `motion` class off the page; the styles animate only inside that class. That covers cards moving away, flips, the File sheet, the slips and the card springing back. A card still follows the finger and uncovers the one behind it; once it is let go, everything happens at once. The tests load the real stylesheet and check what an element would do.
