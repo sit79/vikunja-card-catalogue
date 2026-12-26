@@ -41,13 +41,9 @@ The classmark in the top left corner, made of the short form of the card's label
 The up-to-six-letter form of a label used in call numbers, e.g. AFU for Amateurfunk. Either set by the label's owner or derived automatically.
 _Avoid_: abbreviation, prefix
 
-**Tracings**:
-The line under the call number on the front that says where else a card belongs: its labels, numbered, then its see-also or, without one, “I. Title.”, which is decoration.
-_Avoid_: tags
-
 **See also**:
-The last entry of the tracings on a card with related cards, naming them by card number, e.g. `I. See also #14, #22.` It stands for every kind of Vikunja task relation.
-_Avoid_: relation, link
+The line under the call number on the front that names a card's related cards by card number, e.g. `Cf. #14, #22, #3†.`; the dagger marks a withdrawn card. It stands for every kind of Vikunja task relation.
+_Avoid_: tracings, relation, link
 
 **Struck twice**:
 Typed a second time slightly to the right of the first: the typewriter's bold, used for the title on the front and for typed bold text.
@@ -71,6 +67,10 @@ _Avoid_: history, activity log
 The coloured clip on a card's top edge that marks High, Urgent or DO NOW priority.
 
 ## Actions
+
+**Look up**:
+Go to a related card by its number in the see-also, whichever drawer or cabinet it is in.
+_Avoid_: open, follow, jump to
 
 **Refile**:
 Move a card to another drawer, in the same cabinet or another one.

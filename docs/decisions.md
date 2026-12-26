@@ -7,7 +7,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 - **No deletions:** tasks, comments and labels are never deleted, and the app offers no delete action. A card that is no longer wanted is withdrawn, an unwanted pencil note is crossed out. Taking a label off a card is not a deletion: the label stays in Vikunja and on other cards. The only exception is test cards, which are removed once the tests are done.
 - **Users:** the app is meant for every account on this Vikunja instance; the first version is built for you. Each user logs in with their own Vikunja account. Other Vikunja servers are out of scope, so the app keeps the same origin as the instance.
 - **Words:** the catalogue's words are the official terms. Code that talks to the API keeps Vikunja's words.
-- **Left out of the first version:** related tasks (the front names them since, see “See also” under “Front of the card”) and uploading images. There is no estimated time.
+- **Left out of the first version:** related tasks (since then the front names them and they can be looked up, see “See also” under “Front of the card”) and uploading images. There is no estimated time.
 
 ## Cabinets and drawers
 
@@ -33,7 +33,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
   3. A longer label of several words or in CamelCase uses the first letter of each word (CoderDojo → CD, Bathroom repairs → BR).
   4. Any other label keeps its first letter, drops the vowels after it and is cut to 6 (Amateurfunk → AMTRFN).
 
-  A card with no label uses `GEN`. Two labels may have the same short form; the tracings show the full names.
+  A card with no label uses `GEN`. Two labels may have the same short form; the Retype view shows the full names.
 - **Your labels get:** Amateurfunk AFU, Career CAREER, CoderDojo DOJO, Finances FIN, Home HOME, Homelab HOMLAB, Personal PERS. These are set in the label descriptions, not in the code.
 - **Title cutter:** the first letter or digit of the title as shown (without the emoji at its start) in capitals, then 10 + (`id` mod 89), e.g. `S58`; `X` for a title without letters or digits.
 - **Stamp words:** the default drawer → Received, the done drawer → Completed, a drawer named Open → Shelved, Doing → On loan, any other → its own name in capitals. Every card in the withdrawal cabinet gets Withdrawn.
@@ -45,19 +45,23 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 
 - **Emoji at the start of a title are hidden,** with the space after them, on the front, on the card tabs and in the Retype view: they are useful in Vikunja's own frontend but don't fit a typewritten card. They stay in Vikunja. All emoji there are hidden, whichever they are; emoji further on, and digits and symbols shown as text (`3D`, `#1`, `©`), stay. A title of only emoji is shown as it is. Emoji outside card titles are shown, and there is no setting.
 - **Struck twice:** the title on the front is bold the way a typist made it, with every letter typed a second time slightly to the right. So is bold text in descriptions (table headings included), in whatever is in the typewriter, and on the typewriter's bold key. Special Elite has no bold, and the browser's imitation hardly shows; Courier Prime's real bold looks like a second typewriter. The card tabs are too small for it, the title field in the Retype view stays plain, and pencil notes are handwritten, so they aren't struck twice.
-- **Tracings** are the second line of the front, under the call number and flush with it, and the red line runs under them. They used to be below the description.
-  - Tracings too long for one line wrap, and the red line, the text below and the DO NOW stamp move down with them. They scroll away with the text, like the top line.
-  - A card without a label still has them, so the red line stays at the same height from card to card.
-  - The frame of the priority dropdown is drawn about one line high, so that it doesn't reach into them; its touch area stays 44 px.
-  - Only the front has the lower red line. On every other card and sheet it stays under the first line, and in the Retype view the Tracings field stays below the description.
-- **See also:** the last entry of the tracings names the related cards, e.g. `1. Home. I. See also #14, #22.` A card without any keeps “I. Title.”, the entry real catalogue cards end with.
-  - All kinds of Vikunja relation read “See also”; telling blocking cards apart needs a design of its own.
-  - Each related card is named once, lowest number first. Of more than three, the first three are named and the rest counted: `I. See also #14, #22, #31 + 3.`
-  - A related card in another cabinet is named with it, after those in the card's own cabinet: `I. See also #14, Dropped #3.` A card number alone would point to the wrong card, and a related card shouldn't disappear from the line when a card is withdrawn. A related task outside every cabinet, such as in an archived project, isn't a card and is left out.
+- **See also** is the second line of the front, under the call number and flush with it, and the red line runs under it. It names the related cards: `Cf. #14, #22, #3†.` ("Cf." is short for "compare".) Until December 2026 this line was the tracings, which also held the labels and “I. Title.”; the call number already stands for the label. A card with several labels therefore shows only the first one on the front.
+  - A card without related cards has an empty line there, so the red line stays at the same height from card to card.
+  - A see-also too long for one line wraps, and the red line, the text below and the DO NOW stamp move down with it. It scrolls away with the text, like the top line.
+  - The frame of the priority dropdown is drawn about one line high, so that it doesn't reach into it; its touch area stays 44 px.
+  - Only the front has the lower red line. On every other card and sheet it stays under the first line.
+  - All kinds of Vikunja relation read the same; telling blocking cards apart needs a design of its own.
+  - Every related card is named, once: those in the card's own cabinet first, then the other cabinets' in their order, lowest number first in each. None are only counted, because each can be looked up.
+  - **A withdrawn card** has a dagger after its number instead of its cabinet's name, also on a card that is withdrawn itself: `Cf. #3†, Board #12.` Special Elite has the dagger, in the latin-ext file the app already includes. Striking the number through was turned down, because Vikunja strikes finished tasks through.
+  - A related card in any other cabinet is named with it: `Garden #5`. A card number alone would point to the wrong card. A related task outside every cabinet, such as in an archived project, isn't a card and is left out.
   - Finished cards are named like any others.
   - A Vikunja relation added or removed meanwhile shows on a card after the next saved change to it, because Vikunja's reply, or the card read again after a label or a pencil note, holds its related tasks. It shows on every card when the drawers are read again.
-  - The numbers are plain text. Opening a related card is left for later, as it needs a way back.
-  - The reply with the drawers already holds `related_tasks`, with each task's `index` and `project_id` (checked on the real instance, 2026-12-25), so this takes no further call.
+  - The reply with the drawers already holds `related_tasks`, with each task's `index` and `project_id` (checked on the real instance, 2026-12-25), so naming them takes no further call.
+- **Looking up a related card:** each number in the see-also is a button that brings that card on view, front up, in whichever drawer or cabinet it is, the withdrawal cabinet included. The focus goes to the card.
+  - **The way back** is the see-also of the card looked up: Vikunja keeps relations in both directions, so it names the card the user came from. There is no back button.
+  - The numbers are typed like the rest, with a thin underline. The card's title shows on hover and is read out by a screen reader, with the cabinet's name for a withdrawn card ("Dropped #3"). Their touch areas are as large as the numbers beside them allow, which can be less than 44 px, as for links inside a text.
+  - While a change is being saved, the numbers wait.
+  - **A card that is no longer where the drawers said** is read by its `id` to find where it is now, and opened there. If it can't be found or opened, the card that was on view stays or comes back, and an error slip says why: "Card #14 not looked up: …".
 - **Imprint line:** cabinet › drawer, year received and checklist progress.
 - **Pencil note on the front:** the first non-empty line of the newest one. A reply shows its own words, not the quote it starts with; a crossed-out one is struck through. The drawers are read with `expand=comments`, which brings each card's first 50 comments, oldest first, so a card with more would show the 50th; the back reads them all.
 - **Description HTML** is sanitised with DOMPurify before it is shown: no scripts, event handlers, styles or form controls except checklist boxes. A box shows Vikunja's `data-checked` on its item. Links open in a new tab.
@@ -115,8 +119,8 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 
 ## Labels
 
-- **One label per card (first version).** The Tracings line in the Retype view, also for a new card, shows the label with × to take it off, or a field with suggestions to set one. It is saved with "Save card"; Cancel discards it. The front stays read-only.
-- **A card with several labels** (set in Vikunja) shows all of them in the tracings. The Retype view shows them without × or field, with "This card has several labels; edit them in Vikunja." The catalogue never takes labels off on its own.
+- **One label per card (first version).** The Label field in the Retype view, below the description and also there for a new card, shows the label by its full name with × to take it off, or a field with suggestions to set one. It is saved with "Save card"; Cancel discards it. The front stays read-only.
+- **A card with several labels** (set in Vikunja) shows only the first, in the call number, on the front. The Retype view names them all without × or field, with "This card has several labels; edit them in Vikunja." The catalogue never takes labels off on its own.
 - **Suggestions** are read when the label field is entered: the labels Vikunja shows the user, by name. While typing, names that start with the text come first, then names that hold it. "New label: …" is offered only when no label has that name, in any case.
 - **A name typed but not picked** counts if a label has it, in any case. Otherwise nothing is saved and the error slip points to "New label: …", so a typo never becomes a label.
 - **A new label is created on Save card,** without a colour and with an automatic short form. The labels are read again first, so a label that exists by then is used instead of making a second one with the same name. Typos are cleaned up in Vikunja's own frontend.
@@ -149,7 +153,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 - **Reduce Motion** is asked in one place (`useMedia.ts`), which leaves the `motion` class off the page; the styles animate only inside that class. That covers slides, flips, the File sheet, the slips and the card springing back. A card still follows the finger. The tests load the real stylesheet and check what an element would do.
 - **The focus stays put:** controls wait while a change is saved, which takes the focus off them; the same control, or the same checklist box, gets it back unless the user has gone on; if it is gone, as when a drawer's last card is filed, the card gets it. When the typewriter is put away, the focus goes to the card.
 - **The focus ring** is brass yellow on wood and blue ink on card stock.
-- **Touch targets** are at least 44 px, measured in Chrome in both layouts. A checklist box counts with its whole row. Links inside a text are the exception: they are as high as the text.
+- **Touch targets** are at least 44 px, measured in Chrome in both layouts. A checklist box counts with its whole row. Links inside a text are the exception: they are as high as the text. The numbers in the see-also may be smaller too, but are as large as their neighbours allow.
 
 ## Session and failures
 

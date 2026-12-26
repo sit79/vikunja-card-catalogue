@@ -21,8 +21,7 @@ Every Vikunja concept has a library counterpart, so the metaphor holds in every 
 | Columns Inbox, Open, Doing, Done | Drawers | Wooden drawer fronts with brass labels and card counts |
 | Task | Catalogue card | Ruled cream card, typewriter text |
 | Label short form + card number (`#index`) + title cutter | Call number | e.g. HOME 12 S58 |
-| Labels | Tracings | “1. Household. 2. Bathroom. I. Title.” |
-| Related tasks | See also, in the tracings | “1. Household. I. See also #14, #22.” |
+| Related tasks | See also | “Cf. #14, #22, #3†.”; the dagger marks a withdrawn card |
 | Column | Stamp | Received, Shelved, On loan, Completed, Withdrawn |
 | Priority | Signal clip + dropdown | Orange clip for High, red for Urgent and DO NOW |
 | Comments | Pencil notes | Handwritten on the back; newest one on the front |
@@ -57,7 +56,7 @@ A card has three faces: the front for reading, the back for date stamps and penc
 **Front**, top to bottom:
 
 1. Call number on the left, **priority dropdown** on the right (Unset, Low, Medium, High, Urgent, DO NOW).
-2. Tracings: the labels, numbered, ending in “I. See also #14, #22.” for related cards or else in “I. Title.” The red line runs below them.
+2. See also: “Cf. #14, #22.” for the related cards, each of which can be looked up; empty without any. The red line runs below it.
 3. Title.
 4. Imprint line: cabinet › drawer, year received, and checklist progress when there is one (“Checklist 1/3”).
 5. Description: paragraphs, plus checklist items as real checkboxes.
@@ -104,7 +103,7 @@ The look is an oak card cabinet: dark wood, brass labels and cream card stock wi
 | Brass | #c9a85a, edge #7d6228 |
 | Card stock | #f4ecd6; cards behind #e8ddbf and #ddd0ae |
 | Text | #2b2620 |
-| Ruling | Blue lines every 22 px, red line under the first row, on the front under the tracings (#c8604f) |
+| Ruling | Blue lines every 22 px, red line under the first row, on the front under the see-also (#c8604f) |
 | Stamp ink | #5e3a86 by default; blue #2f4f8f and red #a3352b as alternatives (a tweak) |
 | Withdrawn and DO NOW stamps | #a3352b and #c0392b |
 | Signal clips | High #d9822b, Urgent and DO NOW #c0392b |
@@ -118,7 +117,7 @@ Motion: cards slide in from the side in 0.34 s, turn with a 3D flip in 0.28 s, a
 
 The prototype proves the look and the interactions; the real app still has to connect to Vikunja and settle the points below.
 
-- [x] **Related tasks:** not designed yet. One idea: typed cross-references such as “See also: #142” that open that card. Decided: not in the first version; since then the tracings name them, without opening them.
+- [x] **Related tasks:** not designed yet. One idea: typed cross-references such as “See also: #142” that open that card. Decided: not in the first version; since then the see-also names them and looks them up.
 - [x] **Vikunja API:** each action needs a call (move to a column, move to the Dropped project, priority, comments, title and description). The endpoints for the installed Vikunja version are not checked yet. Done: see `docs/vikunja-api.md`.
 - [ ] **Priority:** Vikunja stores it as a number from 0 (Unset) to 5 (DO NOW), as far as known; new cards default to Low.
 - [x] **Checklists:** the prototype uses “- \[ \] item” lines. Vikunja saves descriptions as HTML from its editor, so the checklist markup must be read and written back in that format. Decided: read and written as HTML.
