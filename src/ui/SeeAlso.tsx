@@ -20,7 +20,7 @@ export function SeeAlso({ cards, onLookUp, saving }: {
             {i > 0 && ', '}
             <button type="button" className="related" aria-label={says} title={says} disabled={saving} onClick={() => onLookUp(card)}>
               {/* On its own, to lie above the touch areas of the numbers beside it. */}
-              <span>{card.typed}</span>
+              <span>{card.printed}</span>
             </button>
           </Fragment>
         )

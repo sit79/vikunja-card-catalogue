@@ -83,6 +83,19 @@ describe('looking up a related card', () => {
     expect(where()).toHaveTextContent('Inbox drawer · Card 2 of 2')
   })
 
+  test('a related card that was retyped is named with its new title', async () => {
+    const user = await atTheLamp()
+    await user.click(related(`#4: ${BOARDS}`))
+    await user.click(screen.getByRole('button', { name: 'Retype title & description' }))
+    await user.type(within(card()).getByRole('textbox', { name: 'Title' }), ' Twice.')
+    await user.click(screen.getByRole('button', { name: 'Save card' }))
+    await screen.findByText('Retyped.')
+
+    await user.click(related(`#2: ${LAMP}`))
+    expect(fake.task(`${BOARDS} Twice.`).index).toBe(4)
+    expect(related(`#4: ${BOARDS} Twice.`)).toBeInTheDocument()
+  })
+
   test('a withdrawn card opens in the withdrawal cabinet', async () => {
     const user = await atTheLamp()
 
@@ -114,6 +127,28 @@ describe('a related card that was moved in Vikunja meanwhile', () => {
     await user.click(related(`#5: ${ROSES}`))
     expect(await screen.findByRole('article')).toHaveTextContent(ROSES)
     expect(where()).toHaveTextContent('Open drawer · Card 3 of 3')
+  })
+
+  test('out of this cabinet, as a change to the card on view brought to light: not its old copy in the drawers opens', async () => {
+    const user = await atTheLamp()
+    moveInVikunja(BOARDS, 'Garden', 'Shed', 9)
+    await user.selectOptions(within(card()).getByRole('combobox', { name: 'Priority' }), 'High')
+    await screen.findByText('Priority set to High.')
+
+    await user.click(related(`Garden #9: ${BOARDS}`))
+    expect(await screen.findByRole('article')).toHaveAccessibleName('Card #9')
+    expect(cabinet()).toHaveTextContent('Garden')
+    expect(card()).toHaveTextContent(BOARDS)
+  })
+
+  test.each([403, 404])('out of a cabinet that can’t be opened any more (%i): it is opened where it is now', async (status) => {
+    const user = await atTheLamp()
+    moveInVikunja(ROSES, 'Dropped', 'Dropped', 3)
+    fake.fail('GET', new RegExp(`^/projects/${fake.projects.find((p) => p.title === 'Garden')!.id}/`), status)
+
+    await user.click(related(`Garden #3: ${ROSES}`))
+    expect(await screen.findByRole('article')).toHaveTextContent(ROSES)
+    expect(cabinet()).toHaveTextContent('Dropped')
   })
 
   test('from another cabinet to a third: it is opened where it is now', async () => {
@@ -161,11 +196,12 @@ describe('a related card that can’t be looked up', () => {
     fake.fail('GET', /\/buckets\/tasks$/, 403)
 
     await user.click(related(`Dropped #2: ${JUGGLE}`))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Card Dropped #2 not looked up: you don’t have permission to open this card.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Card Dropped #2 not looked up: you don’t have permission to look up this card.')
     await backAtTheLamp()
   })
 
-  test('now in a project that isn’t a cabinet: the slip says so and the card comes back', async () => {
+  // Assumed, not checked: Vikunja still returns a task whose project was archived.
+  test('now in a project that isn’t a cabinet (assuming Vikunja still returns the card): the slip says so and the card comes back', async () => {
     fake.addProject({ title: 'Attic', archived: true, buckets: [{ title: 'Boxes' }] })
     const user = await atTheLamp()
     moveInVikunja(ROSES, 'Attic', 'Boxes', 1)

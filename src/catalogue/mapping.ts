@@ -249,7 +249,7 @@ export function seeAlso(
       .map((r) => {
         const number = `#${r.index}`
         const name = own(c) && !withdrawn ? number : `${c.name} ${number}`
-        return { id: r.id, cabinetId: c.id, title: r.title, typed: withdrawn ? `${number}${WITHDRAWN_MARK}` : name, name }
+        return { id: r.id, cabinetId: c.id, title: r.title, printed: withdrawn ? `${number}${WITHDRAWN_MARK}` : name, name }
       })
   })
 }
@@ -457,7 +457,7 @@ export class NoSuchLabelError extends Error {
 }
 
 /** Why Vikunja refused a change to a card (or a pencil note, or a cabinet that a new card goes into), or to open a cabinet, or couldn't be reached, in words for the error slip. */
-export function failureReason(error: unknown, changed: 'card' | 'pencil note' | 'cabinet' = 'card', action: 'change' | 'open' = 'change'): string {
+export function failureReason(error: unknown, changed: 'card' | 'pencil note' | 'cabinet' = 'card', action: 'change' | 'open' | 'look up' = 'change'): string {
   if (error instanceof VikunjaError) {
     if (error.code === ErrorCode.LabelDoesNotExist) return 'Vikunja no longer has this label'
     if (error.status === 403) return `you don’t have permission to ${action} this ${changed}`

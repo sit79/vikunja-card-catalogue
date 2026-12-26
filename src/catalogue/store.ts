@@ -1,6 +1,6 @@
 /** The catalogue store: app state and actions on top of the Vikunja client and the mapping. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { SessionEndedError, type TaskChanges, type VikunjaClient } from '../vikunja/client'
+import { SessionEndedError, VikunjaError, type TaskChanges, type VikunjaClient } from '../vikunja/client'
 import type { AttachmentRef, Bucket, Comment, Label, Task } from '../vikunja/types'
 import { CardNotFoundError, cardAfterRefile, ChangedMeanwhileError, checklist, crossOut, editedPencilNote, failureReason, holdsFields, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, labelChange, labelNamed, NoSuchLabelError, PRIORITY_NAMES, retypedFields, toCardLabel, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, wouldOverwrite, type Retyped, type TypedLabel } from './mapping'
 import type { Cabinet, CabinetWithDrawers, Card, CardLabel, Drawer, PencilNote, Place, RelatedCard } from './types'
@@ -170,11 +170,16 @@ const FILING = {
 /**
  * The buckets with one task replaced by the task Vikunja returned. A change to a card's fields
  * never changes its comments, so the task keeps the ones read with the drawers, whatever the reply holds.
+ * Tasks related to it hold a copy of it, which is brought up to date too.
  */
 function withTask(buckets: Bucket[], saved: Task): Bucket[] {
+  const withCopies = (t: Task): Task => ({
+    ...t,
+    related_tasks: t.related_tasks && Object.fromEntries(Object.entries(t.related_tasks).map(([kind, tasks]) => [kind, tasks.map((r) => (r.id === saved.id ? saved : r))])),
+  })
   return buckets.map((b) => ({
     ...b,
-    tasks: b.tasks?.map((t) => (t.id === saved.id ? { ...saved, comments: t.comments } : t)) ?? null,
+    tasks: b.tasks?.map((t) => (t.id === saved.id ? { ...saved, comments: t.comments } : withCopies(t))) ?? null,
   }))
 }
 
@@ -273,7 +278,7 @@ export function useCatalogue(
    * can't be read, the place the user left comes back, with an error slip.
    */
   const leaveFor = useCallback(
-    (cabinet: Cabinet, read: () => Promise<{ cabinet: Cabinet; buckets: Bucket[] }>, failure: (error: unknown) => string, cardId?: number) => {
+    (cabinet: Cabinet, read: () => Promise<{ cabinet: Cabinet; buckets: Bucket[] }>, failure: (error: unknown) => string, atCardId?: number) => {
       if (state.status !== 'ready') return
       if (state.drawers) {
         const { buckets, drawers, drawerId, cardId } = state
@@ -283,7 +288,7 @@ export function useCatalogue(
       update((s) => ({ ...s, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null }))
       read().then(
         ({ cabinet, buckets }) => {
-          if (live.current && openings.current === opening) update((s) => openedAt({ ...s, cabinet }, buckets, cardId))
+          if (live.current && openings.current === opening) update((s) => openedAt({ ...s, cabinet }, buckets, atCardId))
         },
         (error: unknown) => {
           if (!live.current || onSessionEnded(error) || openings.current !== opening) return
@@ -312,7 +317,8 @@ export function useCatalogue(
     (related: RelatedCard) => {
       if (state.status !== 'ready' || state.saving || !state.cabinet || !state.drawers) return
       const here = state.cabinet
-      const place = atCard(state.drawers, related.id)
+      // The see-also can be newer than the drawers: then a copy in them is not where the card is.
+      const place = related.cabinetId === here.id && atCard(state.drawers, related.id)
       if (place) return update((s) => ({ ...s, ...place }))
 
       /** The cabinet's buckets if the card is in one of them. */
@@ -323,8 +329,13 @@ export function useCatalogue(
       // In another cabinet, unless it was only just found out that the card is in this one.
       const expected = state.cabinets.find((c) => c.id === related.cabinetId && c.id !== here.id)
       const find = async () => {
-        const asExpected = expected && (await holding(expected))
-        if (asExpected) return asExpected
+        try {
+          const asExpected = expected && (await holding(expected))
+          if (asExpected) return asExpected
+        } catch (error) {
+          // That cabinet is gone or closed to the user, but the card may be elsewhere by now.
+          if (!(error instanceof VikunjaError && [403, 404].includes(error.status))) throw error
+        }
         // It was moved in Vikunja since the see-also was read.
         const { project_id } = await client.task(related.id)
         const now = state.cabinets.find((c) => c.id === project_id)
@@ -332,7 +343,7 @@ export function useCatalogue(
         if (!found) throw new CardNotFoundError()
         return found
       }
-      leaveFor(expected ?? here, find, (error) => `Card ${related.name} not looked up: ${failureReason(error, 'card', 'open')}.`, related.id)
+      leaveFor(expected ?? here, find, (error) => `Card ${related.name} not looked up: ${failureReason(error, 'card', 'look up')}.`, related.id)
     },
     [client, leaveFor, state, update],
   )

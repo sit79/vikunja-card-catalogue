@@ -63,8 +63,8 @@ export interface RelatedCard {
   cabinetId: number
   /** As stored, with the emoji at its start. */
   title: string
-  /** As typed on the card: `#14`, `Garden #5`, or `#3†` for a withdrawn card. */
-  typed: string
+  /** As the card shows it: `#14`, `Garden #5`, or `#3†` for a withdrawn card. */
+  printed: string
   /** In words, for a slip or a screen reader: the same, but `Dropped #3` for a withdrawn card. */
   name: string
 }

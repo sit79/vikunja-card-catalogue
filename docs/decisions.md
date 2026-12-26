@@ -61,7 +61,8 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
   - **The way back** is the see-also of the card looked up: Vikunja keeps relations in both directions, so it names the card the user came from. There is no back button.
   - The numbers are typed like the rest, with a thin underline. The card's title shows on hover and is read out by a screen reader, with the cabinet's name for a withdrawn card ("Dropped #3"). Their touch areas are as large as the numbers beside them allow, which can be less than 44 px, as for links inside a text.
   - While a change is being saved, the numbers wait.
-  - **A card that is no longer where the drawers said** is read by its `id` to find where it is now, and opened there. If it can't be found or opened, the card that was on view stays or comes back, and an error slip says why: "Card #14 not looked up: …".
+  - A card in the drawers already read is shown from them, without asking Vikunja again, as when its tab is clicked. If it was moved in Vikunja since, that shows once the drawers are read again.
+  - **A card that is no longer where the see-also said** is read by its `id` to find where it is now, and opened there. If it can't be found or opened, the card that was on view stays or comes back, and an error slip says why: "Card #14 not looked up: …".
 - **Imprint line:** cabinet › drawer, year received and checklist progress.
 - **Pencil note on the front:** the first non-empty line of the newest one. A reply shows its own words, not the quote it starts with; a crossed-out one is struck through. The drawers are read with `expand=comments`, which brings each card's first 50 comments, oldest first, so a card with more would show the 50th; the back reads them all.
 - **Description HTML** is sanitised with DOMPurify before it is shown: no scripts, event handlers, styles or form controls except checklist boxes. A box shows Vikunja's `data-checked` on its item. Links open in a new tab.
@@ -148,7 +149,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 
 ## Motion, keyboard and touch
 
-- **Which side a card slides in from:** the left when the user goes back in the drawer (Previous, a swipe to the right, a tab further left), otherwise the right, also after filing a card and when another drawer or cabinet is opened. Going around the end of the drawer keeps the side of the button. The first card after logging in is simply there, and Previous and Next don't move a drawer's only card.
+- **Which side a card slides in from:** the left when the user goes back in the drawer (Previous, a swipe to the right, a tab or a related card further left), otherwise the right, also after filing a card and when another drawer or cabinet is opened. Going around the end of the drawer keeps the side of the button. The first card after logging in is simply there, and Previous and Next don't move a drawer's only card.
 - **The flip** plays only when the card is turned over, not when another card comes forward.
 - **Reduce Motion** is asked in one place (`useMedia.ts`), which leaves the `motion` class off the page; the styles animate only inside that class. That covers slides, flips, the File sheet, the slips and the card springing back. A card still follows the finger. The tests load the real stylesheet and check what an element would do.
 - **The focus stays put:** controls wait while a change is saved, which takes the focus off them; the same control, or the same checklist box, gets it back unless the user has gone on; if it is gone, as when a drawer's last card is filed, the card gets it. When the typewriter is put away, the focus goes to the card.

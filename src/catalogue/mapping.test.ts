@@ -45,7 +45,7 @@ describe('toDrawer', () => {
       cards: [{
         id: 142, number: 12, title: 'Replace the seal.', callNumber: 'HOME 12 R63', stamp: { word: 'Shelved', date: '02 SEP 2026' },
         dateStamps: [{ label: 'Received', date: '14 MAR 2026' }, { label: 'Last changed', date: '02 SEP 2026' }],
-        imprint: 'Board › Open, 2026.', description: '<p>Old seal is greying.</p>', seeAlso: [{ id: 150, cabinetId: 1, title: 'Buy silicone.', typed: '#14', name: '#14' }], labels: [{ id: 5, name: 'Home' }],
+        imprint: 'Board › Open, 2026.', description: '<p>Old seal is greying.</p>', seeAlso: [{ id: 150, cabinetId: 1, title: 'Buy silicone.', printed: '#14', name: '#14' }], labels: [{ id: 5, name: 'Home' }],
         pencilNote: { text: 'wait for the sale', crossedOut: false }, priority: { value: 3, name: 'High', clip: '#d9822b', doNow: false }, withdrawn: false,
       }],
     })
@@ -249,8 +249,8 @@ describe('seeAlso', () => {
   const BOARD = 1, DROPPED = 2, GARDEN = 3, ARCHIVED = 9
   const cabinets = [{ id: BOARD, name: 'Board' }, { id: GARDEN, name: 'Garden' }, { id: DROPPED, name: 'Dropped' }]
   const related = (index: number, project_id = BOARD) => ({ id: project_id * 1000 + index, index, title: 'Buy silicone.', project_id })
-  const typed = (project_id: number, related_tasks: Parameters<typeof seeAlso>[0]['related_tasks'], withdrawalCabinetId: number | null = DROPPED) =>
-    seeAlso({ project_id, related_tasks }, cabinets, withdrawalCabinetId).map((c) => c.typed)
+  const printed = (project_id: number, related_tasks: Parameters<typeof seeAlso>[0]['related_tasks'], withdrawalCabinetId: number | null = DROPPED) =>
+    seeAlso({ project_id, related_tasks }, cabinets, withdrawalCabinetId).map((c) => c.printed)
 
   test.each([
     ['related tasks not returned', undefined, []],
@@ -262,20 +262,20 @@ describe('seeAlso', () => {
     ['cards in other cabinets are named with them, after its own; a withdrawn one has a dagger', { related: [related(3, DROPPED), related(5, GARDEN), related(14)] }, ['#14', 'Garden #5', '#3†']],
     ['a related task outside every cabinet is left out', { related: [related(7, ARCHIVED), related(14)] }, ['#14']],
   ])('%s', (_name, related_tasks, expected) => {
-    expect(typed(BOARD, related_tasks)).toEqual(expected)
+    expect(printed(BOARD, related_tasks)).toEqual(expected)
   })
 
   test('a withdrawn card has the dagger on a withdrawn card too', () => {
-    expect(typed(DROPPED, { related: [related(12), related(3, DROPPED)] })).toEqual(['#3†', 'Board #12'])
+    expect(printed(DROPPED, { related: [related(12), related(3, DROPPED)] })).toEqual(['#3†', 'Board #12'])
   })
 
   test('without a withdrawal cabinet nothing is withdrawn', () => {
-    expect(typed(BOARD, { related: [related(3, DROPPED)] }, null)).toEqual(['Dropped #3'])
+    expect(printed(BOARD, { related: [related(3, DROPPED)] }, null)).toEqual(['Dropped #3'])
   })
 
   test('each says where the card is and, for a withdrawn one, names its cabinet in full', () => {
     expect(seeAlso({ project_id: BOARD, related_tasks: { related: [related(3, DROPPED)] } }, cabinets, DROPPED)).toEqual([
-      { id: 2003, cabinetId: DROPPED, title: 'Buy silicone.', typed: '#3†', name: 'Dropped #3' },
+      { id: 2003, cabinetId: DROPPED, title: 'Buy silicone.', printed: '#3†', name: 'Dropped #3' },
     ])
   })
 })
