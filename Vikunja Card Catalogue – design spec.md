@@ -80,7 +80,7 @@ Moving, retyping, priority changes and new notes show a confirmation slip for 2.
 | --- | --- | --- | --- |
 | Switch board | Board / Dropped toggle | Same toggle | Opens the board’s first drawer |
 | Open a drawer | Drawer front | Drawer front | Shows that column’s first card |
-| Browse cards | Previous / Next buttons, card tabs | Swipe, ‹ › buttons, card tabs | Next card slides in from the matching side; wraps around at the ends |
+| Browse cards | Previous / Next buttons, card tabs | Swipe, ‹ › buttons, card tabs | The card on view moves out of the way of the next one, which lies behind it; wraps around at the ends |
 | Turn over | Turn over button | Same | 3D flip to the back and back again |
 | Move to another column | Drawer button in “File this card” | File… → drawer button | “Refiled to X”; next card in the drawer comes forward |
 | Move to Dropped | Withdraw to “Dropped” | Same, in the File sheet | “Withdrawn to Dropped”; red WITHDRAWN stamp |
@@ -90,7 +90,7 @@ Moving, retyping, priority changes and new notes show a confirmation slip for 2.
 | Add a comment | Pencil notes → field on the back | Same | Note appears on the back; the front and the card tab show the pencil asterisk |
 | Edit title and description | Retype title & description | File… → Retype card | “Retyped”; empty titles are not saved |
 
-On the iPhone the card follows your finger and tilts while dragging. A drag over 70 pt switches cards; a shorter one springs back. Tapping the card doesn’t turn it. The drawer button for the card’s current column is shown as “X · here” and does nothing.
+On the iPhone the card follows your finger and tilts while dragging, and the next or previous card shows behind it. A drag over 70 pt switches cards; a shorter one springs back. Tapping the card doesn’t turn it. The drawer button for the card’s current column is shown as “X · here” and does nothing.
 
 ## Visual style
 
@@ -111,7 +111,7 @@ The look is an oak card cabinet: dark wood, brass labels and cream card stock wi
 | Buttons and interface | Courier Prime, bold |
 | Pencil notes | Reenie Beanie |
 
-Motion: cards slide in from the side in 0.34 s, turn with a 3D flip in 0.28 s, and the File sheet slides up in 0.28 s. All animation is off when Reduce Motion is on. Touch targets are at least 44 px.
+Motion: a card moves out of the way of the one behind it in 0.34 s; cards turn with a 3D flip in 0.28 s, and the File sheet slides up in 0.28 s. All animation is off when Reduce Motion is on. Touch targets are at least 44 px.
 
 ## Handover to Claude Code
 

@@ -97,6 +97,7 @@ async function tour({ page, logIn, button, drawer, shot, check, fake, layout }) 
   await shot('front')
   await checkFront(page, check)
   check('the first card has the pencil asterisk, so that the checks see it', await page.locator('.call-number .pencil-asterisk').isVisible())
+  await checkSwipe(page, check, shot)
   await page.getByRole('navigation', { name: 'Cards in this drawer' }).getByRole('button', { name: /Oil the wooden/ }).click()
   await shot('long-front')
   const lines = await checkFront(page, check)
@@ -171,6 +172,25 @@ function frontParts(page) {
       asteriskRight: document.querySelector('.call-number .pencil-asterisk')?.getBoundingClientRect().right ?? null, priorityLeft: at('.priority').left,
     }
   })
+}
+
+/** Drags the card on view aside, with a longer one behind it, and lets it spring back. */
+async function checkSwipe(page, check, shot) {
+  // The mouse doesn't swipe, so the finger is made up.
+  const finger = (type, clientX) => page.evaluate(([type, clientX]) => {
+    const card = document.querySelector('.on-view > .card-face')
+    card.setPointerCapture = () => {}
+    card.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 5, pointerType: 'touch', isPrimary: true, clientX, clientY: 400 }))
+  }, [type, clientX])
+  const height = () => page.locator('.on-view').evaluate((card) => card.getBoundingClientRect().bottom)
+  const before = await height()
+  await finger('pointerdown', 300)
+  await finger('pointermove', 180)
+  await shot('swipe')
+  check('the card behind is cut to the height of the card on view', await page.locator('.lies-behind').evaluate((behind) => behind.getBoundingClientRect().bottom) === before && await height() === before)
+  await finger('pointermove', 260)
+  await finger('pointerup', 260)
+  await page.locator('.lies-behind').waitFor({ state: 'detached' })
 }
 
 /** Checks that a tap on a number in the see-also, or on the priority, reaches it and not a larger touch area beside it. */

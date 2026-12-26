@@ -1,5 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 
+/** Whether an element is gone, or on a card that lies behind or is moving away. */
+const isGone = (element: Element) => !element.isConnected || element.closest('[inert]') !== null
+
+/** The card on view, of all that lie in the pile. */
+export const cardOnView = (area: Element | null) => [...(area?.querySelectorAll<HTMLElement>('.card-face') ?? [])].find((card) => !isGone(card))
+
 /**
  * Keeps the focus where it was while a change is on its way: the controls wait then, and a waiting
  * control loses the focus in the browser, as does a checklist box when the description is drawn
@@ -16,10 +22,10 @@ export function useKeepFocus(area: RefObject<HTMLElement | null>, waiting: boole
     if (!(focused instanceof HTMLElement) || !area.current?.contains(focused)) return
     // A box is drawn anew, so it is found again by its place on its card: never on another card that came on view meanwhile.
     const card = focused.closest('.card-face')
-    const boxes = () => [...(card?.isConnected ? card.querySelectorAll<HTMLElement>('input.tick') : [])]
+    const boxes = () => [...(card && !isGone(card) ? card.querySelectorAll<HTMLElement>('input.tick') : [])]
     const place = boxes().indexOf(focused)
     if (place >= 0) find.current = () => boxes()[place]
-    else find.current = () => (focused.isConnected ? focused : area.current?.querySelector<HTMLElement>('.card-face'))
+    else find.current = () => (isGone(focused) ? cardOnView(area.current) : focused)
   }, [area, waiting])
 
   // After the controls inside work again: their effects run before this one.
