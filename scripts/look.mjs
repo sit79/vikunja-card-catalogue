@@ -96,6 +96,7 @@ async function tour({ page, logIn, button, drawer, shot, check, fake, layout }) 
   await drawer('Open')
   await shot('front')
   await checkFront(page, check)
+  check('the first card has the pencil asterisk, so that the checks see it', await page.locator('.call-number .pencil-asterisk').isVisible())
   await page.getByRole('navigation', { name: 'Cards in this drawer' }).getByRole('button', { name: /Oil the wooden/ }).click()
   await shot('long-front')
   const lines = await checkFront(page, check)
@@ -148,6 +149,8 @@ function frontParts(page) {
       const texts = document.createTreeWalker(document.querySelector(selector), NodeFilter.SHOW_TEXT)
       const lines = []
       while (texts.nextNode()) {
+        // The pencil asterisk hangs beside the line, a little higher or lower.
+        if (texts.currentNode.parentElement.closest('.pencil-asterisk')) continue
         const range = document.createRange()
         range.selectNodeContents(texts.currentNode)
         lines.push(...range.getClientRects())
@@ -165,6 +168,7 @@ function frontParts(page) {
       text: plain(at('.card-text')), stampPlace: plain(at('.stamp-do-now-place')), stamp: plain(at('.stamp-do-now')), titleLine: plain(at('.card-title')),
       seeAlso: letters('.see-also'), title: letters('.card-title'), redLine: drawn('.card-head', '::after'), priorityFrame: drawn('.priority-frame', '::before'),
       topLineRight: at('.card-top').right, priorityRight: at('.priority-frame').right, callNumberLines: letters('.call-number').lines,
+      asteriskRight: document.querySelector('.call-number .pencil-asterisk')?.getBoundingClientRect().right ?? null, priorityLeft: at('.priority').left,
     }
   })
 }
@@ -193,11 +197,12 @@ async function checkTouchAreas(page, check) {
 
 /** Checks the front of a DO NOW card, not scrolled; resolves to how many lines its see-also takes. */
 async function checkFront(page, check) {
-  const { stampPlace, titleLine, seeAlso, title, redLine, priorityFrame, topLineRight, priorityRight, callNumberLines } = await frontParts(page)
+  const { stampPlace, titleLine, seeAlso, title, redLine, priorityFrame, topLineRight, priorityRight, callNumberLines, asteriskRight, priorityLeft } = await frontParts(page)
   check('the red line is between the see-also and the title', seeAlso.bottom <= redLine.top && redLine.bottom <= title.top)
   check('the priority frame stays clear of the see-also', priorityFrame.bottom <= seeAlso.top)
   check('the priority frame ends at the right margin', Math.abs(topLineRight - priorityRight) <= 1)
   check('the call number stays on one line', callNumberLines === 1)
+  check('the pencil asterisk stays clear of the priority', asteriskRight === null || asteriskRight <= priorityLeft)
   check('the DO NOW stamp is measured from the title', Math.abs(stampPlace.top - titleLine.top) <= 1)
   return seeAlso.lines
 }

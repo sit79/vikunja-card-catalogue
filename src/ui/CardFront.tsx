@@ -2,6 +2,7 @@ import { PRIORITY_NAMES, titleParts } from '../catalogue/mapping'
 import type { Card, RelatedCard } from '../catalogue/types'
 import type { LoadAttachment } from '../catalogue/store'
 import { Description } from './Description'
+import { PencilAsterisk } from './PencilAsterisk'
 import { SeeAlso } from './SeeAlso'
 import { SignalClip } from './SignalClip'
 import { useCardGestures, type Direction } from './useCardGestures'
@@ -19,8 +20,8 @@ interface Props {
 }
 
 /**
- * The front of a catalogue card. The card is a frame that holds the signal clip, the drawer's stamp,
- * the pencil note and the rod hole; the typed text scrolls inside it when it is long, under a DO NOW stamp that stays in view.
+ * The front of a catalogue card. The card is a frame that holds the signal clip, the drawer's stamp
+ * and the rod hole; the typed text scrolls inside it when it is long, under a DO NOW stamp that stays in view.
  */
 export function CardFront({ card, loadAttachment, onSwipe, onLookUp, onSetPriority, onToggleItem, saving }: Props) {
   const gestures = useCardGestures({ onSwipe })
@@ -31,7 +32,7 @@ export function CardFront({ card, loadAttachment, onSwipe, onLookUp, onSetPriori
       <div className="card-text ruled" role="group" aria-label="Card text" tabIndex={0}>
         <div className="card-head">
           <div className="card-top">
-            <p className="call-number">{card.callNumber}</p>
+            <p className="call-number">{card.callNumber}<PencilAsterisk card={card} /></p>
             <div className="priority">
               <label htmlFor={`priority-${card.id}`}>Priority</label>
               <span className="priority-frame">
@@ -62,11 +63,6 @@ export function CardFront({ card, loadAttachment, onSwipe, onLookUp, onSetPriori
         <p className="imprint">{card.imprint}</p>
         <Description html={card.description} loadAttachment={loadAttachment} onToggleItem={onToggleItem} saving={saving} />
       </div>
-      {card.pencilNote && (
-        <p className="pencil front-note" data-testid="pencil-note">
-          {card.pencilNote.crossedOut ? <s>{card.pencilNote.text}</s> : card.pencilNote.text}
-        </p>
-      )}
       <div data-testid="stamp" className={card.withdrawn ? 'stamp stamp-withdrawn' : 'stamp'}>
         <span>{card.stamp.word}</span>
         <br />

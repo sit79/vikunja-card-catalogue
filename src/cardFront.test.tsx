@@ -100,7 +100,7 @@ describe('the full front of a card', () => {
     await logIn()
 
     // The top line: the call number, then the priority dropdown with all its options.
-    expect(card()).toHaveTextContent(/MUSIC 1 R\d+Priority.*Cf\. #3, #4\.\s*Rip the remaining CDs/)
+    expect(card()).toHaveTextContent(/MUSIC 1 R\d+\*Priority.*Cf\. #3, #4\.\s*Rip the remaining CDs/)
     expect(within(card()).getByRole('group', { name: 'See also' })).toHaveTextContent('Cf. #3, #4.')
   })
 
@@ -143,20 +143,34 @@ describe('the full front of a card', () => {
     expect(within(card()).getByRole('button', { name: 'Dropped #2: Renew the passport.' })).toBeInTheDocument()
   })
 
-  test('the first line of the newest pencil note is shown handwritten', async () => {
+  test('a card with pencil notes has a pencil asterisk after its call number, and doesn’t show what they say', async () => {
     render(<App />)
     await logIn()
 
-    expect(screen.getByTestId('pencil-note')).toHaveTextContent(/^jazz shelf done, classical next$/)
+    const asterisk = within(card()).getByRole('img', { name: 'Has pencil notes' })
+    expect(asterisk).toHaveTextContent(/^\*$/)
+    expect(asterisk).toHaveAttribute('title', 'Has pencil notes')
+    expect(asterisk.parentElement).toHaveTextContent(/^MUSIC 1 R\d\d\*$/)
+    expect(card()).not.toHaveTextContent('jazz shelf done')
   })
 
-  test('a card without pencil notes shows none', async () => {
+  test('a card without pencil notes has no pencil asterisk', async () => {
     render(<App />)
     const user = await logIn()
 
     await user.click(tabs().getByRole('button', { name: /Sort the drawer/ }))
 
-    expect(screen.queryByTestId('pencil-note')).not.toBeInTheDocument()
+    expect(within(card()).queryByRole('img', { name: 'Has pencil notes' })).not.toBeInTheDocument()
+  })
+
+  test('the tab of a card with pencil notes has the pencil asterisk after the card number, other tabs don’t', async () => {
+    render(<App />)
+    await logIn()
+
+    const tab = tabs().getByRole('button', { name: /Rip the remaining/ })
+    expect(tab).toHaveTextContent(/^#1\*Rip/)
+    expect(within(tab).getByRole('img', { name: 'Has pencil notes' })).toHaveAttribute('title', 'Has pencil notes')
+    expect(within(tabs().getByRole('button', { name: /Sort the drawer/ })).queryByRole('img', { name: 'Has pencil notes' })).not.toBeInTheDocument()
   })
 
   test('Urgent shows a red signal clip on the card and its tab', async () => {

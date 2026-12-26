@@ -53,8 +53,12 @@ A further card stapled behind a card's back to hold more pencil notes; you flip 
 _Avoid_: page
 
 **Pencil note**:
-A Vikunja comment, shown handwritten with its date. The newest one also appears on the front.
+A Vikunja comment, shown handwritten with its date on the back of the card.
 _Avoid_: comment, note
+
+**Pencil asterisk**:
+The handwritten asterisk after a card's call number, and after the card number on its tab, that says the card has pencil notes, crossed out or not.
+_Avoid_: mark, indicator, star
 
 **Stamp**:
 The ink stamp on the front showing which drawer the card is in and since when, e.g. Shelved, Completed, or the red WITHDRAWN.

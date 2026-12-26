@@ -62,7 +62,7 @@ beforeEach(() => {
 })
 
 describe('editing a pencil note', () => {
-  test('Save pencil note saves it as HTML; the back and the front show it, and a slip says so', async () => {
+  test('Save pencil note saves it as HTML; the back shows it, and a slip says so', async () => {
     const { id, comments } = fake.task(LAMP)
     const user = await atTheLampsBack()
 
@@ -98,17 +98,6 @@ describe('editing a pencil note', () => {
     const user = await atTheLampsBack()
     await user.click(edit())
     await waitFor(() => expect(editor()).toHaveFocus())
-  })
-
-  test('the newest pencil note shows its new text on the front', async () => {
-    const user = await atTheLampsBack()
-    await user.click(edit())
-    selectText(editor(), 'measure')
-    await user.keyboard('check')
-    await user.click(save())
-    await screen.findByText('Pencil note edited.')
-    await user.click(screen.getByRole('button', { name: 'Front' }))
-    expect(screen.getByTestId('pencil-note')).toHaveTextContent('check the socket')
   })
 
   test('saving it unchanged sends nothing and shows no slip', async () => {

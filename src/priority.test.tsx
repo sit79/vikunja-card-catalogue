@@ -71,10 +71,10 @@ describe('setting the priority', () => {
     await user.selectOptions(priority(), 'DO NOW')
     await screen.findByText('Priority set to DO NOW.')
 
-    // Vikunja moved its "updated" date, so the Shelved stamp shows today; the pencil note stays.
+    // Vikunja moved its "updated" date, so the Shelved stamp shows today; the pencil asterisk stays.
     expect(screen.getByTestId('stamp')).not.toHaveTextContent('11 AUG 2026')
     expect(within(card()).getByText('DO NOW', { selector: '.stamp-do-now' })).toBeInTheDocument()
-    expect(screen.getByTestId('pencil-note')).toHaveTextContent('jazz shelf done')
+    expect(within(card()).getByRole('img', { name: 'Has pencil notes' })).toBeInTheDocument()
   })
 
   test('the card changes only once Vikunja has accepted the change', async () => {
