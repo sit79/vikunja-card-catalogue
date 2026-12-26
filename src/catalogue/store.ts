@@ -321,9 +321,13 @@ export function useCatalogue(
       const place = related.cabinetId === here.id && atCard(state.drawers, related.id)
       if (place) return update((s) => ({ ...s, ...place }))
 
-      /** The cabinet's buckets if the card is in one of them. */
+      const refusedWith = (error: unknown, status: number) => error instanceof VikunjaError && error.status === status
+      /** The cabinet's buckets if the card is in one of them; null if it isn't, or if the cabinet is gone, which says nothing about the card. */
       const holding = async (cabinet: Cabinet) => {
-        const buckets = await client.bucketsWithTasks(cabinet.id, cabinet.view.id)
+        const buckets = await client.bucketsWithTasks(cabinet.id, cabinet.view.id).catch((error: unknown) => {
+          if (refusedWith(error, 404)) return []
+          throw error
+        })
         return buckets.some((b) => b.tasks?.some((t) => t.id === related.id)) ? { cabinet, buckets } : null
       }
       // In another cabinet, unless it was only just found out that the card is in this one.
@@ -333,8 +337,8 @@ export function useCatalogue(
           const asExpected = expected && (await holding(expected))
           if (asExpected) return asExpected
         } catch (error) {
-          // That cabinet is gone or closed to the user, but the card may be elsewhere by now.
-          if (!(error instanceof VikunjaError && [403, 404].includes(error.status))) throw error
+          // That cabinet is closed to the user, but the card may be elsewhere by now.
+          if (!refusedWith(error, 403)) throw error
         }
         // It was moved in Vikunja since the see-also was read.
         const { project_id } = await client.task(related.id)

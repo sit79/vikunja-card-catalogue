@@ -191,6 +191,15 @@ describe('a related card that can’t be looked up', () => {
     await backAtTheLamp()
   })
 
+  test('still in Vikunja, but its cabinet is not found: the slip doesn’t say the card is gone', async () => {
+    const user = await atTheLamp()
+    fake.fail('GET', /\/buckets\/tasks$/, 404)
+
+    await user.click(related(`Garden #3: ${ROSES}`))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Card Garden #3 not looked up: it isn’t in any drawer the catalogue can open.')
+    await backAtTheLamp()
+  })
+
   test('its cabinet can’t be opened: the slip says why and the card comes back', async () => {
     const user = await atTheLamp()
     fake.fail('GET', /\/buckets\/tasks$/, 403)

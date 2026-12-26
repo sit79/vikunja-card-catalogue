@@ -110,7 +110,7 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, vers
     catalogue.goTo(cardId)
   }
   const lookUp = (related: RelatedCard) => {
-    if (isFurtherLeft(related.id)) motion.goingBack()
+    if (related.cabinetId === state.cabinet?.id && isFurtherLeft(related.id)) motion.goingBack()
     setLookingUp(true)
     catalogue.lookUp(related)
   }

@@ -456,7 +456,7 @@ export class NoSuchLabelError extends Error {
   }
 }
 
-/** Why Vikunja refused a change to a card (or a pencil note, or a cabinet that a new card goes into), or to open a cabinet, or couldn't be reached, in words for the error slip. */
+/** Why Vikunja refused a change to a card (or a pencil note, or a cabinet that a new card goes into), or to open a cabinet or look up a card, or couldn't be reached, in words for the error slip. */
 export function failureReason(error: unknown, changed: 'card' | 'pencil note' | 'cabinet' = 'card', action: 'change' | 'open' | 'look up' = 'change'): string {
   if (error instanceof VikunjaError) {
     if (error.code === ErrorCode.LabelDoesNotExist) return 'Vikunja no longer has this label'
