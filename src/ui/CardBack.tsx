@@ -92,27 +92,28 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, swiping, draft
   const cards = pencilNotes.status === 'read' ? continuationCards(pencilNotes.notes) : [[]]
   // An edited pencil note can need fewer continuation cards than before.
   const onTop = Math.min(turnedTo, cards.length - 1)
-  const pile = usePile<ContinuationCard>({ top: { number: onTop, notes: cards[onTop] }, idOf: (c) => c.number, covered: editing !== null })
+  const continuationCard = (number: number) => (number in cards ? { number, notes: cards[number] } : null)
+  const pile = usePile<ContinuationCard>({
+    top: { number: onTop, notes: cards[onTop] },
+    neighbour: (direction) => continuationCard(onTop + direction),
+    idOf: (c) => c.number,
+    covered: editing !== null,
+  })
   // A swipe turns to the next or previous continuation card; where there is none, it goes to the next or previous card.
   const gestures = useCardGestures({
-    onUncover(direction: Direction) {
-      const number = onTop + direction
-      if (number in cards) {
-        swiping.onLetBack(false)
-        pile.uncover({ number, notes: cards[number] })
-      } else {
-        pile.letBack(false)
-        swiping.onUncover(direction)
-      }
+    onUncover(direction: Direction | null) {
+      const here = direction !== null && continuationCard(onTop + direction) !== null
+      pile.uncover(here ? direction : null)
+      swiping.onUncover(here ? null : direction)
     },
-    onLetBack(springs: boolean) {
-      pile.letBack(springs)
-      swiping.onLetBack(springs)
+    onLetBack() {
+      pile.letBack()
+      swiping.onLetBack()
     },
     onSwipe(direction: Direction, dragged: Dragged) {
-      if (!(onTop + direction in cards)) return swiping.onSwipe(direction, dragged)
+      if (!continuationCard(onTop + direction)) return swiping.onSwipe(direction, dragged)
       // The pencil notes may have been read during the drag: then the next card was still behind.
-      swiping.onLetBack(false)
+      swiping.onUncover(null)
       pile.go(direction, dragged)
       setTurnedTo(onTop + direction)
     },

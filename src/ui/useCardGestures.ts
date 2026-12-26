@@ -33,10 +33,10 @@ export interface Dragged {
 }
 
 export interface Swiping {
-  /** The drag starts to uncover the next or previous card, or changes over to the other one. */
-  onUncover(direction: Direction): void
-  /** The drag ended without a swipe; `springs` says whether the card has any way to go back. */
-  onLetBack(springs: boolean): void
+  /** The drag starts to uncover the next or previous card, or changes over to the other one; null: it uncovers neither. */
+  onUncover(direction: Direction | null): void
+  /** The card was let go without a swipe and springs back. */
+  onLetBack(): void
   onSwipe(direction: Direction, dragged: Dragged): void
 }
 
@@ -68,7 +68,10 @@ export function useCardGestures({ onUncover, onLetBack, onSwipe }: Swiping) {
   function letBack() {
     const current = drag.current
     letGo()
-    if (current?.uncovering) onLetBack(current.dx !== 0)
+    if (!current?.uncovering) return
+    // Dragged back to its place, it has no way left to spring back.
+    if (current.dx === 0) onUncover(null)
+    else onLetBack()
   }
 
   return {

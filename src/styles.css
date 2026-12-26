@@ -90,7 +90,10 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 /* Cut to the height of the card on view, which a longer one would stick out from under; the room above and beside it is for its crooked corners and its shadow. */
 .lies-behind { bottom: 0; clip-path: inset(-40px -40px 0); }
 /* It lies like the upper of the two blank cards and straightens as the card on view is dragged away (--away, 0 to 1, see useCardGestures). */
-.lies-behind > .card-face { flex: none; transform: rotate(calc(1deg * (1 - var(--away, 0)))) scale(calc(0.985 + 0.015 * var(--away, 0))); }
+.lies-behind > .card-face, .coming > .card-face { --crooked: rotate(calc(1deg * (1 - var(--away, 0)))) scale(calc(0.985 + 0.015 * var(--away, 0))); }
+.lies-behind > .card-face { flex: none; transform: var(--crooked); }
+/* It leaves from where the finger let it go, or, while the finger still has it, from where it is. */
+.leaving .card-face { transform: translateX(var(--from-x, 0px)) rotate(var(--from-tilt, 0deg)); }
 .card-face { position: relative; min-height: 440px; box-sizing: border-box; padding: 18px 18px 88px; border-radius: 8px; overflow-y: auto; background-color: var(--card); color: var(--text); font-family: var(--typewriter); font-size: 15px; line-height: 22px; box-shadow: 0 2px 0 #cdbf98, 0 16px 32px rgba(0,0,0,0.5); }
 .card-face p { margin: 0; }
 .card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-top: -11px; }
@@ -228,9 +231,9 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .motion .coming > .card-face { animation: comeForward .34s cubic-bezier(.2,.8,.2,1); }
 .motion .leaving-left .card-face { animation: leaveLeft .34s cubic-bezier(.2,.8,.2,1) forwards; }
 .motion .leaving-right .card-face { animation: leaveRight .34s cubic-bezier(.2,.8,.2,1) forwards; }
-@keyframes comeForward { from { transform: rotate(calc(1deg * (1 - var(--uncovered, 0)))) scale(calc(0.985 + 0.015 * var(--uncovered, 0))); } to { transform: none; } }
-@keyframes leaveLeft { from { transform: translateX(var(--from-x, 0px)) rotate(var(--from-tilt, 0deg)); } 40% { opacity: 1; } to { transform: translateX(-115%) rotate(-7deg); opacity: 0; } }
-@keyframes leaveRight { from { transform: translateX(var(--from-x, 0px)) rotate(var(--from-tilt, 0deg)); } 40% { opacity: 1; } to { transform: translateX(115%) rotate(7deg); opacity: 0; } }
+@keyframes comeForward { from { transform: var(--crooked); } to { transform: none; } }
+@keyframes leaveLeft { 40% { opacity: 1; } to { transform: translateX(-115%) rotate(-7deg); opacity: 0; } }
+@keyframes leaveRight { 40% { opacity: 1; } to { transform: translateX(115%) rotate(7deg); opacity: 0; } }
 @keyframes turnOver { from { transform: perspective(900px) rotateY(88deg); } to { transform: perspective(900px) rotateY(0); } }
 
 .back-title { margin: 0; font-family: var(--typewriter); font-weight: 400; font-size: 15px; line-height: 22px; letter-spacing: 0.08em; text-transform: uppercase; }

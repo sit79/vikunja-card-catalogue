@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
@@ -22,10 +22,10 @@ const LEAVES_LEFT = /leaveLeft (0)?\.34s/
 const LEAVES_RIGHT = /leaveRight (0)?\.34s/
 const FLIP = /turnOver (0)?\.28s/
 
-/** The card's animation is over, by the name React listens for: jsdom has no AnimationEvent, so it takes the prefixed one. */
+/** The animation the card is playing is over, by the names React listens for: jsdom has no AnimationEvent, so it takes the prefixed one. */
 function animationEnds(of = card()) {
-  fireEvent(of, new Event('animationend', { bubbles: true }))
-  fireEvent(of, new Event('webkitAnimationEnd', { bubbles: true }))
+  const animationName = animation(of).split(' ')[0]
+  for (const name of ['animationend', 'webkitAnimationEnd']) fireEvent(of, Object.assign(new Event(name, { bubbles: true }), { animationName }))
 }
 
 /** More than fit on one back. */
@@ -301,6 +301,94 @@ describe('during a swipe', () => {
     expect(behind()).toHaveAttribute('aria-label', 'Card #1')
     letGo(-100)
     expect(card()).toHaveAccessibleName('Card #1')
+  })
+
+  test('a card still coming forward follows the next finger, and springs back over the one behind it', async () => {
+    await openCatalogue()
+    swipe(-100)
+    putFingerDown()
+    dragTo(-60)
+    expect(animation(card())).toBe('none')
+    letGo(-60)
+    expect(getComputedStyle(card()).transition).toContain('transform')
+    springsBack()
+    animationEnds(leaving())
+    expect(cardsNotOnView()).toEqual([])
+  })
+
+  test('a card turned over while it springs back has no card left behind it', async () => {
+    const user = await openCatalogue()
+    putFingerDown()
+    dragTo(-60)
+    letGo(-60)
+    await user.click(button('Turn over'))
+    expect(cardsNotOnView()).toEqual([])
+    expect(animation(card())).toMatch(FLIP)
+  })
+
+  test('the card behind shows what was saved meanwhile, and is gone once it is filed elsewhere', async () => {
+    const user = await openCatalogue()
+    fake.delay('PATCH', /^\/tasks\//)
+    await user.selectOptions(within(card()).getByRole('combobox', { name: 'Priority' }), 'High')
+    await user.click(button('Next card'))
+    animationEnds(leaving())
+    putFingerDown()
+    dragTo(60)
+    fake.release()
+    await screen.findByText('Priority set to High.')
+    expect(within(behind()).getByRole('combobox', { hidden: true })).toHaveDisplayValue('High')
+    letGo(60)
+    springsBack()
+
+    await user.click(button('Previous card'))
+    animationEnds(leaving())
+    fake.delay('PUT', /\/buckets\/\d+\/tasks$/)
+    await user.click(button('Doing'))
+    await user.click(button('Next card'))
+    animationEnds(leaving())
+    putFingerDown()
+    dragTo(60)
+    fake.release()
+    await screen.findByText('Refiled to Doing.')
+    expect(behind()).toHaveAttribute('aria-label', 'Card #3')
+    letGo(100)
+    expect(card()).toHaveAccessibleName('Card #3')
+  })
+
+  test('a back that leaves while its continuation card is still coming forward is gone afterwards', async () => {
+    const user = await openCatalogue()
+    await user.click(tab(/monstera/))
+    animationEnds(leaving())
+    await user.click(button('Turn over'))
+    await screen.findByText('Card 1 of 2')
+    swipe(-100)
+    animationEnds(leaving())
+    swipe(-100)
+    expectUncovered('Card #3, back', LEAVES_LEFT)
+    animationEnds(leaving())
+    expect(cardsNotOnView()).toEqual([])
+  })
+
+  test('a continuation card swiped to during the flip doesn’t flip', async () => {
+    const user = await openCatalogue()
+    await user.click(tab(/monstera/))
+    await user.click(button('Turn over'))
+    await screen.findByText('Card 1 of 2')
+    swipe(-100)
+    animationEnds()
+    expect(animation(card())).toBe('none')
+  })
+
+  test('the card on view gets the focus when the control that had it left with its card during a save', async () => {
+    const user = await openCatalogue()
+    await user.click(tab(/monstera/))
+    fake.delay('PATCH', /^\/tasks\//)
+    await user.selectOptions(within(card()).getByRole('combobox', { name: 'Priority' }), 'High')
+    swipe(100)
+    fake.release()
+    await screen.findByText('Priority set to High.')
+    expectUncovered('Card #3', LEAVES_RIGHT)
+    await waitFor(() => expect(card()).toHaveFocus())
   })
 
   test('the focus stays on the back when a continuation card that had it moves away', async () => {

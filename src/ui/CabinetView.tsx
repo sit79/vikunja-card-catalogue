@@ -96,7 +96,13 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, vers
   const turned = card !== null && turnedId === card.id
   // Forgotten once it is left, so that it is front up too when the user comes back to it.
   if (turnedId !== null && !turned) setTurnedId(null)
-  const pile = usePile<OnDesk>({ top: drawer && { drawer, card, turned }, idOf: nameOnDesk, otherwise: 1, covered: typing })
+  /** The next or previous card, around the ends of the drawer; none for a drawer's only card. */
+  const neighbour = (direction: Direction): (OnDesk & { card: Card }) | null => {
+    if (!drawer || drawer.cards.length < 2) return null
+    const { cards } = drawer
+    return { drawer, card: cards[(position + direction + cards.length) % cards.length], turned: false }
+  }
+  const pile = usePile<OnDesk>({ top: drawer && { drawer, card, turned }, neighbour, idOf: nameOnDesk, otherwise: 1, covered: typing })
   // The number pressed in a see-also goes away with its card: the focus goes to the card that comes on view,
   // unless the user has gone on meanwhile.
   const [lookingUp, setLookingUp] = useState(false)
@@ -141,22 +147,14 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, vers
     setTurnedId(null)
     onTypewriter(what)
   }
-  /** The next or previous card, around the ends of the drawer; none for a drawer's only card. */
-  const neighbour = (direction: Direction) => {
-    const cards = drawer?.cards ?? []
-    return cards.length > 1 ? cards[(position + direction + cards.length) % cards.length] : null
-  }
   const swiping: Swiping = {
-    onUncover(direction) {
-      const behind = neighbour(direction)
-      if (drawer && behind) pile.uncover({ drawer, card: behind, turned: false })
-    },
+    onUncover: pile.uncover,
     onLetBack: pile.letBack,
     onSwipe(direction, dragged) {
-      if (!neighbour(direction)) return
+      const uncovered = neighbour(direction)
+      if (!uncovered) return
       pile.go(direction, dragged)
-      if (direction === 1) catalogue.next()
-      else catalogue.previous()
+      catalogue.goTo(uncovered.card.id)
     },
   }
   const [sheetOpen, setSheetOpen] = useState(false)
