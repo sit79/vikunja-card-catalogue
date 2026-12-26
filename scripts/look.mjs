@@ -41,7 +41,7 @@ function seed(fake) {
         title: 'Open',
         tasks: [
           {
-            title: '🏠 Replace the silicone seal around the bathtub.', labels: ['Home'], priority: 5,
+            title: '🏠 Replace the silicone seal around the bathtub.', labels: ['Workshop'], priority: 5,
             description:
               '<p>The old seal is <strong>greying</strong> at the corners; ask <mention-user data-id="grace" data-label="Grace" data-mention-suggestion-char="@"></mention-user> or see <a href="https://example.org/seal">this guide</a>.</p>' +
               `<ul data-type="taskList">${checkItem('Buy white silicone', true)}${checkItem('Remove the old bead')}${checkItem('Let it dry overnight')}</ul>`,
@@ -68,6 +68,8 @@ function seed(fake) {
   })
   fake.addProject({ title: 'Garden', buckets: [{ title: 'Beds', tasks: ['Mulch the roses.', 'Prune the hedge.'] }] })
   const dropped = fake.addProject({ title: 'Dropped', buckets: [{ title: 'Dropped', tasks: ['Learn to juggle.'] }] })
+  // A call number about as long as they get, WRKSHP 168 …, to see that it fits beside the priority.
+  fake.task('🏠 Replace the silicone seal around the bathtub.').index = 168
   fake.relate('🏠 Replace the silicone seal around the bathtub.', 'related', 'Oil the wooden cutting boards.')
   fake.relate('🏠 Replace the silicone seal around the bathtub.', 'blocking', 'Descale the kettle.')
   for (const other of [...ERRANDS, 'Mulch the roses.', 'Prune the hedge.', 'Learn to juggle.']) fake.relate('Oil the wooden cutting boards.', 'related', other)
@@ -161,6 +163,7 @@ function frontParts(page) {
     return {
       text: plain(at('.card-text')), stampPlace: plain(at('.stamp-do-now-place')), stamp: plain(at('.stamp-do-now')), titleLine: plain(at('.card-title')),
       seeAlso: letters('.see-also'), title: letters('.card-title'), redLine: drawn('.card-head', '::after'), priorityFrame: drawn('.priority-frame', '::before'),
+      topLineRight: at('.card-top').right, priorityRight: at('.priority-frame').right, callNumberLines: letters('.call-number').lines,
     }
   })
 }
@@ -189,9 +192,11 @@ async function checkTouchAreas(page, check) {
 
 /** Checks the front of a DO NOW card, not scrolled; resolves to how many lines its see-also takes. */
 async function checkFront(page, check) {
-  const { stampPlace, titleLine, seeAlso, title, redLine, priorityFrame } = await frontParts(page)
+  const { stampPlace, titleLine, seeAlso, title, redLine, priorityFrame, topLineRight, priorityRight, callNumberLines } = await frontParts(page)
   check('the red line is between the see-also and the title', seeAlso.bottom <= redLine.top && redLine.bottom <= title.top)
   check('the priority frame stays clear of the see-also', priorityFrame.bottom <= seeAlso.top)
+  check('the priority frame ends at the right margin', Math.abs(topLineRight - priorityRight) <= 1)
+  check('the call number stays on one line', callNumberLines === 1)
   check('the DO NOW stamp is measured from the title', Math.abs(stampPlace.top - titleLine.top) <= 1)
   return seeAlso.lines
 }

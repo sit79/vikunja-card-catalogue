@@ -35,7 +35,7 @@ The number a card is known by, written `#12`: Vikunja's per-project task number.
 _Avoid_: ID, task ID
 
 **Call number**:
-The classmark in the top left corner, made of the short form of the card's label, the card number and a cutter from the title (e.g. `AFU 12 S58`). Decoration that also repeats the card number.
+The classmark in the top left corner, made of the short form of the card's label, the card number and a cutter from the title (e.g. `AFU 12 S58`). It is where the front shows the card number.
 
 **Short form**:
 The up-to-six-letter form of a label used in call numbers, e.g. AFU for Amateurfunk. Either set by the label's owner or derived automatically.

@@ -99,7 +99,8 @@ describe('the full front of a card', () => {
     render(<App />)
     await logIn()
 
-    expect(card()).toHaveTextContent(/#1\s*Cf\. #3, #4\.\s*Rip the remaining CDs/)
+    // The top line: the call number, then the priority dropdown with all its options.
+    expect(card()).toHaveTextContent(/MUSIC 1 R\d+Priority.*Cf\. #3, #4\.\s*Rip the remaining CDs/)
     expect(within(card()).getByRole('group', { name: 'See also' })).toHaveTextContent('Cf. #3, #4.')
   })
 

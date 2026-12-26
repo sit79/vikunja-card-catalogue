@@ -50,7 +50,6 @@ export function CardFront({ card, loadAttachment, onSwipe, onLookUp, onSetPriori
                 </select>
               </span>
             </div>
-            <p className="card-number">#{card.number}</p>
           </div>
           <SeeAlso cards={card.seeAlso} onLookUp={onLookUp} saving={saving} />
         </div>
