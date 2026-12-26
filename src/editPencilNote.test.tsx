@@ -62,7 +62,7 @@ beforeEach(() => {
 })
 
 describe('editing a pencil note', () => {
-  test('Save pencil note saves it as HTML; the back and the front show it, and a slip says so', async () => {
+  test('Save pencil note saves it as HTML; the back shows it, and a slip says so', async () => {
     const { id, comments } = fake.task(LAMP)
     const user = await atTheLampsBack()
 

@@ -143,7 +143,7 @@ describe('the full front of a card', () => {
     expect(within(card()).getByRole('button', { name: 'Dropped #2: Renew the passport.' })).toBeInTheDocument()
   })
 
-  test('a card with pencil notes has a pencil asterisk after its call number, and no longer shows what they say', async () => {
+  test('a card with pencil notes has a pencil asterisk after its call number, and doesn’t show what they say', async () => {
     render(<App />)
     await logIn()
 
