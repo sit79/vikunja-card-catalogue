@@ -142,7 +142,16 @@ const rows: Record<keyof VikunjaClient, Row> = {
   },
 }
 
-const cases = Object.entries(rows).flatMap(([name, row]) => ([
+/** Calls that also fail somewhere their method's row doesn't go. */
+const alsoFromACard: Record<string, Row> = {
+  'bucketsWithTasks, looking up a related card': {
+    fails: ['GET', /\/buckets\/tasks$/],
+    act: (user) => press(user, 'Garden #1: Mulch the roses.'),
+    says: (reason) => `Card Garden #1 not looked up: ${reason}.`,
+  },
+}
+
+const cases = Object.entries({ ...rows, ...alsoFromACard }).flatMap(([name, row]) => ([
   [name, 'the network is down', 'network', 'Vikunja can’t be reached', row],
   [name, 'the server fails', 500, 'Vikunja said: failed by the fake Vikunja (500)', row],
 ] as [string, string, How, string, Row][]))
@@ -166,7 +175,8 @@ beforeEach(() => {
       { title: 'Doing' },
     ],
   })
-  fake.addProject({ title: 'Garden', buckets: [{ title: 'Beds' }] })
+  fake.addProject({ title: 'Garden', buckets: [{ title: 'Beds', tasks: ['Mulch the roses.'] }] })
+  fake.relate(LAMP, 'related', 'Mulch the roses.')
   const lamp = fake.task(LAMP)
   lamp.description = `<p><img src="http://vikunja.example/api/v2/tasks/${lamp.id}/attachments/${fake.addAttachment(lamp.id, 'lamp.png')}" alt="The lamp"></p>`
 })

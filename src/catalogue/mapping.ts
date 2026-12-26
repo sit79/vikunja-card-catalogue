@@ -4,7 +4,7 @@
  * input → output lives here.
  */
 import type { AttachmentRef, Bucket, Comment, Label, Project, ProjectView, Task } from '../vikunja/types'
-import type { Cabinet, CabinetWithDrawers, Card, CardLabel, DateStamp, Drawer, FrontPencilNote, PencilNote, Place, Priority } from './types'
+import type { Cabinet, CabinetWithDrawers, Card, CardLabel, DateStamp, Drawer, FrontPencilNote, PencilNote, Place, Priority, RelatedCard } from './types'
 import { ErrorCode, VikunjaError, type TaskChanges } from '../vikunja/client'
 
 /** The project's kanban view: the one the catalogue shows as drawers. */
@@ -23,10 +23,11 @@ export function isCabinet(project: Project): boolean {
 /** A kanban bucket becomes a drawer; its tasks become cards with everything the front shows. */
 export function toDrawer(
   bucket: Bucket,
-  cabinet: { name: string; view: Pick<Cabinet['view'], 'default_bucket_id' | 'done_bucket_id'> },
-  inWithdrawalCabinet: boolean,
+  cabinet: { id: number; name: string; view: Pick<Cabinet['view'], 'default_bucket_id' | 'done_bucket_id'> },
   cabinets: Pick<Cabinet, 'id' | 'name'>[],
+  withdrawalCabinetId: number | null,
 ): Drawer {
+  const inWithdrawalCabinet = cabinet.id === withdrawalCabinetId
   const word = stampWord(bucket, cabinet.view, inWithdrawalCabinet)
   return {
     id: bucket.id,
@@ -42,7 +43,7 @@ export function toDrawer(
       dateStamps: dateStamps(t),
       imprint: imprint(cabinet.name, bucket.title, t.created, description),
       description,
-      tracings: tracings(t.labels ?? [], seeAlso(t, cabinets)),
+      seeAlso: seeAlso(t, cabinets, withdrawalCabinetId),
       labels: (t.labels ?? []).map(toCardLabel),
       pencilNote: pencilNote(t.comments),
       priority: priorityInfo(t.priority),
@@ -225,31 +226,32 @@ export function imprint(cabinetName: string, drawerName: string, created: string
   return total ? `${line} Checklist ${done}/${total}.` : line
 }
 
-/** The tracings: every label numbered, in Vikunja's order, then the see-also or, without one, the title entry. */
-export function tracings(labels: Pick<Label, 'title'>[], also: string | null): string {
-  const entry = (title: string) => (title.endsWith('.') ? title : `${title}.`)
-  return [...labels.map((l, i) => `${i + 1}. ${entry(l.title)}`), `I. ${also ?? 'Title'}.`].join(' ')
-}
-
-/** How many related cards the see-also names; the rest are counted. */
-const MAX_SEE_ALSO = 3
+/** Marks a withdrawn card in the see-also, in place of its cabinet's name. */
+const WITHDRAWN_MARK = '†'
 
 /**
- * The see-also: a card's related cards by number, whatever the kind of relation, e.g. `See also #14, Dropped #3`.
- * Those in its own cabinet come first; the others are named with their cabinet, in the order of the cabinets.
- * A related task outside every cabinet isn't a card and is left out. Null when there is nothing to name.
+ * The see-also: all of a card's related cards, whatever the kind of relation. Those in its own cabinet come
+ * first, then the other cabinets' in their order. A related task outside every cabinet isn't a card and is left out.
  */
-export function seeAlso(task: Pick<Task, 'project_id' | 'related_tasks'>, cabinets: Pick<Cabinet, 'id' | 'name'>[]): string | null {
+export function seeAlso(
+  task: Pick<Task, 'project_id' | 'related_tasks'>,
+  cabinets: Pick<Cabinet, 'id' | 'name'>[],
+  withdrawalCabinetId: number | null,
+): RelatedCard[] {
   // Two tasks can be related in several ways; each is named once.
   const related = [...new Map(Object.values(task.related_tasks ?? {}).flat().map((r) => [r.id, r])).values()]
-  const inCabinet = (id: number) => related.filter((r) => r.project_id === id).sort((a, b) => a.index - b.index)
-  const cards = [
-    ...inCabinet(task.project_id).map((r) => `#${r.index}`),
-    ...cabinets.filter((c) => c.id !== task.project_id).flatMap((c) => inCabinet(c.id).map((r) => `${c.name} #${r.index}`)),
-  ]
-  if (!cards.length) return null
-  const more = cards.length - MAX_SEE_ALSO
-  return `See also ${cards.slice(0, MAX_SEE_ALSO).join(', ')}${more > 0 ? ` + ${more}` : ''}`
+  const own = (c: { id: number }) => c.id === task.project_id
+  return [...cabinets.filter(own), ...cabinets.filter((c) => !own(c))].flatMap((c) => {
+    const withdrawn = c.id === withdrawalCabinetId
+    return related
+      .filter((r) => r.project_id === c.id)
+      .sort((a, b) => a.index - b.index)
+      .map((r) => {
+        const number = `#${r.index}`
+        const name = own(c) && !withdrawn ? number : `${c.name} ${number}`
+        return { id: r.id, cabinetId: c.id, title: r.title, typed: withdrawn ? `${number}${WITHDRAWN_MARK}` : name, name }
+      })
+  })
 }
 
 /** A Vikunja label as the Retype view shows it. */
@@ -436,6 +438,14 @@ export class ChangedMeanwhileError extends Error {
   }
 }
 
+/** A related card is in none of the user's cabinets' drawers (any more), such as one in a project archived since. */
+export class CardNotFoundError extends Error {
+  constructor() {
+    super('The card is in no drawer.')
+    this.name = 'CardNotFoundError'
+  }
+}
+
 /** Vikunja has no label with the name typed (any more), and the user didn't ask for a new one. */
 export class NoSuchLabelError extends Error {
   readonly label: string
@@ -456,6 +466,7 @@ export function failureReason(error: unknown, changed: 'card' | 'pencil note' | 
     return `Vikunja said: ${error.message}`
   }
   if (error instanceof ChangedMeanwhileError) return `the ${changed} was changed in Vikunja meanwhile; copy your text and reload the page`
+  if (error instanceof CardNotFoundError) return 'it isn’t in any drawer the catalogue can open'
   if (error instanceof NoSuchLabelError) return `there is no label “${error.label}”; pick “New label: ${error.label}” to add it, or empty the field`
   // fetch rejects with a TypeError when the network or the server can't be reached.
   if (error instanceof TypeError) return 'Vikunja can’t be reached'

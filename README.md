@@ -13,8 +13,8 @@ Every Vikunja concept gets a library counterpart, so the metaphor holds in every
 | Project | Cabinet, with a brass name plate |
 | Kanban bucket | Drawer |
 | Task | Ruled cream index card, typewritten |
-| Labels | Tracings and a call number, e.g. `HOME 12 S58` |
-| Related tasks | “See also” in the tracings, e.g. `See also #14, #22` |
+| Labels | A call number, e.g. `HOME 12 S58` |
+| Related tasks | “See also” under the call number, e.g. `Cf. #14, #22`; a click looks the card up |
 | Bucket a task is in | Rubber stamp: Received, Shelved, On loan, Completed |
 | Comments | Pencil notes on the back of the card |
 | Moving a task | Refiling |

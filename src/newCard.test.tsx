@@ -156,7 +156,6 @@ describe('a new card’s label', () => {
 
     expect(await screen.findByText('Card #3 typed and filed in Inbox.')).toBeInTheDocument()
     expect(card()).toHaveTextContent('GARDEN 3 D')
-    expect(card()).toHaveTextContent('1. Garden. I. Title.')
     expect(writes()).toEqual([
       { method: 'POST', path: `/projects/${board}/tasks`, body: { title: NEW } },
       { method: 'POST', path: `/tasks/${fake.task(NEW).id}/labels`, body: { label_id: fake.label('Garden').id } },
@@ -248,7 +247,7 @@ describe('when Vikunja refuses', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Card #3 typed and filed in Open, but not refiled to Inbox: the drawer is full.')
     expect(card()).toHaveAccessibleName('Card #3')
-    expect(card()).toHaveTextContent('1. Garden. I. Title.')
+    expect(card()).toHaveTextContent('GARDEN 3 D')
     expect(drawer('Open')).toHaveAttribute('aria-current', 'true')
   })
 

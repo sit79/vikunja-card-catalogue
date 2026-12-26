@@ -9,7 +9,7 @@ const BOARDS = 'Oil the wooden cutting boards.'
 const CABLES = 'Sort the drawer of old cables.'
 
 const card = () => screen.getByRole('article')
-const labels = () => within(card()).getByRole('group', { name: 'Tracings' })
+const labels = () => within(card()).getByRole('group', { name: 'Label' })
 const field = () => within(labels()).getByRole('combobox', { name: 'Label' })
 const suggestions = () => within(labels()).queryAllByRole('option').map((o) => o.textContent)
 const takeOff = (name: string) => within(labels()).getByRole('button', { name: `Take the label “${name}” off` })
@@ -59,7 +59,7 @@ describe('taking the label off', () => {
     expect(await screen.findByText('Retyped.')).toBeInTheDocument()
     expect(card()).toHaveAccessibleName('Card #1')
     expect(card()).toHaveTextContent('GEN 1 R')
-    expect(card()).not.toHaveTextContent('1. Home.')
+    expect(card()).not.toHaveTextContent('HOME')
     expect(writes()).toEqual([{ method: 'DELETE', path: `/tasks/${id}/labels/${home}`, body: null }])
     expect(fake.labels.map((l) => l.title)).toContain('Home')
     expect(fake.labelsOn(CABLES)).toEqual(['Home', 'Garden'])
@@ -70,7 +70,7 @@ describe('taking the label off', () => {
     await user.click(takeOff('Home'))
     await user.click(cancel())
 
-    expect(card()).toHaveTextContent('1. Home. I. Title.')
+    expect(card()).toHaveTextContent('HOME 1 R')
     expect(fake.writes).toEqual([])
     await user.click(screen.getByRole('button', { name: 'Retype title & description' }))
     expect(takeOff('Home')).toBeInTheDocument()
@@ -93,7 +93,6 @@ describe('setting a label', () => {
 
     expect(await screen.findByText('Retyped.')).toBeInTheDocument()
     expect(card()).toHaveTextContent('HMLB 2 O')
-    expect(card()).toHaveTextContent('1. Homelab. I. Title.')
     expect(writes()).toEqual([{ method: 'POST', path: `/tasks/${id}/labels`, body: { label_id: fake.label('Homelab').id } }])
   })
 
@@ -130,7 +129,6 @@ describe('setting a label', () => {
 
     expect(await screen.findByText('Retyped.')).toBeInTheDocument()
     expect(card()).toHaveTextContent('KTCHN 2 O')
-    expect(card()).toHaveTextContent('1. Kitchen. I. Title.')
     expect(writes()).toEqual([
       { method: 'POST', path: '/labels', body: { title: 'Kitchen' } },
       { method: 'POST', path: `/tasks/${id}/labels`, body: { label_id: fake.label('Kitchen').id } },
@@ -194,7 +192,7 @@ describe('setting a label', () => {
 describe('a card with several labels', () => {
   test('shows them read-only with a note, and retyping leaves them alone', async () => {
     const user = await openRetype(CABLES)
-    expect(labels()).toHaveTextContent('1. Home. 2. Garden.')
+    expect(labels()).toHaveTextContent('Home, Garden')
     expect(labels()).toHaveTextContent('This card has several labels; edit them in Vikunja.')
     expect(within(labels()).queryByRole('button')).not.toBeInTheDocument()
     expect(within(labels()).queryByRole('combobox')).not.toBeInTheDocument()
@@ -219,7 +217,7 @@ describe('when Vikunja refuses', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Card not retyped: you don’t have permission to change this card.')
     expect(field()).toHaveValue('')
     await user.click(cancel())
-    expect(card()).toHaveTextContent('1. Home. I. Title.')
+    expect(card()).toHaveTextContent('HOME 1 R')
   })
 
   test('taken off but the other not put on: the slip says so, and saving again does the rest', async () => {
@@ -234,7 +232,7 @@ describe('when Vikunja refuses', () => {
     fake.stopFailing()
     await user.click(save())
     expect(await screen.findByText('Retyped.')).toBeInTheDocument()
-    expect(card()).toHaveTextContent('1. Garden. I. Title.')
+    expect(card()).toHaveTextContent('GARDEN 1 R')
     expect(writes().map((w) => w.method)).toEqual(['DELETE', 'POST', 'POST'])
   })
 

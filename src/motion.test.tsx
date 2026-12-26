@@ -62,6 +62,17 @@ describe('cards slide in from the matching side', () => {
     expect(animation(card())).toBe('none')
   })
 
+  test('a related card further left in the drawer from the left, any other from the right', async () => {
+    fake.relate('Repot the monstera.', 'related', 'Sort the old cables.')
+    fake.relate('Sort the old cables.', 'related', 'Bake rye crackers.')
+    const user = await openCatalogue()
+    await user.click(tab(/Repot/))
+    await user.click(button('#2: Sort the old cables.'))
+    expect(animation(card())).toMatch(FROM_LEFT)
+    await user.click(button('#4: Bake rye crackers.'))
+    expect(animation(card())).toMatch(FROM_RIGHT)
+  })
+
   test('the next card from the right, the previous one from the left, also around the ends of the drawer', async () => {
     const user = await openCatalogue()
     await user.click(button('Previous card'))

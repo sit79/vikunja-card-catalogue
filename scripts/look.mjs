@@ -25,6 +25,8 @@ const LAYOUTS = {
 const checkItem = (text, checked = false) =>
   `<li data-checked="${checked}" data-type="taskItem"><label><input type="checkbox"${checked ? ' checked="checked"' : ''}><span></span></label><div><p>${text}</p></div></li>`
 
+const ERRANDS = ['Return the library books.', 'Buy linseed oil.', 'Ask about the attic key.', 'Post the parcel.', 'Collect the shoes.']
+
 /** Invented cards that show most of what a card can hold. */
 function seed(fake) {
   fake.reset()
@@ -51,8 +53,8 @@ function seed(fake) {
               ...[14, 15, 16, 17, 18].map((day) => note(`tried the corner by the taps, part ${day - 13}`, day)),
             ],
           },
-          // Everything that can push the parts of the front about: tracings that wrap on a phone, a DO NOW stamp and a text that scrolls.
-          { title: 'Oil the wooden cutting boards.', labels: ['Home', 'Garden', 'Kitchen', 'Woodwork', 'Repairs'], priority: 5, description: `<p>${'Rub the oil in along the grain and leave it to soak. '.repeat(90)}</p>` },
+          // Everything that can push the parts of the front about: a see-also that wraps on a phone, a DO NOW stamp and a text that scrolls.
+          { title: 'Oil the wooden cutting boards.', labels: ['Home', 'Garden'], priority: 5, description: `<p>${'Rub the oil in along the grain and leave it to soak. '.repeat(90)}</p>` },
           // A checklist as other clients write it, without boxes.
           {
             title: 'Sort the drawer of old cables.',
@@ -61,13 +63,14 @@ function seed(fake) {
         ],
       },
       { title: 'Doing' },
-      { title: 'Done', tasks: ['Descale the kettle.'] },
+      { title: 'Done', tasks: ['Descale the kettle.', ...ERRANDS] },
     ],
   })
-  fake.addProject({ title: 'Garden', buckets: [{ title: 'Beds', tasks: ['Mulch the roses.'] }] })
+  fake.addProject({ title: 'Garden', buckets: [{ title: 'Beds', tasks: ['Mulch the roses.', 'Prune the hedge.'] }] })
   const dropped = fake.addProject({ title: 'Dropped', buckets: [{ title: 'Dropped', tasks: ['Learn to juggle.'] }] })
   fake.relate('🏠 Replace the silicone seal around the bathtub.', 'related', 'Oil the wooden cutting boards.')
   fake.relate('🏠 Replace the silicone seal around the bathtub.', 'blocking', 'Descale the kettle.')
+  for (const other of [...ERRANDS, 'Mulch the roses.', 'Prune the hedge.', 'Learn to juggle.']) fake.relate('Oil the wooden cutting boards.', 'related', other)
   return { withdrawalCabinets: { ada: dropped.id } }
 }
 
@@ -93,7 +96,8 @@ async function tour({ page, logIn, button, drawer, shot, check, fake, layout }) 
   await page.getByRole('navigation', { name: 'Cards in this drawer' }).getByRole('button', { name: /Oil the wooden/ }).click()
   await shot('long-front')
   const lines = await checkFront(page, check)
-  if (phone) check('the long tracings wrap, so that the checks see it', lines > 1)
+  if (phone) check('the long see-also wraps, so that the checks see it', lines > 1)
+  await checkTouchAreas(page, check)
   const scrolled = await page.locator('.card-text').evaluate((text) => { text.scrollTop = 300; return text.scrollTop })
   check('the long text scrolls, so that the next check sees it', scrolled === 300)
   const { text, stamp } = await frontParts(page)
@@ -138,10 +142,14 @@ function frontParts(page) {
     const at = (selector) => document.querySelector(selector).getBoundingClientRect()
     /** Where the letters are, without the room above and below them in their line. */
     const letters = (selector) => {
-      const range = document.createRange()
-      range.selectNodeContents(document.querySelector(selector))
-      const lines = [...range.getClientRects()]
-      return { top: Math.min(...lines.map((r) => r.top)), bottom: Math.max(...lines.map((r) => r.bottom)), lines: new Set(lines.map((r) => r.top)).size }
+      const texts = document.createTreeWalker(document.querySelector(selector), NodeFilter.SHOW_TEXT)
+      const lines = []
+      while (texts.nextNode()) {
+        const range = document.createRange()
+        range.selectNodeContents(texts.currentNode)
+        lines.push(...range.getClientRects())
+      }
+      return { top: Math.min(...lines.map((r) => r.top)), bottom: Math.max(...lines.map((r) => r.bottom)), lines: new Set(lines.map((r) => Math.round(r.top))).size }
     }
     /** A line or frame drawn with a pseudo-element, from its place in the element. */
     const drawn = (selector, pseudo) => {
@@ -152,18 +160,40 @@ function frontParts(page) {
     const plain = ({ top, bottom }) => ({ top, bottom })
     return {
       text: plain(at('.card-text')), stampPlace: plain(at('.stamp-do-now-place')), stamp: plain(at('.stamp-do-now')), titleLine: plain(at('.card-title')),
-      tracings: letters('.tracings'), title: letters('.card-title'), redLine: drawn('.card-head', '::after'), priorityFrame: drawn('.priority-frame', '::before'),
+      seeAlso: letters('.see-also'), title: letters('.card-title'), redLine: drawn('.card-head', '::after'), priorityFrame: drawn('.priority-frame', '::before'),
     }
   })
 }
 
-/** Checks the front of a DO NOW card, not scrolled; resolves to how many lines its tracings take. */
+/** Checks that a tap on a number in the see-also, or on the priority, reaches it and not a larger touch area beside it. */
+async function checkTouchAreas(page, check) {
+  const { missed, dead } = await page.evaluate(() => {
+    const hits = (element, x, y) => element.contains(document.elementFromPoint(x, y))
+    const missed = []
+    const dead = []
+    for (const number of document.querySelectorAll('.related')) {
+      for (const { left, right, top, bottom } of number.querySelector('span').getClientRects()) {
+        const [x, y] = [(left + right) / 2, (top + bottom) / 2]
+        if (![[left + 1, y], [right - 1, y], [x, top + 2], [x, bottom - 2]].every(([x, y]) => hits(number, x, y))) missed.push(number.textContent)
+        // Where the line wraps, the room beside a number can belong to one in the next line or to the priority above.
+        if ([left - 3, right + 3].some((x) => !document.elementFromPoint(x, y)?.closest('.related, .priority'))) dead.push(number.textContent)
+      }
+    }
+    const { left, right, top, bottom } = document.querySelector('.priority-select').getBoundingClientRect()
+    for (const y of [top + 11, (top + bottom) / 2, bottom - 12]) if (!hits(document.querySelector('.priority-select'), (left + right) / 2, y)) missed.push('Priority')
+    return { missed, dead }
+  })
+  check(`every number and the priority take their own taps (not: ${missed.join(', ')})`, missed.length === 0)
+  check(`a tap just beside a number isn't lost (not: ${dead.join(', ')})`, dead.length === 0)
+}
+
+/** Checks the front of a DO NOW card, not scrolled; resolves to how many lines its see-also takes. */
 async function checkFront(page, check) {
-  const { stampPlace, titleLine, tracings, title, redLine, priorityFrame } = await frontParts(page)
-  check('the red line is between the tracings and the title', tracings.bottom <= redLine.top && redLine.bottom <= title.top)
-  check('the priority frame stays clear of the tracings', priorityFrame.bottom <= tracings.top)
+  const { stampPlace, titleLine, seeAlso, title, redLine, priorityFrame } = await frontParts(page)
+  check('the red line is between the see-also and the title', seeAlso.bottom <= redLine.top && redLine.bottom <= title.top)
+  check('the priority frame stays clear of the see-also', priorityFrame.bottom <= seeAlso.top)
   check('the DO NOW stamp is measured from the title', Math.abs(stampPlace.top - titleLine.top) <= 1)
-  return tracings.lines
+  return seeAlso.lines
 }
 
 const root = fileURLToPath(new URL('..', import.meta.url))

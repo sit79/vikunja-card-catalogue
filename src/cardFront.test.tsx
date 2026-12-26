@@ -93,56 +93,53 @@ describe('the full front of a card', () => {
     expect(front.getByRole('checkbox', { name: 'Classical' })).not.toBeChecked()
   })
 
-  test('the tracings list every label numbered, ending in "I. Title."', async () => {
-    render(<App />)
-    await logIn()
-
-    expect(card()).toHaveTextContent('1. Music. 2. Archive. I. Title.')
-  })
-
-  test('the tracings stand between the top line and the title', async () => {
-    render(<App />)
-    await logIn()
-
-    expect(card()).toHaveTextContent(/#1\s*1\. Music\. 2\. Archive\. I\. Title\.\s*Rip the remaining CDs/)
-  })
-
-  test('the tracings name the related cards', async () => {
+  test('the see-also stands between the top line and the title and names the related cards', async () => {
     fake.relate('Rip the remaining CDs to FLAC.', 'related', 'Oil the cutting boards.')
     fake.relate('Rip the remaining CDs to FLAC.', 'blocked', 'Renew the passport.')
     render(<App />)
     await logIn()
 
-    expect(card()).toHaveTextContent('2. Archive. I. See also #3, #4.')
+    expect(card()).toHaveTextContent(/#1\s*Cf\. #3, #4\.\s*Rip the remaining CDs/)
+    expect(within(card()).getByRole('group', { name: 'See also' })).toHaveTextContent('Cf. #3, #4.')
+  })
+
+  test('a card without related cards has no see-also, and its labels show only in the call number', async () => {
+    render(<App />)
+    await logIn()
+
+    expect(card()).toHaveTextContent(/MUSIC 1 R\d\d/)
+    expect(card()).not.toHaveTextContent(/Cf\.|Archive|I\. Title/)
+    expect(within(card()).queryByRole('group', { name: 'See also' })).not.toBeInTheDocument()
   })
 
   test('a change to the card brings its see-also up to date', async () => {
     fake.relate('Rip the remaining CDs to FLAC.', 'related', 'Oil the cutting boards.')
     render(<App />)
     const user = await logIn()
-    expect(card()).toHaveTextContent('2. Archive. I. See also #4.')
+    expect(card()).toHaveTextContent('Cf. #4.')
     // Meanwhile, in Vikunja's own frontend.
     fake.relate('Rip the remaining CDs to FLAC.', 'related', 'Renew the passport.')
     await user.selectOptions(within(card()).getByRole('combobox', { name: 'Priority' }), 'Low')
     await screen.findByText('Priority set to Low.')
 
     expect(fake.task('Rip the remaining CDs to FLAC.').priority).toBe(1)
-    expect(card()).toHaveTextContent('2. Archive. I. See also #3, #4.')
+    expect(card()).toHaveTextContent('Cf. #3, #4.')
   })
 
-  test('a related card that is withdrawn is named with its new cabinet and number', async () => {
+  test('a related card that is withdrawn is named with its new number and a dagger', async () => {
     fake.relate('Rip the remaining CDs to FLAC.', 'related', 'Renew the passport.')
     render(<App withdrawalCabinet={(username) => (username === 'ada' ? dropped.id : null)} />)
     const user = await logIn()
     await user.click(tabs().getByRole('button', { name: /Renew the passport/ }))
-    expect(card()).toHaveTextContent('I. See also #1.')
+    expect(card()).toHaveTextContent('Cf. #1.')
 
     await user.click(screen.getByRole('button', { name: 'Withdraw to “Dropped”' }))
     await screen.findByText('Withdrawn to Dropped.')
     await user.click(tabs().getByRole('button', { name: /Rip the remaining/ }))
 
     expect(fake.whereIs('Renew the passport.')).toMatchObject({ project: 'Dropped', index: 2 })
-    expect(card()).toHaveTextContent('I. See also Dropped #2.')
+    expect(card()).toHaveTextContent('Cf. #2†.')
+    expect(within(card()).getByRole('button', { name: 'Dropped #2: Renew the passport.' })).toBeInTheDocument()
   })
 
   test('the first line of the newest pencil note is shown handwritten', async () => {

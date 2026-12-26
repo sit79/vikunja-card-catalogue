@@ -1,6 +1,6 @@
 import { failureReason } from '../catalogue/mapping'
 import { ERROR_MS, filingCabinets, onView, type Catalogue, type CatalogueReady } from '../catalogue/store'
-import type { PencilNote } from '../catalogue/types'
+import type { PencilNote, RelatedCard } from '../catalogue/types'
 import { useEffect, useRef, useState } from 'react'
 import { CardBack, NO_DRAFT, type PencilNoteDraft } from './CardBack'
 import { CardFront, EmptyCard } from './CardFront'
@@ -86,6 +86,15 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, vers
   // Forgotten once it is left, so that it is front up too when the user comes back to it.
   if (turnedId !== null && !turned) setTurnedId(null)
   const motion = useCardMotion(drawer, card)
+  // The number pressed in a see-also goes away with its card: the focus goes to the card that comes on view,
+  // unless the user has gone on meanwhile.
+  const [lookingUp, setLookingUp] = useState(false)
+  const stack = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!lookingUp || !card) return
+    if (document.activeElement === document.body) stack.current?.querySelector<HTMLElement>('.card-face')?.focus({ preventScroll: true })
+    setLookingUp(false)
+  }, [card, lookingUp])
   const turn = () => {
     setTurnedId(turned ? null : (card?.id ?? null))
     motion.turning()
@@ -94,9 +103,16 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, vers
     motion.goingBack()
     catalogue.previous()
   }
+  /** Whether a card is in the open drawer, before the one on view. */
+  const isFurtherLeft = (cardId: number) => drawer?.cards.slice(0, position).some((c) => c.id === cardId) ?? false
   const pick = (cardId: number) => {
-    if (drawer && drawer.cards.findIndex((c) => c.id === cardId) < position) motion.goingBack()
+    if (isFurtherLeft(cardId)) motion.goingBack()
     catalogue.goTo(cardId)
+  }
+  const lookUp = (related: RelatedCard) => {
+    if (isFurtherLeft(related.id)) motion.goingBack()
+    setLookingUp(true)
+    catalogue.lookUp(related)
   }
   // Pencil notes being typed, by card: kept here so that turning the card doesn't lose one.
   const [drafts, setDrafts] = useState<Record<number, PencilNoteDraft>>({})
@@ -156,7 +172,7 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, vers
           <CardTabs cards={drawer.cards} current={card?.id ?? null} onPick={pick} disabled={typing} />
           <div className="desk">
             <div className="card-column">
-              <div className={motion.moving ? `card-stack ${motion.moving}` : 'card-stack'} onAnimationEnd={motion.stop}>
+              <div ref={stack} className={motion.moving ? `card-stack ${motion.moving}` : 'card-stack'} onAnimationEnd={motion.stop}>
                 <div className="card-behind card-behind-2" aria-hidden="true" />
                 <div className="card-behind card-behind-1" aria-hidden="true" />
                 {inTypewriter === 'new card' ? (
@@ -202,6 +218,7 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, vers
                     card={card}
                     loadAttachment={catalogue.loadAttachment}
                     onSwipe={swipe}
+                    onLookUp={lookUp}
                     onSetPriority={catalogue.setPriority}
                     onToggleItem={catalogue.toggleChecklistItem}
                     saving={state.saving}

@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SessionEndedError, type TaskChanges, type VikunjaClient } from '../vikunja/client'
 import type { AttachmentRef, Bucket, Comment, Label, Task } from '../vikunja/types'
-import { cardAfterRefile, ChangedMeanwhileError, checklist, crossOut, editedPencilNote, failureReason, holdsFields, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, labelChange, labelNamed, NoSuchLabelError, PRIORITY_NAMES, retypedFields, toCardLabel, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, wouldOverwrite, type Retyped, type TypedLabel } from './mapping'
-import type { Cabinet, CabinetWithDrawers, Card, CardLabel, Drawer, PencilNote, Place } from './types'
+import { CardNotFoundError, cardAfterRefile, ChangedMeanwhileError, checklist, crossOut, editedPencilNote, failureReason, holdsFields, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, labelChange, labelNamed, NoSuchLabelError, PRIORITY_NAMES, retypedFields, toCardLabel, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, wouldOverwrite, type Retyped, type TypedLabel } from './mapping'
+import type { Cabinet, CabinetWithDrawers, Card, CardLabel, Drawer, PencilNote, Place, RelatedCard } from './types'
 
 export interface CatalogueReady {
   status: 'ready'
@@ -59,6 +59,11 @@ export interface Catalogue {
   next(): void
   previous(): void
   goTo(cardId: number): void
+  /**
+   * Brings a related card on view, in whichever drawer or cabinet it is. If it can't be found or opened,
+   * the card that was on view comes back.
+   */
+  lookUp(related: RelatedCard): void
   /**
    * Refiles the card on view to a drawer of any cabinet (out of the withdrawal cabinet, that is
    * restoring it); the next card in the drawer comes forward.
@@ -125,10 +130,17 @@ function atDrawer(drawer: Drawer | undefined) {
   return { drawerId: drawer?.id ?? null, cardId: drawer?.cards[0]?.id ?? null }
 }
 
-/** The state with a freshly read cabinet's buckets, its first drawer open at its first card. */
-function openedAt(s: CatalogueReady, buckets: Bucket[]): CatalogueReady {
+/** Opens the drawer a card is in, at that card; null if it is in none of them. */
+function atCard(drawers: Drawer[], cardId: number) {
+  const drawer = drawers.find((d) => d.cards.some((c) => c.id === cardId))
+  return drawer ? { drawerId: drawer.id, cardId } : null
+}
+
+/** The state with a freshly read cabinet's buckets, open at a card if one is given, else at the first card of its first drawer. */
+function openedAt(s: CatalogueReady, buckets: Bucket[], cardId?: number): CatalogueReady {
   const ready = withBuckets(s, buckets)
-  return { ...ready, ...atDrawer(ready.drawers![0]) }
+  const drawers = ready.drawers!
+  return { ...ready, ...((cardId !== undefined && atCard(drawers, cardId)) || atDrawer(drawers[0])) }
 }
 
 /** The state with these buckets and the drawers made from them; they are also where cards can be filed in this cabinet. */
@@ -138,7 +150,7 @@ function withBuckets(s: CatalogueReady, buckets: Bucket[]): CatalogueReady {
   return {
     ...s,
     buckets,
-    drawers: buckets.map((b) => toDrawer(b, cabinet, cabinet.id === s.withdrawalCabinetId, s.cabinets)),
+    drawers: buckets.map((b) => toDrawer(b, cabinet, s.cabinets, s.withdrawalCabinetId)),
     cabinetDrawers: { ...s.cabinetDrawers, [cabinet.id]: buckets.map((b) => ({ id: b.id, name: b.title })) },
   }
 }
@@ -256,29 +268,73 @@ export function useCatalogue(
   // Counts the cabinets opened, so that only the answer for the last one picked counts.
   const openings = useRef(0)
 
-  const openCabinet = useCallback(
-    (id: number) => {
+  /**
+   * Leaves the cabinet on view for one that has to be read first, and opens it at a card if one is given. If it
+   * can't be read, the place the user left comes back, with an error slip.
+   */
+  const leaveFor = useCallback(
+    (cabinet: Cabinet, read: () => Promise<{ cabinet: Cabinet; buckets: Bucket[] }>, failure: (error: unknown) => string, cardId?: number) => {
       if (state.status !== 'ready') return
-      const cabinet = state.cabinets.find((c) => c.id === id)
-      if (!cabinet || cabinet.id === state.cabinet?.id) return
       if (state.drawers) {
         const { buckets, drawers, drawerId, cardId } = state
         lastPlace.current = { cabinet: state.cabinet, buckets, drawers, drawerId, cardId }
       }
       const opening = ++openings.current
       update((s) => ({ ...s, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null }))
-      client.bucketsWithTasks(cabinet.id, cabinet.view.id).then(
-        (buckets) => {
-          if (live.current && openings.current === opening) update((s) => openedAt(s, buckets))
+      read().then(
+        ({ cabinet, buckets }) => {
+          if (live.current && openings.current === opening) update((s) => openedAt({ ...s, cabinet }, buckets, cardId))
         },
         (error: unknown) => {
           if (!live.current || onSessionEnded(error) || openings.current !== opening) return
-          const text = `Cabinet “${cabinet.name}” not opened: ${failureReason(error, 'cabinet', 'open')}.`
-          update((s) => ({ ...s, ...lastPlace.current, slip: slip('error', text) }))
+          update((s) => ({ ...s, ...lastPlace.current, slip: slip('error', failure(error)) }))
         },
       )
     },
-    [client, onSessionEnded, state, update],
+    [onSessionEnded, state, update],
+  )
+
+  const openCabinet = useCallback(
+    (id: number) => {
+      if (state.status !== 'ready') return
+      const cabinet = state.cabinets.find((c) => c.id === id)
+      if (!cabinet || cabinet.id === state.cabinet?.id) return
+      leaveFor(
+        cabinet,
+        async () => ({ cabinet, buckets: await client.bucketsWithTasks(cabinet.id, cabinet.view.id) }),
+        (error) => `Cabinet “${cabinet.name}” not opened: ${failureReason(error, 'cabinet', 'open')}.`,
+      )
+    },
+    [client, leaveFor, state],
+  )
+
+  const lookUp = useCallback(
+    (related: RelatedCard) => {
+      if (state.status !== 'ready' || state.saving || !state.cabinet || !state.drawers) return
+      const here = state.cabinet
+      const place = atCard(state.drawers, related.id)
+      if (place) return update((s) => ({ ...s, ...place }))
+
+      /** The cabinet's buckets if the card is in one of them. */
+      const holding = async (cabinet: Cabinet) => {
+        const buckets = await client.bucketsWithTasks(cabinet.id, cabinet.view.id)
+        return buckets.some((b) => b.tasks?.some((t) => t.id === related.id)) ? { cabinet, buckets } : null
+      }
+      // In another cabinet, unless it was only just found out that the card is in this one.
+      const expected = state.cabinets.find((c) => c.id === related.cabinetId && c.id !== here.id)
+      const find = async () => {
+        const asExpected = expected && (await holding(expected))
+        if (asExpected) return asExpected
+        // It was moved in Vikunja since the see-also was read.
+        const { project_id } = await client.task(related.id)
+        const now = state.cabinets.find((c) => c.id === project_id)
+        const found = now && (await holding(now))
+        if (!found) throw new CardNotFoundError()
+        return found
+      }
+      leaveFor(expected ?? here, find, (error) => `Card ${related.name} not looked up: ${failureReason(error, 'card', 'open')}.`, related.id)
+    },
+    [client, leaveFor, state, update],
   )
 
   const openDrawer = useCallback(
@@ -706,5 +762,5 @@ export function useCatalogue(
     [client, savePencilNote, update],
   )
 
-  return { state, tryAgain, openCabinet, openDrawer, next, previous, goTo, refile, withdraw, setPriority, toggleChecklistItem, retype, typeNewCard, loadLabels, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut, editPencilNote }
+  return { state, tryAgain, openCabinet, openDrawer, next, previous, goTo, lookUp, refile, withdraw, setPriority, toggleChecklistItem, retype, typeNewCard, loadLabels, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut, editPencilNote }
 }

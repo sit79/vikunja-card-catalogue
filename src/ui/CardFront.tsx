@@ -1,7 +1,8 @@
 import { PRIORITY_NAMES, titleParts } from '../catalogue/mapping'
-import type { Card } from '../catalogue/types'
+import type { Card, RelatedCard } from '../catalogue/types'
 import type { LoadAttachment } from '../catalogue/store'
 import { Description } from './Description'
+import { SeeAlso } from './SeeAlso'
 import { SignalClip } from './SignalClip'
 import { useCardGestures, type Direction } from './useCardGestures'
 
@@ -10,6 +11,7 @@ interface Props {
   loadAttachment: LoadAttachment
   /** Goes to the next or previous card. */
   onSwipe(direction: Direction): void
+  onLookUp(related: RelatedCard): void
   onSetPriority(value: number): void
   onToggleItem(index: number, text: string): void
   /** A change is on its way to Vikunja: the controls wait. */
@@ -20,7 +22,7 @@ interface Props {
  * The front of a catalogue card. The card is a frame that holds the signal clip, the drawer's stamp,
  * the pencil note and the rod hole; the typed text scrolls inside it when it is long, under a DO NOW stamp that stays in view.
  */
-export function CardFront({ card, loadAttachment, onSwipe, onSetPriority, onToggleItem, saving }: Props) {
+export function CardFront({ card, loadAttachment, onSwipe, onLookUp, onSetPriority, onToggleItem, saving }: Props) {
   const gestures = useCardGestures({ onSwipe })
   return (
     <article className="card-face card-front" aria-label={`Card #${card.number}`} tabIndex={-1} {...gestures}>
@@ -50,7 +52,7 @@ export function CardFront({ card, loadAttachment, onSwipe, onSetPriority, onTogg
             </div>
             <p className="card-number">#{card.number}</p>
           </div>
-          <p className="tracings">{card.tracings}</p>
+          <SeeAlso cards={card.seeAlso} onLookUp={onLookUp} saving={saving} />
         </div>
         {card.priority.doNow && (
           <div className="stamp-do-now-place">

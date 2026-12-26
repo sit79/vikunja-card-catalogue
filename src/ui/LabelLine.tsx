@@ -15,10 +15,10 @@ interface Props {
 }
 
 /**
- * The Tracings line of the Retype view: the card's label with × to take it off, or a field to set
+ * The Label line of the Retype view: the card's label, by its full name, with × to take it off, or a field to set
  * one. A card with several labels shows them read-only: the catalogue doesn't change those.
  */
-export function TracingsLine({ card, label, onChange, loadLabels, saving }: Props) {
+export function LabelLine({ card, label, onChange, loadLabels, saving }: Props) {
   const headingId = useId()
   // Once the label was changed here, the focus follows: from the × to the field, and from the field to
   // the label's name rather than its ×, so that a second Enter doesn't take it straight off again.
@@ -33,19 +33,19 @@ export function TracingsLine({ card, label, onChange, loadLabels, saving }: Prop
   const isNew = label?.id === null
   const set = label && (label.id !== null || label.isNew) ? label : null
   return (
-    <div role="group" aria-labelledby={headingId} className="retype-tracings">
+    <div role="group" aria-labelledby={headingId} className="retype-label-line">
       <span id={headingId} className="retype-label">
-        Tracings
+        Label
       </span>
       {card && card.labels.length > 1 ? (
         <>
-          <p>{card.tracings}</p>
+          <p>{card.labels.map((l) => l.name).join(', ')}</p>
           <p className="retype-hint">This card has several labels; edit them in Vikunja.</p>
         </>
       ) : set ? (
-        <div className="retype-tracing">
+        <div className="retype-set-label">
           <span ref={nameShown} tabIndex={-1}>
-            1. {set.name}
+            {set.name}
             {isNew && ' (new label)'}
           </span>
           <button type="button" className="take-off" aria-label={`Take the label “${set.name}” off`} disabled={saving} onClick={() => change(null)}>
