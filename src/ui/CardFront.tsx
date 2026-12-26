@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { PRIORITY_NAMES, titleParts } from '../catalogue/mapping'
 import type { Card, RelatedCard } from '../catalogue/types'
 import type { LoadAttachment } from '../catalogue/store'
@@ -5,13 +6,13 @@ import { Description } from './Description'
 import { PencilAsterisk } from './PencilAsterisk'
 import { SeeAlso } from './SeeAlso'
 import { SignalClip } from './SignalClip'
-import { useCardGestures, type Direction } from './useCardGestures'
+import { useCardGestures, type Swiping } from './useCardGestures'
 
 interface Props {
   card: Card
   loadAttachment: LoadAttachment
-  /** Goes to the next or previous card. */
-  onSwipe(direction: Direction): void
+  /** Uncovers the next or previous card, and goes to it. */
+  swiping: Swiping
   onLookUp(related: RelatedCard): void
   onSetPriority(value: number): void
   onToggleItem(index: number, text: string): void
@@ -23,8 +24,10 @@ interface Props {
  * The front of a catalogue card. The card is a frame that holds the signal clip, the drawer's stamp
  * and the rod hole; the typed text scrolls inside it when it is long, under a DO NOW stamp that stays in view.
  */
-export function CardFront({ card, loadAttachment, onSwipe, onLookUp, onSetPriority, onToggleItem, saving }: Props) {
-  const gestures = useCardGestures({ onSwipe })
+export function CardFront({ card, loadAttachment, swiping, onLookUp, onSetPriority, onToggleItem, saving }: Props) {
+  const gestures = useCardGestures(swiping)
+  // Not made from the card: while it leaves, it can already be back on view.
+  const priorityId = useId()
   return (
     <article className="card-face card-front" aria-label={`Card #${card.number}`} tabIndex={-1} {...gestures}>
       <SignalClip priority={card.priority} className="signal-clip" />
@@ -34,10 +37,10 @@ export function CardFront({ card, loadAttachment, onSwipe, onLookUp, onSetPriori
           <div className="card-top">
             <p className="call-number">{card.callNumber}<PencilAsterisk card={card} /></p>
             <div className="priority">
-              <label htmlFor={`priority-${card.id}`}>Priority</label>
+              <label htmlFor={priorityId}>Priority</label>
               <span className="priority-frame">
                 <select
-                  id={`priority-${card.id}`}
+                  id={priorityId}
                   className="priority-select"
                   value={card.priority.value}
                   disabled={saving}

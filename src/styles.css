@@ -83,6 +83,17 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .card-behind { position: absolute; border-radius: 8px; }
 .card-behind-2 { left: 10px; right: 10px; top: 0; bottom: 12px; background: var(--card-behind-2); transform: rotate(-1.6deg); box-shadow: 0 8px 18px rgba(0,0,0,0.4); }
 .card-behind-1 { left: 4px; right: 4px; top: 6px; bottom: 6px; background: var(--card-behind-1); transform: rotate(1deg); box-shadow: 0 8px 18px rgba(0,0,0,0.35); }
+/* The pile (see Pile.tsx): the card on view, during a swipe the one behind it, and those that are moving out of the way. */
+.on-view, .lies-behind, .leaving { display: flex; flex-direction: column; }
+.on-view { flex: 1 1 auto; min-height: 0; }
+.lies-behind, .leaving { position: absolute; top: 14px; left: 0; right: 0; }
+/* Cut to the height of the card on view, which a longer one would stick out from under; the room above and beside it is for its crooked corners and its shadow. */
+.lies-behind { bottom: 0; clip-path: inset(-40px -40px 0); }
+/* It lies like the upper of the two blank cards and straightens as the card on view is dragged away (--away, 0 to 1, see useCardGestures). */
+.lies-behind > .card-face, .coming > .card-face { --crooked: rotate(calc(1deg * (1 - var(--away, 0)))) scale(calc(0.985 + 0.015 * var(--away, 0))); }
+.lies-behind > .card-face { flex: none; transform: var(--crooked); }
+/* It leaves from where the finger let it go, or, while the finger still has it, from where it is. */
+.leaving .card-face { transform: translateX(var(--from-x, 0px)) rotate(var(--from-tilt, 0deg)); }
 .card-face { position: relative; min-height: 440px; box-sizing: border-box; padding: 18px 18px 88px; border-radius: 8px; overflow-y: auto; background-color: var(--card); color: var(--text); font-family: var(--typewriter); font-size: 15px; line-height: 22px; box-shadow: 0 2px 0 #cdbf98, 0 16px 32px rgba(0,0,0,0.5); }
 .card-face p { margin: 0; }
 .card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-top: -11px; }
@@ -216,11 +227,13 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 /* If the line estimate runs over, the back scrolls inside the card. */
 
 /* Motion. Everything that moves by itself does so only inside .motion, which is left off with Reduce Motion (see useMedia). */
-.motion .turning > .card-face { animation: turnOver .28s ease-out; }
-.motion .from-right > .card-face { animation: slideFromRight .34s cubic-bezier(.2,.8,.2,1); }
-.motion .from-left > .card-face { animation: slideFromLeft .34s cubic-bezier(.2,.8,.2,1); }
-@keyframes slideFromRight { from { transform: translateX(115%) rotate(7deg); opacity: .4; } to { transform: none; opacity: 1; } }
-@keyframes slideFromLeft { from { transform: translateX(-115%) rotate(-7deg); opacity: .4; } to { transform: none; opacity: 1; } }
+.motion .turning .card-face { animation: turnOver .28s ease-out; }
+.motion .coming > .card-face { animation: comeForward .34s cubic-bezier(.2,.8,.2,1); }
+.motion .leaving-left .card-face { animation: leaveLeft .34s cubic-bezier(.2,.8,.2,1) forwards; }
+.motion .leaving-right .card-face { animation: leaveRight .34s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes comeForward { from { transform: var(--crooked); } to { transform: none; } }
+@keyframes leaveLeft { 40% { opacity: 1; } to { transform: translateX(-115%) rotate(-7deg); opacity: 0; } }
+@keyframes leaveRight { 40% { opacity: 1; } to { transform: translateX(115%) rotate(7deg); opacity: 0; } }
 @keyframes turnOver { from { transform: perspective(900px) rotateY(88deg); } to { transform: perspective(900px) rotateY(0); } }
 
 .back-title { margin: 0; font-family: var(--typewriter); font-weight: 400; font-size: 15px; line-height: 22px; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -311,6 +324,8 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 /* A card under the finger: it follows a sideways drag (see useCardGestures) and springs back when let go; scrolling stays the browser's. */
 .card-front, .card-front .card-text, .card-back { touch-action: pan-y pinch-zoom; }
 .motion .card-front, .motion .card-back { transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
+/* The one behind follows the finger too, and goes back with the card on view; when it is on view itself it has an animation. */
+.motion .lies-behind:not(.springing) > .card-face, .motion .coming > .card-face, .motion .leaving .card-face { transition: none; }
 
 /* The File sheet, slid up over the card */
 .file-sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: calc(100dvh - var(--safe-top) - 24px); margin: 0; padding: 0; border: none; border-radius: 16px 16px 0 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: var(--card); color: var(--text); box-shadow: 0 -10px 30px rgba(0,0,0,0.5); }
@@ -339,6 +354,7 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .phone .desk, .phone .card-column, .phone .card-stack { flex: 1 1 auto; min-width: 0; min-height: 0; }
 .phone .desk, .phone .card-column { display: flex; flex-flow: column nowrap; align-items: stretch; gap: 12px; }
 .phone .card-face { flex: 1 1 auto; min-height: 0; max-height: none; }
+.phone .leaving { bottom: 0; }
 /* Low enough that Cancel and Save card fit under it; it takes whatever room is left. */
 .phone .typed-page.description { min-height: 110px; }
 /* From 16px an iPhone doesn't zoom in on a field that gets the focus. */

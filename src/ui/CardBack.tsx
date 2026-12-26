@@ -5,15 +5,16 @@ import type { LoadAttachment } from '../catalogue/store'
 import type { Card, PencilNote } from '../catalogue/types'
 import { Description } from './Description'
 import { EditPencilNote } from './EditPencilNote'
-import { useCardGestures, type Direction } from './useCardGestures'
+import { Pile, usePile, type Place } from './Pile'
+import { useCardGestures, type Direction, type Dragged, type Swiping } from './useCardGestures'
 import { useKeepFocus } from './useKeepFocus'
 
 interface Props {
   card: Card
   loadPencilNotes(cardId: number): Promise<PencilNote[]>
   loadAttachment: LoadAttachment
-  /** Goes to the next or previous card. */
-  onSwipe(direction: Direction): void
+  /** Uncovers the next or previous card, and goes to it: past the last or first continuation card. */
+  swiping: Swiping
   draft: PencilNoteDraft
   onDraft(draft: PencilNoteDraft): void
   /** Adds a pencil note, as HTML; resolves to whether Vikunja took it. */
@@ -42,11 +43,17 @@ export const NO_DRAFT: PencilNoteDraft = { text: '', replyTo: null }
 
 type PencilNotes = { status: 'reading' } | { status: 'failed'; reason: string } | { status: 'read'; notes: PencilNote[]; saves: number }
 
+/** One of the cards of the back: 0 is the back itself, then its continuation cards. */
+interface ContinuationCard {
+  number: number
+  notes: PencilNote[]
+}
+
 /**
  * The back of the card: "Card #index", its date stamps and every pencil note, newest first. Pencil
  * notes that don't fit go on continuation cards stapled behind it, turned with ‹ › ("Card 2 of 3").
  */
-export function CardBack({ card, loadPencilNotes, loadAttachment, onSwipe, draft, onDraft, onAdd, onToggleCrossedOut, editing, onEditing, onSaveEdited, saves, saving }: Props) {
+export function CardBack({ card, loadPencilNotes, loadAttachment, swiping, draft, onDraft, onAdd, onToggleCrossedOut, editing, onEditing, onSaveEdited, saves, saving }: Props) {
   const [pencilNotes, setPencilNotes] = useState<PencilNotes>({ status: 'reading' })
   // Which card of the back was turned to: 0 is the back itself, then its continuation cards.
   const [turnedTo, setTurnedTo] = useState(0)
@@ -85,19 +92,40 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, onSwipe, draft
   const cards = pencilNotes.status === 'read' ? continuationCards(pencilNotes.notes) : [[]]
   // An edited pencil note can need fewer continuation cards than before.
   const onTop = Math.min(turnedTo, cards.length - 1)
-  /** Turns to the next or previous continuation card; where there is none, goes to the next or previous card. */
-  function swipe(direction: Direction) {
-    const turnTo = onTop + direction
-    if (turnTo in cards) setTurnedTo(turnTo)
-    else onSwipe(direction)
-  }
-  const gestures = useCardGestures({ onSwipe: swipe })
+  const continuationCard = (number: number) => (number in cards ? { number, notes: cards[number] } : null)
+  const pile = usePile<ContinuationCard>({
+    top: { number: onTop, notes: cards[onTop] },
+    neighbour: (direction) => continuationCard(onTop + direction),
+    idOf: (c) => c.number,
+    covered: editing !== null,
+  })
+  // A swipe turns to the next or previous continuation card; where there is none, it goes to the next or previous card.
+  const gestures = useCardGestures({
+    onUncover(direction: Direction | null) {
+      const here = direction !== null && continuationCard(onTop + direction) !== null
+      pile.uncover(here ? direction : null)
+      swiping.onUncover(here ? null : direction)
+    },
+    onLetBack() {
+      pile.letBack()
+      swiping.onLetBack()
+    },
+    onSwipe(direction: Direction, dragged: Dragged) {
+      if (!continuationCard(onTop + direction)) return swiping.onSwipe(direction, dragged)
+      // The pencil notes may have been read during the drag: then the next card was still behind.
+      swiping.onUncover(null)
+      pile.go(direction, dragged)
+      setTurnedTo(onTop + direction)
+    },
+  })
 
   const face = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     if (!face.current) return
     // Each continuation card opens at its top, however far the one before was scrolled.
     face.current.scrollTop = 0
+    // A continuation card that is moving away takes the focus along, unless the one on view gets it.
+    if (document.activeElement?.closest('[inert]')?.parentElement?.contains(face.current)) face.current.focus({ preventScroll: true })
     // At either end the button just pressed stops working and would lose the focus; the one that turns back takes it.
     const pressed = document.activeElement
     if (pressed?.matches('.continuation-nav button:disabled') && face.current.contains(pressed)) {
@@ -114,85 +142,89 @@ export function CardBack({ card, loadPencilNotes, loadAttachment, onSwipe, draft
     return <EditPencilNote card={card} note={editing} loadAttachment={loadAttachment} onSave={onSaveEdited} onClose={() => onEditing(null)} saving={saving} />
   }
 
-  const shown = cards[onTop]
-  const isBack = onTop === 0
+  return <Pile pile={pile}>{drawContinuationCard}</Pile>
 
-  return (
-    <article ref={face} className="card-face card-back ruled" aria-label={`Card #${card.number}, back`} tabIndex={-1} {...gestures}>
-      <h2 className="back-title">Card #{card.number}</h2>
-      {isBack && (
-        <ul className="date-stamps" aria-label="Date stamps">
-          {card.dateStamps.map((s) => (
-            <li key={s.label}>
-              <span className="date-stamp-label">{s.label}</span>
-              <span className="date-stamp-date">{s.date}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {isBack && (
-        <form className="add-pencil-note" onSubmit={(event) => void add(event)}>
-          <label htmlFor={fieldId}>{draft.replyTo ? `Reply to ${draft.replyTo.author}` : 'Add a pencil note'}</label>
-          {draft.replyTo && (
-            <div className="reply-to">
-              <Description html={replyQuote(draft.replyTo)} loadAttachment={loadAttachment} className="description pencil-note-text" />
-              <button type="button" className="pencil-note-action" disabled={saving} onClick={() => setReplyTo(null)}>
-                Cancel reply
+  /** The back itself or one of its continuation cards. */
+  function drawContinuationCard({ number, notes: shown }: ContinuationCard, place: Place) {
+    const isBack = number === 0
+    const onView = place === 'on view'
+    return (
+      <article ref={onView ? face : undefined} className="card-face card-back ruled" aria-label={`Card #${card.number}, back`} tabIndex={-1} {...(onView ? gestures : {})}>
+        <h2 className="back-title">Card #{card.number}</h2>
+        {isBack && (
+          <ul className="date-stamps" aria-label="Date stamps">
+            {card.dateStamps.map((s) => (
+              <li key={s.label}>
+                <span className="date-stamp-label">{s.label}</span>
+                <span className="date-stamp-date">{s.date}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {isBack && (
+          <form className="add-pencil-note" onSubmit={(event) => void add(event)}>
+            <label htmlFor={`${fieldId}-${number}`}>{draft.replyTo ? `Reply to ${draft.replyTo.author}` : 'Add a pencil note'}</label>
+            {draft.replyTo && (
+              <div className="reply-to">
+                <Description html={replyQuote(draft.replyTo)} loadAttachment={loadAttachment} className="description pencil-note-text" />
+                <button type="button" className="pencil-note-action" disabled={saving} onClick={() => setReplyTo(null)}>
+                  Cancel reply
+                </button>
+              </div>
+            )}
+            <div className="add-pencil-note-row">
+              <input
+                ref={onView ? field : undefined}
+                id={`${fieldId}-${number}`}
+                className="field"
+                type="text"
+                autoComplete="off"
+                placeholder="e.g. ask the neighbours first"
+                value={draft.text}
+                readOnly={saving}
+                onChange={(e) => onDraft({ ...draft, text: e.target.value })}
+              />
+              <button type="submit" className="btn" disabled={saving}>
+                Add
               </button>
             </div>
-          )}
-          <div className="add-pencil-note-row">
-            <input
-              ref={field}
-              id={fieldId}
-              className="field"
-              type="text"
-              autoComplete="off"
-              placeholder="e.g. ask the neighbours first"
-              value={draft.text}
-              readOnly={saving}
-              onChange={(e) => onDraft({ ...draft, text: e.target.value })}
-            />
-            <button type="submit" className="btn" disabled={saving}>
-              Add
+          </form>
+        )}
+        <p className="back-heading">Pencil notes</p>
+        {pencilNotes.status === 'reading' && <p className="back-status">Reading the pencil notes…</p>}
+        {pencilNotes.status === 'failed' && <p className="back-status">The pencil notes couldn’t be read: {pencilNotes.reason}.</p>}
+        {pencilNotes.status === 'read' && cards[0].length === 0 && <p className="pencil no-notes">no notes yet</p>}
+        {shown.length > 0 && (
+          <ol className="pencil-notes" aria-label="Pencil notes">
+            {shown.map((n) => (
+              <PencilNoteItem
+                key={n.id}
+                note={n}
+                loadAttachment={loadAttachment}
+                onReply={() => setReplyTo(n)}
+                onEdit={() => onEditing(n)}
+                onToggleCrossedOut={() => onToggleCrossedOut(n)}
+                waiting={saving || outOfDate}
+              />
+            ))}
+          </ol>
+        )}
+        {cards.length > 1 && (
+          <div className="continuation-nav">
+            <button type="button" className="btn btn-small" aria-label="Previous continuation card" disabled={isBack} onClick={() => setTurnedTo(number - 1)}>
+              ‹
+            </button>
+            <span>
+              Card {number + 1} of {cards.length}
+            </span>
+            <button type="button" className="btn btn-small" aria-label="Next continuation card" disabled={number >= cards.length - 1} onClick={() => setTurnedTo(number + 1)}>
+              ›
             </button>
           </div>
-        </form>
-      )}
-      <p className="back-heading">Pencil notes</p>
-      {pencilNotes.status === 'reading' && <p className="back-status">Reading the pencil notes…</p>}
-      {pencilNotes.status === 'failed' && <p className="back-status">The pencil notes couldn’t be read: {pencilNotes.reason}.</p>}
-      {pencilNotes.status === 'read' && cards[0].length === 0 && <p className="pencil no-notes">no notes yet</p>}
-      {shown.length > 0 && (
-        <ol className="pencil-notes" aria-label="Pencil notes">
-          {shown.map((n) => (
-            <PencilNoteItem
-              key={n.id}
-              note={n}
-              loadAttachment={loadAttachment}
-              onReply={() => setReplyTo(n)}
-              onEdit={() => onEditing(n)}
-              onToggleCrossedOut={() => onToggleCrossedOut(n)}
-              waiting={saving || outOfDate}
-            />
-          ))}
-        </ol>
-      )}
-      {cards.length > 1 && (
-        <div className="continuation-nav">
-          <button type="button" className="btn btn-small" aria-label="Previous continuation card" disabled={isBack} onClick={() => setTurnedTo(onTop - 1)}>
-            ‹
-          </button>
-          <span>
-            Card {onTop + 1} of {cards.length}
-          </span>
-          <button type="button" className="btn btn-small" aria-label="Next continuation card" disabled={onTop >= cards.length - 1} onClick={() => setTurnedTo(onTop + 1)}>
-            ›
-          </button>
-        </div>
-      )}
-    </article>
-  )
+        )}
+      </article>
+    )
+  }
 }
 
 interface PencilNoteItemProps {

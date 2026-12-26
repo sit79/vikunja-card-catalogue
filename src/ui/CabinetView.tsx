@@ -1,7 +1,7 @@
 import { failureReason } from '../catalogue/mapping'
 import { ERROR_MS, filingCabinets, onView, type Catalogue, type CatalogueReady } from '../catalogue/store'
-import type { PencilNote, RelatedCard } from '../catalogue/types'
-import { useEffect, useRef, useState } from 'react'
+import type { Card, Drawer, PencilNote, RelatedCard } from '../catalogue/types'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CardBack, NO_DRAFT, type PencilNoteDraft } from './CardBack'
 import { CardFront, EmptyCard } from './CardFront'
 import { CardTabs } from './CardTabs'
@@ -9,9 +9,9 @@ import { FilePanel, FilingActions, TypeNewCard } from './FilePanel'
 import { FileSheet } from './FileSheet'
 import { NotLoaded } from './NotLoaded'
 import { RetypeCard } from './RetypeCard'
-import type { Direction } from './useCardGestures'
-import { useCardMotion } from './useCardMotion'
-import { useKeepFocus } from './useKeepFocus'
+import { Pile, usePile, type Place } from './Pile'
+import type { Direction, Swiping } from './useCardGestures'
+import { cardOnView, useKeepFocus } from './useKeepFocus'
 import { usePhone, useReducedMotion } from './useMedia'
 import { VersionLine } from './VersionLine'
 
@@ -24,6 +24,17 @@ interface Props {
   onLogout(): Promise<void>
   version: string | null
 }
+
+/** What lies on the desk: a card with one side up, or an empty drawer's card. */
+interface OnDesk {
+  drawer: Drawer
+  card: Card | null
+  turned: boolean
+}
+const nameOnDesk = ({ drawer, card }: OnDesk) => (card ? `card ${card.id}` : `drawer ${drawer.id}`)
+
+/** For the cards in the pile that aren't on view, one of which may still be under a finger. */
+const NOT_SWIPING: Swiping = { onUncover() {}, onLetBack() {}, onSwipe() {} }
 
 const cardCount = (n: number) => (n === 1 ? '1 card' : `${n} cards`)
 
@@ -85,32 +96,47 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, vers
   const turned = card !== null && turnedId === card.id
   // Forgotten once it is left, so that it is front up too when the user comes back to it.
   if (turnedId !== null && !turned) setTurnedId(null)
-  const motion = useCardMotion(drawer, card)
+  /** The next or previous card, around the ends of the drawer; none for a drawer's only card. */
+  const neighbour = (direction: Direction): (OnDesk & { card: Card }) | null => {
+    if (!drawer || drawer.cards.length < 2) return null
+    const { cards } = drawer
+    return { drawer, card: cards[(position + direction + cards.length) % cards.length], turned: false }
+  }
+  const pile = usePile<OnDesk>({ top: drawer && { drawer, card, turned }, neighbour, idOf: nameOnDesk, otherwise: 1, covered: typing })
   // The number pressed in a see-also goes away with its card: the focus goes to the card that comes on view,
   // unless the user has gone on meanwhile.
   const [lookingUp, setLookingUp] = useState(false)
   const stack = useRef<HTMLDivElement>(null)
+  // A card that moves away gives up the focus, as if it were gone already.
+  useLayoutEffect(() => {
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && focused.closest('[inert]')) focused.blur()
+  })
   useEffect(() => {
     if (!lookingUp || !card) return
-    if (document.activeElement === document.body) stack.current?.querySelector<HTMLElement>('.card-face')?.focus({ preventScroll: true })
+    if (document.activeElement === document.body) cardOnView(stack.current)?.focus({ preventScroll: true })
     setLookingUp(false)
   }, [card, lookingUp])
   const turn = () => {
     setTurnedId(turned ? null : (card?.id ?? null))
-    motion.turning()
+    pile.turning()
+  }
+  /** The user goes back in the drawer. A drawer's only card stays where it is, so it must not decide the side for whatever comes next. */
+  const goingBack = () => {
+    if (drawer && drawer.cards.length > 1) pile.go(-1)
   }
   const previous = () => {
-    motion.goingBack()
+    goingBack()
     catalogue.previous()
   }
   /** Whether a card is in the open drawer, before the one on view. */
   const isFurtherLeft = (cardId: number) => drawer?.cards.slice(0, position).some((c) => c.id === cardId) ?? false
   const pick = (cardId: number) => {
-    if (isFurtherLeft(cardId)) motion.goingBack()
+    if (isFurtherLeft(cardId)) goingBack()
     catalogue.goTo(cardId)
   }
   const lookUp = (related: RelatedCard) => {
-    if (related.cabinetId === state.cabinet?.id && isFurtherLeft(related.id)) motion.goingBack()
+    if (related.cabinetId === state.cabinet?.id && isFurtherLeft(related.id)) goingBack()
     setLookingUp(true)
     catalogue.lookUp(related)
   }
@@ -119,10 +145,18 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, vers
   /** Puts the card on view or a new one in the typewriter. Saved or cancelled, the card on view is front up. */
   const putInTypewriter = (what: 'card' | 'new card') => {
     setTurnedId(null)
-    motion.stop()
     onTypewriter(what)
   }
-  const swipe = (direction: Direction) => (direction === 1 ? catalogue.next() : previous())
+  const swiping: Swiping = {
+    onUncover: pile.uncover,
+    onLetBack: pile.letBack,
+    onSwipe(direction, dragged) {
+      const uncovered = neighbour(direction)
+      if (!uncovered) return
+      pile.go(direction, dragged)
+      catalogue.goTo(uncovered.card.id)
+    },
+  }
   const [sheetOpen, setSheetOpen] = useState(false)
   // Turned on its side, a phone has no File sheet; it doesn't come back by itself either.
   if (sheetOpen && !phone) setSheetOpen(false)
@@ -150,6 +184,40 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, vers
   ) : (
     <TypeNewCard onTypeNew={typeNew} disabled={waiting} />
   )
+  const drawOnDesk = ({ drawer, card, turned }: OnDesk, place: Place) => {
+    if (!card) return <EmptyCard drawerName={drawer.name} />
+    const onView = place === 'on view'
+    if (!turned) {
+      return (
+        <CardFront
+          card={card}
+          loadAttachment={catalogue.loadAttachment}
+          swiping={onView ? swiping : NOT_SWIPING}
+          onLookUp={lookUp}
+          onSetPriority={catalogue.setPriority}
+          onToggleItem={catalogue.toggleChecklistItem}
+          saving={state.saving}
+        />
+      )
+    }
+    return (
+      <CardBack
+        card={card}
+        loadPencilNotes={catalogue.loadPencilNotes}
+        loadAttachment={catalogue.loadAttachment}
+        swiping={onView ? swiping : NOT_SWIPING}
+        draft={drafts[card.id] ?? NO_DRAFT}
+        onDraft={(draft) => setDrafts((all) => ({ ...all, [card.id]: draft }))}
+        onAdd={catalogue.addPencilNote}
+        onToggleCrossedOut={catalogue.toggleCrossedOut}
+        editing={onView && typeof inTypewriter !== 'string' ? inTypewriter : null}
+        onEditing={onTypewriter}
+        onSaveEdited={catalogue.editPencilNote}
+        saves={state.pencilNoteSaves}
+        saving={state.saving}
+      />
+    )
+  }
   return (
     <>
       <nav aria-label="Drawers" className="drawers">
@@ -172,7 +240,7 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, vers
           <CardTabs cards={drawer.cards} current={card?.id ?? null} onPick={pick} disabled={typing} />
           <div className="desk">
             <div className="card-column">
-              <div ref={stack} className={motion.moving ? `card-stack ${motion.moving}` : 'card-stack'} onAnimationEnd={motion.stop}>
+              <div ref={stack} className="card-stack">
                 <div className="card-behind card-behind-2" aria-hidden="true" />
                 <div className="card-behind card-behind-1" aria-hidden="true" />
                 {inTypewriter === 'new card' ? (
@@ -195,36 +263,8 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, vers
                     onClose={() => onTypewriter(null)}
                     saving={state.saving}
                   />
-                ) : card && turned ? (
-                  <CardBack
-                    key={card.id}
-                    card={card}
-                    loadPencilNotes={catalogue.loadPencilNotes}
-                    loadAttachment={catalogue.loadAttachment}
-                    onSwipe={swipe}
-                    draft={drafts[card.id] ?? NO_DRAFT}
-                    onDraft={(draft) => setDrafts((all) => ({ ...all, [card.id]: draft }))}
-                    onAdd={catalogue.addPencilNote}
-                    onToggleCrossedOut={catalogue.toggleCrossedOut}
-                    editing={typeof inTypewriter === 'string' ? null : inTypewriter}
-                    onEditing={onTypewriter}
-                    onSaveEdited={catalogue.editPencilNote}
-                    saves={state.pencilNoteSaves}
-                    saving={state.saving}
-                  />
-                ) : card ? (
-                  <CardFront
-                    key={card.id}
-                    card={card}
-                    loadAttachment={catalogue.loadAttachment}
-                    onSwipe={swipe}
-                    onLookUp={lookUp}
-                    onSetPriority={catalogue.setPriority}
-                    onToggleItem={catalogue.toggleChecklistItem}
-                    saving={state.saving}
-                  />
                 ) : (
-                  <EmptyCard key={drawer.id} drawerName={drawer.name} />
+                  <Pile pile={pile}>{drawOnDesk}</Pile>
                 )}
               </div>
               {!typing && (card || phone) && (
@@ -273,7 +313,7 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
   // When the typewriter is put away, what had the focus is gone: it goes to the card that lies there instead.
   const wasTyping = useRef(false)
   useEffect(() => {
-    if (wasTyping.current && !typing) page.current?.querySelector<HTMLElement>('.card-face')?.focus({ preventScroll: true })
+    if (wasTyping.current && !typing) cardOnView(page.current)?.focus({ preventScroll: true })
     wasTyping.current = typing
   }, [typing])
   return (

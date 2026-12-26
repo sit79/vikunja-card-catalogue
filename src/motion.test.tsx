@@ -1,30 +1,39 @@
 import { readFileSync } from 'node:fs'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
 import { logIn } from './test/logIn'
-import { onPhone, reduceMotion } from './test/media'
+import { allowMotion, onPhone, reduceMotion } from './test/media'
 
 const card = () => screen.getByRole('article')
 const button = (name: string) => screen.getByRole('button', { name })
 const drawer = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Drawers' })).getByRole('button', { name })
 const tab = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Cards in this drawer' })).getByRole('button', { name })
-/** What the stylesheet makes an element do, e.g. "slideFromRight 0.34s …"; "none" if it stands still. */
+/** Cards that only lie in the pile for the eye, such as one that is leaving or the one behind: out of reach, and not read out. */
+const cardsNotOnView = () => screen.queryAllByRole('article', { hidden: true }).filter((c) => c !== card())
+/** The card that left last. */
+const leaving = () => cardsNotOnView()[0]
+/** What the stylesheet makes an element do, e.g. "leaveLeft 0.34s …"; "none" if it stands still. */
 const animation = (element: Element) => getComputedStyle(element).animation || 'none'
 
-const FROM_RIGHT = /slideFromRight (0)?\.34s/
-const FROM_LEFT = /slideFromLeft (0)?\.34s/
+const COMES_FORWARD = /comeForward (0)?\.34s/
+const LEAVES_LEFT = /leaveLeft (0)?\.34s/
+const LEAVES_RIGHT = /leaveRight (0)?\.34s/
 const FLIP = /turnOver (0)?\.28s/
 
-/** The card's animation is over, by the name React listens for: jsdom has no AnimationEvent, so it takes the prefixed one. */
-function animationEnds() {
-  fireEvent(card(), new Event('animationend', { bubbles: true }))
-  fireEvent(card(), new Event('webkitAnimationEnd', { bubbles: true }))
+/** The animation the card is playing is over, by the names React listens for: jsdom has no AnimationEvent, so it takes the prefixed one. */
+function animationEnds(of = card()) {
+  const animationName = animation(of).split(' ')[0]
+  for (const name of ['animationend', 'webkitAnimationEnd']) fireEvent(of, Object.assign(new Event(name, { bubbles: true }), { animationName }))
 }
+
+/** More than fit on one back. */
+const manyNotes = Array.from({ length: 5 }, (_, i) => ({ comment: `<p>${`day ${i + 1}: turned towards the window. `.repeat(3)}</p>`, created: `2026-05-${10 + i}T12:00:00Z` }))
 
 let styles: HTMLStyleElement
 beforeEach(() => {
+  allowMotion()
   // The real stylesheet, so that these tests see the animations a browser would play.
   styles = document.createElement('style')
   styles.textContent = readFileSync('src/styles.css', 'utf8')
@@ -33,7 +42,7 @@ beforeEach(() => {
   fake.addProject({
     title: 'Board',
     buckets: [
-      { title: 'Open', tasks: ['Oil the cutting boards.', 'Sort the old cables.', 'Repot the monstera.'] },
+      { title: 'Open', tasks: [{ title: 'Oil the cutting boards.', comments: [{ comment: '<p>use walnut oil</p>', created: '2026-05-10T12:00:00Z' }] }, 'Sort the old cables.', { title: 'Repot the monstera.', comments: manyNotes }] },
       { title: 'Doing', tasks: ['Bake rye crackers.'] },
       { title: 'Done', tasks: [] },
     ],
@@ -49,31 +58,143 @@ async function openCatalogue() {
   return user
 }
 
+const finger = { pointerId: 1, pointerType: 'touch', isPrimary: true, clientY: 300 }
+const putFingerDown = () => fireEvent.pointerDown(card(), { ...finger, clientX: 200 })
+const dragTo = (dx: number) => fireEvent.pointerMove(card(), { ...finger, clientX: 200 + dx })
+const letGo = (dx: number) => fireEvent.pointerUp(card(), { ...finger, clientX: 200 + dx })
 function swipe(dx: number) {
-  const finger = { pointerId: 1, pointerType: 'touch', isPrimary: true, clientY: 300 }
-  fireEvent.pointerDown(card(), { ...finger, clientX: 200 })
-  fireEvent.pointerMove(card(), { ...finger, clientX: 200 + dx })
-  fireEvent.pointerUp(card(), { ...finger, clientX: 200 + dx })
+  putFingerDown()
+  dragTo(dx)
+  letGo(dx)
+}
+/** The card on view has sprung back; jsdom has no TransitionEvent either. */
+function springsBack() {
+  for (const name of ['transitionend', 'webkitTransitionEnd']) fireEvent(card(), Object.assign(new Event(name, { bubbles: true }), { propertyName: 'transform' }))
 }
 
-describe('cards slide in from the matching side', () => {
+/** The card on view came forward, and the one named left to that side. */
+function expectUncovered(left: string, side: RegExp) {
+  expect(animation(card())).toMatch(COMES_FORWARD)
+  expect(leaving()).toHaveAttribute('aria-label', left)
+  expect(animation(leaving())).toMatch(side)
+  expect(leaving().closest('[inert]')).toHaveAttribute('aria-hidden', 'true')
+}
+
+describe('a card moves out of the way of another', () => {
   test('the first card on view is simply there', async () => {
     await openCatalogue()
     expect(animation(card())).toBe('none')
+    expect(cardsNotOnView()).toEqual([])
   })
 
-  test('a related card further left in the drawer from the left, any other from the right', async () => {
+  test('to the left for the next card, to the right for the previous one, also around the ends of the drawer', async () => {
+    const user = await openCatalogue()
+    await user.click(button('Previous card'))
+    expect(card()).toHaveAccessibleName('Card #3')
+    expectUncovered('Card #1', LEAVES_RIGHT)
+    await user.click(button('Next card'))
+    expect(card()).toHaveAccessibleName('Card #1')
+    expectUncovered('Card #3', LEAVES_LEFT)
+  })
+
+  test('and is gone once it is out of the way', async () => {
+    const user = await openCatalogue()
+    await user.click(button('Next card'))
+    expectUncovered('Card #1', LEAVES_LEFT)
+    animationEnds(leaving())
+    expect(cardsNotOnView()).toEqual([])
+    animationEnds()
+    expect(animation(card())).toBe('none')
+  })
+
+  test('with its back up if it was turned over', async () => {
+    const user = await openCatalogue()
+    await user.click(button('Turn over'))
+    await screen.findByText('use walnut oil')
+    await user.click(button('Next card'))
+    expectUncovered('Card #1, back', LEAVES_LEFT)
+    expect(leaving()).toHaveTextContent('use walnut oil')
+  })
+
+  test('to the right for a related card further left in the drawer, to the left for any other', async () => {
     fake.relate('Repot the monstera.', 'related', 'Sort the old cables.')
     fake.relate('Sort the old cables.', 'related', 'Bake rye crackers.')
     const user = await openCatalogue()
     await user.click(tab(/Repot/))
     await user.click(button('#2: Sort the old cables.'))
-    expect(animation(card())).toMatch(FROM_LEFT)
+    expectUncovered('Card #3', LEAVES_RIGHT)
+    expect(card()).toHaveFocus()
     await user.click(button('#4: Bake rye crackers.'))
-    expect(animation(card())).toMatch(FROM_RIGHT)
+    expectUncovered('Card #2', LEAVES_LEFT)
   })
 
-  test('a related card that left the drawer for another cabinet from the right, though its old copy is further left', async () => {
+  test('to the side the finger went', async () => {
+    onPhone()
+    await openCatalogue()
+    swipe(-100)
+    expect(card()).toHaveAccessibleName('Card #2')
+    expectUncovered('Card #1', LEAVES_LEFT)
+    swipe(100)
+    expect(card()).toHaveAccessibleName('Card #1')
+    expectUncovered('Card #2', LEAVES_RIGHT)
+  })
+
+  test('to the side away from the tab that was picked', async () => {
+    const user = await openCatalogue()
+    await user.click(tab(/monstera/))
+    expectUncovered('Card #1', LEAVES_LEFT)
+    await user.click(tab(/cables/))
+    expectUncovered('Card #3', LEAVES_RIGHT)
+  })
+
+  test('to the left for another drawer’s card, even to and from an empty drawer’s', async () => {
+    const user = await openCatalogue()
+    await user.click(button('Previous card'))
+    await user.click(drawer(/^Doing/))
+    expectUncovered('Card #3', LEAVES_LEFT)
+    await user.click(drawer(/^Done/))
+    const empty = () => screen.getByText('This drawer is empty.').closest('.card-face')!
+    expect(animation(empty())).toMatch(COMES_FORWARD)
+    await user.click(drawer(/^Open/))
+    expect(animation(card())).toMatch(COMES_FORWARD)
+    expect(animation(empty())).toMatch(LEAVES_LEFT)
+  })
+
+  test('to the left after filing it, whichever way the user browsed before', async () => {
+    const user = await openCatalogue()
+    await user.click(button('Previous card'))
+    await user.click(button('Doing'))
+    await screen.findByText('Refiled to Doing.')
+    expectUncovered('Card #3', LEAVES_LEFT)
+  })
+
+  test('but not in a drawer with one card, then or later', async () => {
+    const user = await openCatalogue()
+    await user.click(drawer(/^Doing/))
+    animationEnds(leaving())
+    animationEnds()
+    await user.click(button('Previous card'))
+    expect(animation(card())).toBe('none')
+    expect(cardsNotOnView()).toEqual([])
+    await user.click(drawer(/^Open/))
+    expectUncovered('Card #4', LEAVES_LEFT)
+  })
+
+  test('another cabinet’s first card is simply there, also when it was looked up', async () => {
+    fake.relate('Learn to juggle.', 'related', 'Sort the old cables.')
+    const user = await openCatalogue()
+    await user.click(button('Previous card'))
+    await user.click(button('Dropped'))
+    expect(await screen.findByText('Learn to juggle.')).toBeInTheDocument()
+    expect(animation(card())).toBe('none')
+    expect(cardsNotOnView()).toEqual([])
+    await user.click(button('Board #2: Sort the old cables.'))
+    expect(await screen.findByRole('article', { name: 'Card #2' })).toHaveFocus()
+    expect(animation(card())).toBe('none')
+    expect(cardsNotOnView()).toEqual([])
+  })
+
+  test('a related card that left the drawer for another cabinet is simply there, though its old copy is further left', async () => {
     fake.relate('Repot the monstera.', 'related', 'Sort the old cables.')
     const user = await openCatalogue()
     await user.click(tab(/Repot/))
@@ -83,66 +204,202 @@ describe('cards slide in from the matching side', () => {
     await screen.findByText('Priority set to High.')
     await user.click(button('Dropped #9: Sort the old cables.'))
     expect(await screen.findByRole('article')).toHaveAccessibleName('Card #9')
-    expect(animation(card())).toMatch(FROM_RIGHT)
+    expect(animation(card())).toBe('none')
   })
 
-  test('the next card from the right, the previous one from the left, also around the ends of the drawer', async () => {
+  test('a new card just typed is simply there', async () => {
     const user = await openCatalogue()
-    await user.click(button('Previous card'))
-    expect(card()).toHaveAccessibleName('Card #3')
-    expect(animation(card())).toMatch(FROM_LEFT)
-    await user.click(button('Next card'))
-    expect(card()).toHaveAccessibleName('Card #1')
-    expect(animation(card())).toMatch(FROM_RIGHT)
+    await user.click(button('Type a new card'))
+    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Wax the drawer runners.')
+    await user.click(button('Save card'))
+    expect(await screen.findByRole('article', { name: 'Card #5' })).toBeInTheDocument()
+    expect(animation(card())).toBe('none')
+    expect(cardsNotOnView()).toEqual([])
+  })
+})
+
+describe('during a swipe', () => {
+  /** The one card behind the card on view. */
+  const behind = () => {
+    expect(cardsNotOnView()).toHaveLength(1)
+    return cardsNotOnView()[0]
+  }
+
+  test('the next or previous card lies behind with its whole front, whichever way the finger goes', async () => {
+    await openCatalogue()
+    putFingerDown()
+    expect(cardsNotOnView()).toEqual([])
+    dragTo(-20)
+    expect(behind()).toHaveTextContent('Sort the old cables.')
+    expect(behind()).toHaveTextContent('Open')
+    expect(behind().closest('[inert]')).toHaveAttribute('aria-hidden', 'true')
+    dragTo(20)
+    expect(behind()).toHaveTextContent('Repot the monstera.')
   })
 
-  test('a swiped card comes from the side the finger came from', async () => {
-    onPhone()
+  test('the card behind is the very one that comes on view', async () => {
+    await openCatalogue()
+    putFingerDown()
+    dragTo(-100)
+    const next = behind()
+    letGo(-100)
+    expect(card()).toBe(next)
+    expectUncovered('Card #1', LEAVES_LEFT)
+  })
+
+  test('a card let go too early springs back over the one behind, which is there until then', async () => {
+    await openCatalogue()
+    putFingerDown()
+    dragTo(-60)
+    letGo(-60)
+    expect(card()).toHaveAccessibleName('Card #1')
+    expect(getComputedStyle(card()).transition).toContain('transform')
+    expect(behind()).toHaveAttribute('aria-label', 'Card #2')
+    springsBack()
+    expect(cardsNotOnView()).toEqual([])
+  })
+
+  test('the next swipe doesn’t wait for the last card to be gone', async () => {
     await openCatalogue()
     swipe(-100)
-    expect(card()).toHaveAccessibleName('Card #2')
-    expect(animation(card())).toMatch(FROM_RIGHT)
-    swipe(100)
-    expect(card()).toHaveAccessibleName('Card #1')
-    expect(animation(card())).toMatch(FROM_LEFT)
+    swipe(-100)
+    expect(card()).toHaveAccessibleName('Card #3')
+    expect(cardsNotOnView().map((c) => c.getAttribute('aria-label'))).toEqual(['Card #2', 'Card #1'])
   })
 
-  test('a card picked by its tab comes from the side its tab is on', async () => {
+  test('a drawer’s only card has none behind it and stays', async () => {
+    const user = await openCatalogue()
+    await user.click(drawer(/^Doing/))
+    animationEnds(leaving())
+    putFingerDown()
+    dragTo(-100)
+    expect(cardsNotOnView()).toEqual([])
+    letGo(-100)
+    expect(card()).toHaveAccessibleName('Card #4')
+    expect(cardsNotOnView()).toEqual([])
+  })
+
+  test('on the back the next continuation card lies behind, and past either end the front of another card', async () => {
     const user = await openCatalogue()
     await user.click(tab(/monstera/))
-    expect(animation(card())).toMatch(FROM_RIGHT)
-    await user.click(tab(/cables/))
-    expect(animation(card())).toMatch(FROM_LEFT)
+    animationEnds(leaving())
+    await user.click(button('Turn over'))
+    await screen.findByText('Card 1 of 2')
+    putFingerDown()
+    dragTo(20)
+    expect(behind()).toHaveAttribute('aria-label', 'Card #2')
+    dragTo(-100)
+    expect(behind()).toHaveTextContent('Card 2 of 2')
+    letGo(-100)
+    expect(card()).toHaveTextContent('Card 2 of 2')
+    expect(card()).toHaveAccessibleName('Card #3, back')
+    expect(leaving()).toHaveTextContent('Card 1 of 2')
+    expectUncovered('Card #3, back', LEAVES_LEFT)
+    animationEnds(leaving())
+    putFingerDown()
+    dragTo(-100)
+    expect(behind()).toHaveAttribute('aria-label', 'Card #1')
+    letGo(-100)
+    expect(card()).toHaveAccessibleName('Card #1')
   })
 
-  test('another drawer’s card, even an empty drawer’s, and another cabinet’s come from the right', async () => {
-    const user = await openCatalogue()
-    await user.click(button('Previous card'))
-    await user.click(drawer(/^Doing/))
-    expect(animation(card())).toMatch(FROM_RIGHT)
-    await user.click(drawer(/^Done/))
-    expect(animation(screen.getByText('This drawer is empty.').closest('.card-face')!)).toMatch(FROM_RIGHT)
-    await user.click(button('Dropped'))
-    expect(await screen.findByText('Learn to juggle.')).toBeInTheDocument()
-    expect(animation(card())).toMatch(FROM_RIGHT)
-  })
-
-  test('after filing a card the one behind it comes from the right, whichever way the user browsed before', async () => {
-    const user = await openCatalogue()
-    await user.click(button('Previous card'))
-    await user.click(button('Doing'))
-    await screen.findByText('Refiled to Doing.')
-    expect(animation(card())).toMatch(FROM_RIGHT)
-  })
-
-  test('in a drawer with one card, Previous and Next move nothing, then or later', async () => {
-    const user = await openCatalogue()
-    await user.click(drawer(/^Doing/))
-    animationEnds()
-    await user.click(button('Previous card'))
+  test('a card still coming forward follows the next finger, and springs back over the one behind it', async () => {
+    await openCatalogue()
+    swipe(-100)
+    putFingerDown()
+    dragTo(-60)
     expect(animation(card())).toBe('none')
-    await user.click(drawer(/^Open/))
-    expect(animation(card())).toMatch(FROM_RIGHT)
+    letGo(-60)
+    expect(getComputedStyle(card()).transition).toContain('transform')
+    springsBack()
+    animationEnds(leaving())
+    expect(cardsNotOnView()).toEqual([])
+  })
+
+  test('a card turned over while it springs back has no card left behind it', async () => {
+    const user = await openCatalogue()
+    putFingerDown()
+    dragTo(-60)
+    letGo(-60)
+    await user.click(button('Turn over'))
+    expect(cardsNotOnView()).toEqual([])
+    expect(animation(card())).toMatch(FLIP)
+  })
+
+  test('the card behind shows what was saved meanwhile, and is gone once it is filed elsewhere', async () => {
+    const user = await openCatalogue()
+    fake.delay('PATCH', /^\/tasks\//)
+    await user.selectOptions(within(card()).getByRole('combobox', { name: 'Priority' }), 'High')
+    await user.click(button('Next card'))
+    animationEnds(leaving())
+    putFingerDown()
+    dragTo(60)
+    fake.release()
+    await screen.findByText('Priority set to High.')
+    expect(within(behind()).getByRole('combobox', { hidden: true })).toHaveDisplayValue('High')
+    letGo(60)
+    springsBack()
+
+    await user.click(button('Previous card'))
+    animationEnds(leaving())
+    fake.delay('PUT', /\/buckets\/\d+\/tasks$/)
+    await user.click(button('Doing'))
+    await user.click(button('Next card'))
+    animationEnds(leaving())
+    putFingerDown()
+    dragTo(60)
+    fake.release()
+    await screen.findByText('Refiled to Doing.')
+    expect(behind()).toHaveAttribute('aria-label', 'Card #3')
+    letGo(100)
+    expect(card()).toHaveAccessibleName('Card #3')
+  })
+
+  test('a back that leaves while its continuation card is still coming forward is gone afterwards', async () => {
+    const user = await openCatalogue()
+    await user.click(tab(/monstera/))
+    animationEnds(leaving())
+    await user.click(button('Turn over'))
+    await screen.findByText('Card 1 of 2')
+    swipe(-100)
+    animationEnds(leaving())
+    swipe(-100)
+    expectUncovered('Card #3, back', LEAVES_LEFT)
+    animationEnds(leaving())
+    expect(cardsNotOnView()).toEqual([])
+  })
+
+  test('a continuation card swiped to during the flip doesn’t flip', async () => {
+    const user = await openCatalogue()
+    await user.click(tab(/monstera/))
+    await user.click(button('Turn over'))
+    await screen.findByText('Card 1 of 2')
+    swipe(-100)
+    animationEnds()
+    expect(animation(card())).toBe('none')
+  })
+
+  test('the card on view gets the focus when the control that had it left with its card during a save', async () => {
+    const user = await openCatalogue()
+    await user.click(tab(/monstera/))
+    fake.delay('PATCH', /^\/tasks\//)
+    await user.selectOptions(within(card()).getByRole('combobox', { name: 'Priority' }), 'High')
+    swipe(100)
+    fake.release()
+    await screen.findByText('Priority set to High.')
+    expectUncovered('Card #3', LEAVES_RIGHT)
+    await waitFor(() => expect(card()).toHaveFocus())
+  })
+
+  test('the focus stays on the back when a continuation card that had it moves away', async () => {
+    const user = await openCatalogue()
+    await user.click(tab(/monstera/))
+    await user.click(button('Turn over'))
+    await screen.findByText('Card 1 of 2')
+    act(() => button('Next continuation card').focus())
+    swipe(-100)
+    expect(card()).toHaveTextContent('Card 2 of 2')
+    expect(card()).toHaveFocus()
   })
 })
 
@@ -167,13 +424,14 @@ describe('the other motion', () => {
 })
 
 describe('with Reduce Motion on', () => {
-  test('nothing slides, flips or springs back', async () => {
+  test('nothing moves away, flips or springs back', async () => {
     onPhone()
     reduceMotion()
     const user = await openCatalogue()
 
     await user.click(button('Next card'))
     expect(card()).toHaveAccessibleName('Card #2')
+    expect(cardsNotOnView()).toEqual([])
     expect(animation(card())).toBe('none')
     expect(getComputedStyle(card()).transition || 'none').toBe('none')
     await user.click(button('Turn over'))
@@ -186,11 +444,26 @@ describe('with Reduce Motion on', () => {
     expect(animation(await screen.findByText('Refiled to Doing.'))).toBe('none')
   })
 
+  test('the card still follows the finger and uncovers the one behind; let go, it is back or gone at once', async () => {
+    reduceMotion()
+    await openCatalogue()
+    putFingerDown()
+    dragTo(-60)
+    expect(card().style.transform).toBe('translateX(-60px) rotate(-2.4deg)')
+    expect(cardsNotOnView()).toHaveLength(1)
+    letGo(-60)
+    expect(cardsNotOnView()).toEqual([])
+    swipe(-100)
+    expect(card()).toHaveAccessibleName('Card #2')
+    expect(cardsNotOnView()).toEqual([])
+  })
+
   test('turning it on while the catalogue is open works at once', async () => {
     const user = await openCatalogue()
     await user.click(button('Next card'))
-    expect(animation(card())).toMatch(FROM_RIGHT)
+    expectUncovered('Card #1', LEAVES_LEFT)
     act(reduceMotion)
+    expect(cardsNotOnView()).toEqual([])
     expect(animation(card())).toBe('none')
   })
 })
