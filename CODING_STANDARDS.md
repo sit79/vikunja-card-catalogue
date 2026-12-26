@@ -7,6 +7,10 @@ For reviewing a change. These are the judgement calls that no tool makes; each h
 - **Half done.** For a change that takes several calls, walk through a failure at each one. The slip names what was done and what wasn't, including a label that was created along the way, and trying again does only what is left. (Issues #13 and #14.)
 - **Moved on.** While a change is saving, the user can turn the card, swipe, or open another drawer or cabinet. The result lands on the card it was for, wherever that is by then; what is on view, the focus and the typewriter stay with the user. (Issues #7, #10 and #16.)
 
+## Motion
+
+- **Interrupted.** For anything that moves, walk through the user acting again before it has arrived: another swipe, turning the card over, the typewriter, a save that lands. What was moving is gone afterwards, and an end event counts only for the element it came from. (Cards left behind, pull request #76.)
+
 ## Showing Vikunja's HTML
 
 - **Kept means shown.** Whatever `editorExtensions.ts` keeps also shows on the front, on the back and in a reply's quote. A new element or attribute gets a test in each. (Mentions, issue #41.)
@@ -17,6 +21,7 @@ For reviewing a change. These are the judgement calls that no tool makes; each h
 
 - **Both sides.** A test of a change checks what the user sees and what the fake holds afterwards.
 - **Checked or assumed.** Where the fake copies Vikunja's behaviour, a comment says how that is known: checked on a test card, or read in Vikunja's docs or source. An assumption is called one, in the comment and in the test's name. (Error codes, issue #7; done cards, issue #8.)
+- **Still saving.** A test that acts during a save holds the reply with `fake.delay` and lets it go with `fake.release()`; otherwise the save may already be over. (Pull request #76.)
 - **Focus after a save.** The app sets it just after the screen changes, so the test waits for it with `waitFor`. Right after a click or a key press it is there at once. (Pull request #62.)
 
 ## Words and docs

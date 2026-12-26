@@ -84,20 +84,22 @@ function seed(fake) {
  * - `button(name)`: the button with exactly this name
  * - `drawer(name)`: opens a drawer
  * - `shot(name)`: saves a screenshot, once nothing moves any more
+ * - `shotAt(name, ms)`: saves a screenshot of what is moving, `ms` into its animation; call it right after what sets it off
+ * - `finger(type, x)`: 'down', 'move' or 'up' at `x` on the card on view, as the mouse doesn't swipe
  * - `check(what, holds)`: reports a problem unless `holds`
  * - `fake`: the fake Vikunja (`fake.fail(…)`, `fake.writes`, …), with the cards from `seed`
  * - `layout`: 'desktop' or 'phone'; they run once in each, every time from the start
  *
  * To show other data, change it in `fake` and call `page.reload()`: the login lasts, so don't log in again.
  */
-async function tour({ page, logIn, button, drawer, shot, check, fake, layout }) {
+async function tour({ page, logIn, button, drawer, shot, finger, check, fake, layout }) {
   const phone = layout === 'phone'
   const file = async () => { if (phone) await button('File…').click() }
   await drawer('Open')
   await shot('front')
   await checkFront(page, check)
   check('the first card has the pencil asterisk, so that the checks see it', await page.locator('.call-number .pencil-asterisk').isVisible())
-  await checkSwipe(page, check, shot)
+  await checkSwipe(page, check, shot, finger)
   await page.getByRole('navigation', { name: 'Cards in this drawer' }).getByRole('button', { name: /Oil the wooden/ }).click()
   await shot('long-front')
   const lines = await checkFront(page, check)
@@ -175,21 +177,15 @@ function frontParts(page) {
 }
 
 /** Drags the card on view aside, with a longer one behind it, and lets it spring back. */
-async function checkSwipe(page, check, shot) {
-  // The mouse doesn't swipe, so the finger is made up.
-  const finger = (type, clientX) => page.evaluate(([type, clientX]) => {
-    const card = document.querySelector('.on-view > .card-face')
-    card.setPointerCapture = () => {}
-    card.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 5, pointerType: 'touch', isPrimary: true, clientX, clientY: 400 }))
-  }, [type, clientX])
+async function checkSwipe(page, check, shot, finger) {
   const bottom = () => page.locator('.on-view').evaluate((card) => card.getBoundingClientRect().bottom)
   const before = await bottom()
-  await finger('pointerdown', 300)
-  await finger('pointermove', 180)
+  await finger('down', 300)
+  await finger('move', 180)
   await shot('swipe')
   check('the card behind is cut to the height of the card on view', await page.locator('.lies-behind').evaluate((behind) => behind.getBoundingClientRect().bottom) === before && await bottom() === before)
-  await finger('pointermove', 260)
-  await finger('pointerup', 260)
+  await finger('move', 260)
+  await finger('up', 260)
   await page.locator('.lies-behind').waitFor({ state: 'detached' })
 }
 
@@ -296,14 +292,33 @@ async function look(steps) {
       page.on('pageerror', (error) => problem(`error in the page: ${error.message}`))
       const button = (name) => page.getByRole('button', { name, exact: true })
       let count = 0
-      const shot = async (name) => {
-        await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)))
+      const picture = async (name) => {
         const path = join(folder, `${layout}-${++count}-${name}.png`)
         await page.screenshot({ path })
         console.log(path)
         const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
         if (over > 0) problem(`“${name}” is ${over} px wider than the screen`)
       }
+      const shot = async (name) => {
+        await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)))
+        await picture(name)
+      }
+      const shotAt = async (name, ms) => {
+        const moving = await page.evaluate((ms) => {
+          window.paused = document.getAnimations()
+          for (const animation of window.paused) { animation.pause(); animation.currentTime = ms }
+          return window.paused.length
+        }, ms)
+        if (!moving) problem(`“${name}”: nothing is moving any more`)
+        await picture(name)
+        await page.evaluate(() => window.paused.forEach((animation) => animation.play()))
+      }
+      const finger = (type, clientX) => page.evaluate(([type, clientX]) => {
+        const card = document.querySelector('.card-stack > .on-view .card-face:not([inert] *)')
+        // The browser knows no such finger, so it would refuse to give it to the card.
+        card.setPointerCapture = () => {}
+        card.dispatchEvent(new PointerEvent(`pointer${type}`, { bubbles: true, pointerId: 5, pointerType: 'touch', isPrimary: true, clientX, clientY: 400 }))
+      }, [type, clientX])
       try {
         const logIn = async () => {
           await page.getByLabel('Username').fill('ada')
@@ -315,7 +330,7 @@ async function look(steps) {
         await page.getByRole('heading', { level: 1 }).waitFor()
         const drawer = (name) => page.getByRole('navigation', { name: 'Drawers' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
         const check = (what, holds) => { if (!holds) problem(`not so: ${what}`) }
-        await steps({ page, logIn, button, drawer, shot, check, fake, layout })
+        await steps({ page, logIn, button, drawer, shot, shotAt, finger, check, fake, layout })
       } catch (error) {
         await shot('stopped-here').catch(() => {})
         problem(`stopped: ${error.stack.split('\n').filter((line) => !line.includes('node_modules')).join('\n')}`)

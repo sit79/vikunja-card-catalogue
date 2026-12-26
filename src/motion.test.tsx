@@ -12,8 +12,12 @@ const drawer = (name: RegExp) => within(screen.getByRole('navigation', { name: '
 const tab = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Cards in this drawer' })).getByRole('button', { name })
 /** Cards that only lie in the pile for the eye, such as one that is leaving or the one behind: out of reach, and not read out. */
 const cardsNotOnView = () => screen.queryAllByRole('article', { hidden: true }).filter((c) => c !== card())
-/** The card that left last. */
-const leaving = () => cardsNotOnView()[0]
+/** The card that left last; fails if none is leaving. */
+function leaving() {
+  const card = cardsNotOnView().find((c) => c.closest('.leaving'))
+  if (!card) throw new Error('No card is leaving.')
+  return card
+}
 /** What the stylesheet makes an element do, e.g. "leaveLeft 0.34s …"; "none" if it stands still. */
 const animation = (element: Element) => getComputedStyle(element).animation || 'none'
 
