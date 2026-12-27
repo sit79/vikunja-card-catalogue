@@ -15,7 +15,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 - **Withdrawal cabinet:** each user has at most one; yours is Dropped. Without one there is no Withdraw button.
   - Its kanban view should have a single drawer, but the app shows as many as there are.
   - It is set in `catalogue-config.json`, read from next to `index.html` at startup (`{"withdrawalCabinets": {"<username>": <project id>}}`, gitignored, an example in the repo). A missing or malformed file, or an id that isn't a cabinet, means no withdrawal cabinet. In the code it is one swappable function, username → project id, so that it can come from the user's Vikunja settings later.
-- **Switching cabinets:** one button per cabinet in the header, none if there is only one.
+- **Switching cabinets:** one button per cabinet, in the header on the desktop and in the cabinet sheet on the iPhone; none if there is only one.
 - **A cabinet that can't be opened:** an error slip says why, and the cabinet, drawer and card that were on view come back.
 - **Many drawers:** drawer fronts are at least 44 px wide; those that don't fit go on a second row.
 - **Card tabs** show `#index` and the title without the emoji at its start, cut to 20 characters plus "…" when it is longer than 22. They are a single row that scrolls sideways in both layouts, because real drawers hold many cards. Scrolling stops at the first and last card, while Previous and Next wrap around. The current card's tab is scrolled into view when the card changes.
@@ -66,7 +66,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 - **Imprint line:** cabinet › drawer, year received and checklist progress.
 - **Pencil asterisk:** a card with pencil notes has a handwritten asterisk in pencil grey after its call number, and a smaller one after the card number on its tab. A card without any has none. Until December 2026 the front showed the first line of the newest pencil note at the bottom left; that corner now stays empty.
   - Every pencil note counts, also a crossed-out one and one that holds only an image. One or many look the same.
-  - It isn't a button: only Turn over turns the card. "Has pencil notes" shows on hover and is read out by a screen reader.
+  - It isn't a button: only Turn turns the card. "Has pencil notes" shows on hover and is read out by a screen reader.
   - On the front it scrolls away with the call number. It hangs in the gap before the priority dropdown, so it never makes a long call number wrap on the iPhone.
   - The numbers in the see-also don't have it: they already use † for withdrawn cards.
 - **Description HTML** is sanitised with DOMPurify before it is shown: no scripts, event handlers, styles or form controls except checklist boxes. A box shows Vikunja's `data-checked` on its item. Links open in a new tab.
@@ -79,7 +79,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 
 ## Back of the card and pencil notes
 
-- **Turning over:** only with the Turn over button (it reads Front on the back). A tap or a click on the card doesn't turn it: that got in the way of selecting text. Going to another card shows its front.
+- **Turning over:** only with the Turn button (it reads Front on the back). A tap or a click on the card doesn't turn it: that got in the way of selecting text. Going to another card shows its front.
 - **Pencil notes are read when the back is turned,** all of them, with `comments(taskId)` (Vikunja pages them, 50 a page, oldest first; checked on the real instance). If they can't be read, the back says so and still shows the date stamps. They are read again after every save, so the back is right even if the card was turned meanwhile.
 - **Shown as their HTML,** newest first, sanitised like the description; checklists in them are read-only. Each is signed with its author (display name, else username) and date; all are in the same pencil hand. Every one can be read in full from the card.
 - **Continuation cards:** the back is a card with continuation cards stapled behind it, instead of scrolling. Each holds as many pencil notes as fit. The first holds the date stamps and the "Add a pencil note" field. "Card 2 of 3" with ‹ › turns them.
@@ -114,7 +114,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 
 ## The typewriter: retyping a card
 
-- **While something is in the typewriter** (a card, a new card or a pencil note), the drawers, card tabs, cabinet switch and File panel wait and Previous, Turn over and Next are hidden, so nothing typed is lost by going to another card. Saved or cancelled, a card comes back front up.
+- **While something is in the typewriter** (a card, a new card or a pencil note), the drawers, card tabs, cabinet switch and File panel wait and Previous, Turn and Next are hidden, so nothing typed is lost by going to another card. Saved or cancelled, a card comes back front up.
 - **The hidden emoji of a title** go back in front of it on Save card, exactly as they were stored. An emoji typed at the start replaces them; taking them off without another is done in Vikunja. A new card is saved as typed, and changing a label doesn't change the emoji.
 - **The editor reads and writes the same HTML as Vikunja 2.8's** (checked against Vikunja's public source): TipTap's starter kit plus link, sub- and superscript, tables, checklists, images and typography, checklist items with their `data-task-id`, quotes with their `data-comment-id`, coloured table cells and mentions. Vikunja's pop-ups (commands, emoji, mentions), code colouring and Markdown paste are left out; none of them changes how stored HTML is read. HTML that another client wrote is tidied the way Vikunja's editor tidies it, but only when the text is really changed. Images stored inside the HTML (`data:`) are kept, which Vikunja's own editor doesn't do.
 - **Unchanged** means the editor's HTML is what it was when the view opened, not that it equals the stored HTML. Empty lines at the end don't count. Saving with nothing changed sends nothing, closes the view and shows no slip.
@@ -144,8 +144,13 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 ## The iPhone layout
 
 - **When:** a screen up to 600 px wide that is used with a finger (`(max-width: 600px) and (pointer: coarse)`), asked in one place (`useMedia.ts`); the styles follow its `phone` class. A phone on its side and a narrow desktop window get the desktop layout.
-- **Bottom bar and File sheet:** the sheet is a modal dialog, "File card #12", with the same filing actions as the desktop panel; Close, Escape or a tap beside it puts it away, and so does every action. The bar stays in an empty drawer with only File… working, as that is the way to type a new card. While something is in the typewriter there is no bar.
-- **Header:** the "Inbox drawer · Card 1 of 3" line is left out, as in the design; it is only read out by a screen reader. Log out stays, smaller.
+- **Bottom bar and File sheet:** the bar is ‹, Turn, the knob, File, ›. The File sheet is a modal dialog, "File card #12", with the same filing actions as the desktop panel; Close, Escape or a tap beside it puts it away, and so does every action. The bar stays in an empty drawer with only File and the knob working, as File is the way to type a new card. While something is in the typewriter there is no bar.
+- **No header:** its row goes to the card. The cabinet's name and the "Inbox drawer · Card 1 of 3" line are only read out by a screen reader. Nothing on the main screen names the open cabinet; the front of a card does ("Board › Open, 2026").
+- **Knob and cabinet sheet:** the knob is a round, domed brass knob without a symbol, on the bare wood; a screen reader hears "Cabinets and log out". It opens the cabinet sheet, which looks and closes like the File sheet: the name plate with the open cabinet's full name, a button per cabinet with the open one marked, Log out set apart, Close, and the version at its foot (no longer in the File sheet). Every action in it puts it away, so that a slip isn't hidden behind it.
+  - **Without a bar** (the catalogue is opening or couldn't be loaded, there are no cabinets, or a cabinet has no drawers) the knob sits alone at the bottom, and its sheet shows what there is, at least Log out. Until the app knows whether the user is logged in, there is no knob either.
+  - **While something is in the typewriter** there is no knob, so Log out waits too and nothing typed is lost.
+  - Tried on a real iPhone (2026-12-27): it works well.
+  - A knob in the row of drawer fronts was turned down because it makes the drawers narrower, and one floating over the card because it covers text or stamps.
 - **Swiping** works with a finger in both layouts, not with the mouse. The first 10 pt decide whether the finger swipes or scrolls. A second finger ends the swipe. While text on the card is selected, a drag changes the selection and doesn't move the card. On the back a swipe turns the continuation cards; past the last or first one it goes to the next or previous card.
 - **Checklist items:** a tap on an item's text on the front ticks it, a drag that starts there swipes, and a long press on the text (over half a second) or dragging the mouse over it selects it without ticking. The box always ticks. In pencil notes checklists are read-only, and a tap does nothing.
 - **Text can be selected** with a long press, on the front and on the back. Checked on a real iPhone (PR #50), together with swiping and checklist items.
@@ -164,7 +169,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
   - Checked on a real iPhone (2026-12-26, PR #76).
   - Tucking the leaving card in at the back of the pile was turned down: closer to a real drawer, but slower and busier when going through many cards.
 - **The flip** plays only when the card is turned over, not when another card comes forward.
-- **Reduce Motion** is asked in one place (`useMedia.ts`), which leaves the `motion` class off the page; the styles animate only inside that class. That covers cards moving away, flips, the File sheet, the slips and the card springing back. A card still follows the finger and uncovers the one behind it; once it is let go, everything happens at once. The tests load the real stylesheet and check what an element would do.
+- **Reduce Motion** is asked in one place (`useMedia.ts`), which leaves the `motion` class off the page; the styles animate only inside that class. That covers cards moving away, flips, the two sheets, the slips and the card springing back. A card still follows the finger and uncovers the one behind it; once it is let go, everything happens at once. The tests load the real stylesheet and check what an element would do.
 - **The focus stays put:** controls wait while a change is saved, which takes the focus off them; the same control, or the same checklist box, gets it back unless the user has gone on; if it is gone, as when a drawer's last card is filed, the card gets it. When the typewriter is put away, the focus goes to the card.
 - **The focus ring** is brass yellow on wood and blue ink on card stock.
 - **Touch targets** are at least 44 px, measured in Chrome in both layouts. A checklist box counts with its whole row. Links inside a text are the exception: they are as high as the text. The numbers in the see-also may be smaller too, but are as large as their neighbours allow.
@@ -193,7 +198,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 - **The build reads the tag itself.** For this `.git` goes into the build stage of the Docker image, so updating needs no extra step that could be forgotten; the finished image still holds only the app.
 - **What it says:** "Version 1.0.0 · abc1234", the version and the commit's short hash, which shows on a tagged commit too. A build past the tag says by how many commits: "Version 1.0.0+3 · abc1234". Plain text in small, muted typewriter type, like the printer's line on a form. It is called "Version", not a catalogue word such as "Edition", to match the tag and the GitHub release.
 - **A missing tag never stops the build.** With a commit but no tag the app says "Unreleased · abc1234"; without git, "Unknown version". So that a broken handover doesn't go unnoticed, the smoke test checks that the version git reports is in the served app.
-- **Where it shows:** on the login card in both layouts, at the foot of the page on the desktop, and at the foot of the File sheet on the iPhone, whose main screen is full. The page shown when Vikunja can't be reached at the start, before the app knows whether the user is logged in, doesn't have it.
+- **Where it shows:** on the login card in both layouts, at the foot of the page on the desktop, and at the foot of the cabinet sheet on the iPhone, whose main screen is full. The page shown when Vikunja can't be reached at the start, before the app knows whether the user is logged in, doesn't have it.
 - **Releases are made by hand:** the user asks for one, the agent proposes a number from what was merged since the last tag, and after the user's OK creates the tag and the GitHub release together with `gh release create`. The steps are in [agents/releases.md](agents/releases.md).
 - **`package.json` stays at `0.0.0`:** the package is never published, and the tag is the only place the version is kept.
 
@@ -215,4 +220,4 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
 - **Later versions:**
   - **Several labels per card:** a primary label gives the call number and labels can be reordered. Vikunja stores no order for a card's labels: either rely on the order they were added (test on a test card) or keep the order in the user's Vikunja settings. Reorder with ↑/↓ buttons in the Retype view was suggested.
   - **Withdrawal cabinet** chosen in the app and saved in the user's Vikunja settings.
-  - **Cabinet switcher** in the brass name plate, listing the user's cabinets.
+  - **Cabinet switcher** in the desktop header's brass name plate, listing the user's cabinets.

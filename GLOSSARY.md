@@ -24,6 +24,14 @@ The name of your withdrawal cabinet.
 A Vikunja kanban bucket, shown as a drawer front with its name and card count.
 _Avoid_: column, bucket
 
+**Knob**:
+The round brass knob at the bottom of the iPhone's screen, in the middle of the bottom bar when there is one; it opens the cabinet sheet.
+_Avoid_: menu button, hamburger
+
+**Cabinet sheet**:
+The sheet with the name plate of the open cabinet, a button for each cabinet, and Log out.
+_Avoid_: menu
+
 ## The card
 
 **Card**:

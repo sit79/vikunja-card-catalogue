@@ -30,7 +30,7 @@ const today = () => formatStampDate(new Date().toISOString())
 async function atTheLampsBack() {
   render(<App />)
   const user = await logIn()
-  await user.click(screen.getByRole('button', { name: 'Turn over' }))
+  await user.click(screen.getByRole('button', { name: 'Turn' }))
   await screen.findByRole('list', { name: 'Pencil notes' })
   return user
 }
@@ -82,7 +82,7 @@ describe('adding a pencil note', () => {
     await user.click(tabOf(BOARDS))
     expect(within(card()).queryByRole('img', { name: 'Has pencil notes' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+    await user.click(screen.getByRole('button', { name: 'Turn' }))
     await user.type(field(), 'use linseed oil{Enter}')
     await screen.findByText(/^Pencil note added/)
     await user.click(screen.getByRole('button', { name: 'Front' }))
@@ -104,7 +104,7 @@ describe('adding a pencil note', () => {
     render(<App />)
     const user = await logIn()
     await user.click(screen.getByRole('button', { name: 'Next card' }))
-    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+    await user.click(screen.getByRole('button', { name: 'Turn' }))
     await screen.findByText('no notes yet')
 
     await user.type(field(), 'linseed oil{Enter}')
@@ -163,7 +163,7 @@ describe('adding a pencil note', () => {
     const user = await atTheLampsBack()
     await user.type(field(), 'ask Bob')
     await user.click(screen.getByRole('button', { name: 'Front' }))
-    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+    await user.click(screen.getByRole('button', { name: 'Turn' }))
     expect(field()).toHaveValue('ask Bob')
   })
 
@@ -172,7 +172,7 @@ describe('adding a pencil note', () => {
     const user = await atTheLampsBack()
     await user.type(field(), 'ask Bob{Enter}')
     await user.click(screen.getByRole('button', { name: 'Front' }))
-    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+    await user.click(screen.getByRole('button', { name: 'Turn' }))
     await screen.findByRole('list', { name: 'Pencil notes' })
     fake.release()
 
@@ -184,7 +184,7 @@ describe('adding a pencil note', () => {
     render(<App />)
     const user = await logIn()
     await user.click(screen.getByRole('button', { name: 'Previous card' }))
-    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+    await user.click(screen.getByRole('button', { name: 'Turn' }))
     await user.click(await screen.findByRole('button', { name: 'Next continuation card' }))
     expect(within(card()).queryByRole('textbox')).not.toBeInTheDocument()
   })
@@ -228,7 +228,7 @@ describe('replying to a pencil note', () => {
     render(<App />)
     const user = await logIn()
     await user.click(screen.getByRole('button', { name: 'Previous card' }))
-    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+    await user.click(screen.getByRole('button', { name: 'Turn' }))
     await user.click(await screen.findByRole('button', { name: 'Next continuation card' }))
     await user.click(within(pencilNotes()[0]).getByRole('button', { name: 'Reply' }))
 
@@ -282,7 +282,7 @@ describe('crossing out a pencil note', () => {
     const user = await atTheLampsBack()
     await user.click(button('Cross out'))
     await user.click(screen.getByRole('button', { name: 'Front' }))
-    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+    await user.click(screen.getByRole('button', { name: 'Turn' }))
     await screen.findByRole('list', { name: 'Pencil notes' })
     fake.release()
 
@@ -298,7 +298,7 @@ describe('crossing out a pencil note', () => {
     render(<App />)
     const user = await logIn()
     await user.click(tabOf(BOARDS))
-    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+    await user.click(screen.getByRole('button', { name: 'Turn' }))
     await user.type(field(), 'use linseed oil{Enter}')
     await user.click(await within(card()).findByRole('button', { name: 'Cross out' }))
     await screen.findByText('Pencil note crossed out.')
@@ -326,7 +326,7 @@ test('when the pencil notes couldn’t be read, adding one reads them again', as
   render(<App />)
   const user = await logIn()
   fake.fail('GET', /\/comments$/, 500)
-  await user.click(screen.getByRole('button', { name: 'Turn over' }))
+  await user.click(screen.getByRole('button', { name: 'Turn' }))
   await screen.findByText(/^The pencil notes couldn’t be read/)
   fake.stopFailing()
 

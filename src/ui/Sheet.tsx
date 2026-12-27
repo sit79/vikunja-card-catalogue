@@ -1,16 +1,16 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { VersionLine } from './VersionLine'
 
 interface Props {
-  title: string
+  /** What a screen reader calls it. */
+  name: string
   onClose(): void
-  /** The filing actions. */
   children: ReactNode
-  version: string | null
+  /** Below Close, at the very foot. */
+  foot?: ReactNode
 }
 
-/** The iPhone's File sheet: the filing actions, slid up over the card. Escape or a tap beside it puts it away, as Close does. */
-export function FileSheet({ title, onClose, children, version }: Props) {
+/** A sheet of the iPhone layout, slid up over the card. Escape or a tap beside it puts it away, as Close does. */
+export function Sheet({ name, onClose, children, foot }: Props) {
   const sheet = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const dialog = sheet.current!
@@ -22,8 +22,8 @@ export function FileSheet({ title, onClose, children, version }: Props) {
   return (
     <dialog
       ref={sheet}
-      className="file-sheet"
-      aria-labelledby="file-sheet-title"
+      className="sheet"
+      aria-label={name}
       onCancel={(event) => {
         event.preventDefault()
         onClose()
@@ -31,13 +31,12 @@ export function FileSheet({ title, onClose, children, version }: Props) {
       // The dialog has no padding of its own, so only a tap on the shade around it lands on the dialog itself.
       onClick={(event) => event.target === event.currentTarget && onClose()}
     >
-      <div className="file-sheet-content ruled">
-        <h2 id="file-sheet-title">{title}</h2>
+      <div className="sheet-content ruled">
         {children}
         <button type="button" className="btn btn-plain" onClick={onClose}>
           Close
         </button>
-        <VersionLine version={version} />
+        {foot}
       </div>
     </dialog>
   )

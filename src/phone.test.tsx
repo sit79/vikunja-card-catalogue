@@ -45,7 +45,7 @@ beforeEach(() => {
 })
 
 describe('the bottom bar', () => {
-  test('has ‹, Turn over, File… and ›, and no File this card panel', async () => {
+  test('has ‹, Turn, the knob, File and ›, and no File this card panel', async () => {
     const user = await openCatalogue()
 
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
@@ -53,40 +53,40 @@ describe('the bottom bar', () => {
     expect(card()).toHaveAccessibleName('Card #2')
     await user.click(button('Previous card'))
     expect(card()).toHaveAccessibleName('Card #1')
-    await user.click(button('Turn over'))
+    await user.click(button('Turn'))
     expect(card()).toHaveAccessibleName('Card #1, back')
-    expect(button('File…')).toBeEnabled()
+    expect(button('File')).toBeEnabled()
   })
 
-  test('on a desk there is no File… button', async () => {
+  test('on a desk there is no File button', async () => {
     fake.clearProjects()
     fake.addProject({ title: 'Dropped', buckets: [{ title: 'Dropped', tasks: ['Learn to juggle.'] }] })
     resetMedia()
     await openCatalogue()
 
-    expect(screen.queryByRole('button', { name: 'File…' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'File' })).not.toBeInTheDocument()
     expect(screen.getByRole('complementary', { name: 'File this card' })).toBeInTheDocument()
   })
 })
 
 describe('the File sheet', () => {
-  test('File… opens it with the filing actions, and Close, Escape or a tap beside it puts it away', async () => {
+  test('File opens it with the filing actions, and Close, Escape or a tap beside it puts it away', async () => {
     const user = await openCatalogue()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    await user.click(button('File…'))
+    await user.click(button('File'))
     expect(screen.getByRole('dialog', { name: 'File card #1' })).toBeInTheDocument()
     expect(sheet().getAllByRole('button').map((b) => b.textContent)).toEqual(['Open · here', 'Doing', 'Withdraw to “Dropped”', 'Retype card', 'Type a new card', 'Close'])
 
     await user.click(sheet().getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    await user.click(button('File…'))
+    await user.click(button('File'))
     // What a browser sends to a modal dialog on Escape.
     fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    await user.click(button('File…'))
+    await user.click(button('File'))
     await user.click(sheet().getByRole('heading'))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     // A tap on the shade around a modal dialog lands on the dialog itself.
@@ -97,7 +97,7 @@ describe('the File sheet', () => {
   test('refiling from it files the card, puts the sheet away and brings the next card forward', async () => {
     const user = await openCatalogue()
 
-    await user.click(button('File…'))
+    await user.click(button('File'))
     await user.click(sheet().getByRole('button', { name: 'Doing' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -109,7 +109,7 @@ describe('the File sheet', () => {
   test('withdrawing from it withdraws the card', async () => {
     const user = await openCatalogue()
 
-    await user.click(button('File…'))
+    await user.click(button('File'))
     await user.click(sheet().getByRole('button', { name: 'Withdraw to “Dropped”' }))
 
     expect(await screen.findByText('Withdrawn to Dropped.')).toBeInTheDocument()
@@ -120,25 +120,25 @@ describe('the File sheet', () => {
   test('Retype card puts the card in the typewriter; the bottom bar waits until it is out again', async () => {
     const user = await openCatalogue()
 
-    await user.click(button('File…'))
+    await user.click(button('File'))
     await user.click(sheet().getByRole('button', { name: 'Retype card' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(card()).toHaveAccessibleName('Retyping card #1')
-    expect(screen.queryByRole('button', { name: 'File…' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'File' })).not.toBeInTheDocument()
 
     await user.click(button('Cancel'))
-    expect(button('File…')).toBeEnabled()
+    expect(button('File')).toBeEnabled()
   })
 
   test('turning the phone on its side puts it away for good', async () => {
     const user = await openCatalogue()
-    await user.click(button('File…'))
+    await user.click(button('File'))
 
     act(onItsSide)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     act(onPhone)
-    expect(button('File…')).toBeInTheDocument()
+    expect(button('File')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
@@ -147,9 +147,9 @@ describe('the File sheet', () => {
     await user.click(drawers().getByRole('button', { name: /^Doing/ }))
 
     expect(button('Previous card')).toBeDisabled()
-    expect(button('Turn over')).toBeDisabled()
+    expect(button('Turn')).toBeDisabled()
     expect(button('Next card')).toBeDisabled()
-    await user.click(button('File…'))
+    await user.click(button('File'))
     expect(screen.getByRole('dialog', { name: 'File a card' })).toBeInTheDocument()
     expect(sheet().getAllByRole('button').map((b) => b.textContent)).toEqual(['Type a new card', 'Close'])
 
@@ -239,7 +239,7 @@ describe('swiping', () => {
     await swipe(user, within(card()).getByRole('checkbox'), -90)
     expect(card()).toHaveAccessibleName('Card #1')
 
-    await user.click(button('Turn over'))
+    await user.click(button('Turn'))
     await swipe(user, within(card()).getByLabelText('Add a pencil note'), -90)
     await swipe(user, within(card()).getByRole('button', { name: 'Add' }), -90)
     expect(card()).toHaveAccessibleName('Card #1, back')
@@ -305,7 +305,7 @@ describe('swiping', () => {
 
   test('does nothing while the card is in the typewriter', async () => {
     const user = await openCatalogue()
-    await user.click(button('File…'))
+    await user.click(button('File'))
     await user.click(sheet().getByRole('button', { name: 'Retype card' }))
 
     await swipe(user, card(), -90)
@@ -317,7 +317,7 @@ describe('swiping on the back', () => {
   test('turns the continuation cards, and past the last or first one goes to the next or previous card', async () => {
     const user = await openCatalogue()
     await user.click(button('Previous card'))
-    await user.click(button('Turn over'))
+    await user.click(button('Turn'))
     expect(await screen.findByText('Card 1 of 2')).toBeInTheDocument()
 
     await swipe(user, card(), -40)
@@ -332,7 +332,7 @@ describe('swiping on the back', () => {
     await swipe(user, card(), 90)
     expect(card()).toHaveAccessibleName('Card #2')
     await user.click(button('Next card'))
-    await user.click(button('Turn over'))
+    await user.click(button('Turn'))
     await screen.findByText('Card 1 of 2')
     await swipe(user, card(), -90)
     await swipe(user, card(), -90)
@@ -342,7 +342,7 @@ describe('swiping on the back', () => {
   test('a continuation card opens at its top, however far the one before was scrolled', async () => {
     const user = await openCatalogue()
     await user.click(button('Previous card'))
-    await user.click(button('Turn over'))
+    await user.click(button('Turn'))
     await screen.findByText('Card 1 of 2')
     card().scrollTop = 120
 
@@ -354,7 +354,7 @@ describe('swiping on the back', () => {
   test('a tap on a checklist in a pencil note does nothing: there it can’t be ticked', async () => {
     const user = await openCatalogue()
     await user.click(button('Next card'))
-    await user.click(button('Turn over'))
+    await user.click(button('Turn'))
 
     await user.pointer({ keys: '[TouchA]', target: await screen.findByText('Mini-USB') })
     expect(card()).toHaveAccessibleName('Card #2, back')
@@ -363,7 +363,7 @@ describe('swiping on the back', () => {
 
   test('a back without continuation cards goes to the next card', async () => {
     const user = await openCatalogue()
-    await user.click(button('Turn over'))
+    await user.click(button('Turn'))
 
     await swipe(user, card(), -90)
     expect(card()).toHaveAccessibleName('Card #2')

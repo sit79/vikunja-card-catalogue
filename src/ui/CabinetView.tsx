@@ -1,18 +1,22 @@
 import { failureReason } from '../catalogue/mapping'
 import { ERROR_MS, filingCabinets, onView, type Catalogue, type CatalogueReady } from '../catalogue/store'
 import type { Card, Drawer, PencilNote, RelatedCard } from '../catalogue/types'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { CabinetSheet } from './CabinetSheet'
+import { CabinetSwitch } from './CabinetSwitch'
 import { CardBack, NO_DRAFT, type PencilNoteDraft } from './CardBack'
 import { CardFront, EmptyCard } from './CardFront'
 import { CardTabs } from './CardTabs'
 import { FilePanel, FilingActions, TypeNewCard } from './FilePanel'
-import { FileSheet } from './FileSheet'
+import { Knob } from './Knob'
 import { NotLoaded } from './NotLoaded'
 import { RetypeCard } from './RetypeCard'
 import { Pile, usePile, type Place } from './Pile'
+import { Sheet } from './Sheet'
 import type { Direction, Swiping } from './useCardGestures'
 import { cardOnView, useKeepFocus } from './useKeepFocus'
 import { usePhone, useReducedMotion } from './useMedia'
+import { useSheet } from './useSheet'
 import { VersionLine } from './VersionLine'
 
 /** What is in the typewriter: the card on view (the Retype view), a new card, one of the card's pencil notes, or nothing. */
@@ -38,11 +42,12 @@ const NOT_SWIPING: Swiping = { onUncover() {}, onLetBack() {}, onSwipe() {} }
 
 const cardCount = (n: number) => (n === 1 ? '1 card' : `${n} cards`)
 
-function Header({ state, catalogue, typing, onLogout }: { state: CatalogueReady | null; catalogue: Catalogue; typing: boolean; onLogout(): void }) {
+/** The name plate, where you are, the cabinets and Log out; on the iPhone only the first two, and only for a screen reader. */
+function Header({ state, catalogue, phone, typing, onLogout }: { state: CatalogueReady | null; catalogue: Catalogue; phone: boolean; typing: boolean; onLogout(): void }) {
   const { drawer, position } = state ? onView(state) : { drawer: null, position: 0 }
   const n = drawer?.cards.length ?? 0
   return (
-    <header className="cabinet-header">
+    <header className={phone ? 'only-read-out' : 'cabinet-header'}>
       <div className="cabinet-title">
         {state?.cabinet && (
           <div className="name-plate">
@@ -55,31 +60,18 @@ function Header({ state, catalogue, typing, onLogout }: { state: CatalogueReady 
           </p>
         )}
       </div>
-      <div className="header-actions">
-        {state && state.cabinets.length > 1 && (
-          <div role="group" aria-label="Cabinets" className="cabinet-switch">
-            {state.cabinets.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className={c.id === state.cabinet?.id ? 'seg seg-current' : 'seg'}
-                aria-pressed={c.id === state.cabinet?.id}
-                disabled={state.saving || typing}
-                onClick={() => catalogue.openCabinet(c.id)}
-              >
-                {c.name}
-              </button>
-            ))}
-          </div>
-        )}
-        <button type="button" className="btn btn-quiet" onClick={onLogout}>Log out</button>
-      </div>
+      {!phone && (
+        <div className="header-actions">
+          {state && <CabinetSwitch state={state} place="header" onOpen={catalogue.openCabinet} disabled={state.saving || typing} />}
+          <button type="button" className="btn btn-quiet" onClick={onLogout}>Log out</button>
+        </div>
+      )}
     </header>
   )
 }
 
 /** The open cabinet: drawer fronts, the open drawer's card tabs, the card on view and the buttons to browse. */
-function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, version }: {
+function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob }: {
   state: CatalogueReady
   catalogue: Catalogue
   /** The iPhone layout: a bottom bar and a File sheet instead of the panel. */
@@ -87,7 +79,8 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, vers
   /** While something is in the typewriter, everything that would take it away waits until it is saved or cancelled. */
   inTypewriter: InTypewriter
   onTypewriter(inTypewriter: InTypewriter): void
-  version: string | null
+  /** For the middle of the bottom bar. */
+  knob: ReactNode
 }) {
   const typing = inTypewriter !== null
   const { drawer, card, position } = onView(state)
@@ -157,26 +150,20 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, vers
       catalogue.goTo(uncovered.card.id)
     },
   }
-  const [sheetOpen, setSheetOpen] = useState(false)
-  // Turned on its side, a phone has no File sheet; it doesn't come back by itself either.
-  if (sheetOpen && !phone) setSheetOpen(false)
+  const fileSheet = useSheet(phone)
   if (!state.drawers) return <p className="status" role="status">Opening the cabinet…</p>
 
-  /** The filing action, also putting the File sheet away if it is open. */
-  const closingSheet = <Args extends unknown[]>(action: (...args: Args) => void) => (...args: Args) => {
-    setSheetOpen(false)
-    action(...args)
-  }
   const waiting = state.saving || typing
-  const typeNew = closingSheet(() => putInTypewriter('new card'))
+  const fileSheetTitle = card ? `File card #${card.number}` : 'File a card'
+  const typeNew = fileSheet.closing(() => putInTypewriter('new card'))
   const filingActions = card && drawer && state.cabinet ? (
     <FilingActions
       cabinets={filingCabinets(state)}
       where={{ cabinetId: state.cabinet.id, drawerId: drawer.id }}
       withdrawalCabinetId={state.withdrawalCabinetId}
-      onRefile={closingSheet(catalogue.refile)}
-      onWithdraw={closingSheet(catalogue.withdraw)}
-      onRetype={closingSheet(() => putInTypewriter('card'))}
+      onRefile={fileSheet.closing(catalogue.refile)}
+      onWithdraw={fileSheet.closing(catalogue.withdraw)}
+      onRetype={fileSheet.closing(() => putInTypewriter('card'))}
       retypeLabel={phone ? 'Retype card' : 'Retype title & description'}
       onTypeNew={typeNew}
       disabled={waiting}
@@ -270,17 +257,19 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, vers
               {!typing && (card || phone) && (
                 <div className={phone ? 'card-nav bottom-bar' : 'card-nav'}>
                   <button type="button" className="btn" aria-label="Previous card" disabled={!card} onClick={previous}>{phone ? '‹' : '‹ Previous'}</button>
-                  <button type="button" className="btn" disabled={!card} onClick={turn}>{turned ? 'Front' : 'Turn over'}</button>
-                  {phone && <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>File…</button>}
+                  <button type="button" className="btn" disabled={!card} onClick={turn}>{turned ? 'Front' : 'Turn'}</button>
+                  {phone && knob}
+                  {phone && <button type="button" className="btn" aria-haspopup="dialog" onClick={fileSheet.show}>File</button>}
                   <button type="button" className="btn" aria-label="Next card" disabled={!card} onClick={catalogue.next}>{phone ? '›' : 'Next ›'}</button>
                 </div>
               )}
             </div>
             {!phone && <FilePanel title={card ? 'File this card' : 'File a card'}>{filingActions}</FilePanel>}
-            {phone && sheetOpen && (
-              <FileSheet title={card ? `File card #${card.number}` : 'File a card'} onClose={() => setSheetOpen(false)} version={version}>
+            {fileSheet.open && (
+              <Sheet name={fileSheetTitle} onClose={fileSheet.close}>
+                <h2>{fileSheetTitle}</h2>
                 {filingActions}
-              </FileSheet>
+              </Sheet>
             )}
           </div>
         </>
@@ -306,9 +295,24 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
     onLogout().catch((error: unknown) => setNotLoggedOut({ text: `Not logged out: ${failureReason(error)}. You are still logged in.` }))
   }
   const phone = usePhone()
+  const cabinetSheet = useSheet(phone)
+  const knobHadFocus = useRef(false)
+  // Whether the cabinet sheet was opened from a knob that had the focus; a tap on an iPhone doesn't give it any.
+  const focusBackToKnob = useRef(false)
+  const openCabinetSheet = (knobFocused: boolean) => {
+    focusBackToKnob.current = knobFocused
+    cabinetSheet.show()
+  }
+  const knob = <Knob onOpen={openCabinetSheet} hadFocus={knobHadFocus} />
   const reducedMotion = useReducedMotion()
   const page = useRef<HTMLDivElement>(null)
   useKeepFocus(page, ready?.saving ?? false)
+  // The browser gives the focus back to the knob that opened the sheet, but by then another may have taken its place.
+  useEffect(() => {
+    if (cabinetSheet.open || !focusBackToKnob.current) return
+    focusBackToKnob.current = false
+    if (document.activeElement === document.body) page.current?.querySelector<HTMLElement>('.knob')?.focus({ preventScroll: true })
+  }, [cabinetSheet.open])
   const typing = inTypewriter !== null
   // When the typewriter is put away, what had the focus is gone: it goes to the card that lies there instead.
   const wasTyping = useRef(false)
@@ -318,12 +322,22 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
   }, [typing])
   return (
     <div ref={page} className={['page', phone && 'phone', !reducedMotion && 'motion'].filter(Boolean).join(' ')}>
-      <Header state={ready} catalogue={catalogue} typing={typing} onLogout={logOut} />
+      <Header state={ready} catalogue={catalogue} phone={phone} typing={typing} onLogout={logOut} />
       {state.status === 'loading' && <p className="status" role="status">Opening the catalogue…</p>}
       {state.status === 'failed' && <NotLoaded onTryAgain={catalogue.tryAgain} />}
       {ready && !ready.cabinet && <p className="status">You have no cabinets yet: no Vikunja project with a kanban view.</p>}
-      {ready?.cabinet && <OpenCabinet state={ready} catalogue={catalogue} phone={phone} inTypewriter={inTypewriter} onTypewriter={setInTypewriter} version={version} />}
+      {ready?.cabinet && <OpenCabinet state={ready} catalogue={catalogue} phone={phone} inTypewriter={inTypewriter} onTypewriter={setInTypewriter} knob={knob} />}
+      {phone && !typing && !(ready && onView(ready).drawer) && <div className="knob-alone">{knob}</div>}
       {!phone && <VersionLine version={version} />}
+      {cabinetSheet.open && (
+        <CabinetSheet
+          state={ready}
+          onOpenCabinet={cabinetSheet.closing(catalogue.openCabinet)}
+          onLogout={cabinetSheet.closing(logOut)}
+          onClose={cabinetSheet.close}
+          version={version}
+        />
+      )}
       <div className="slip-holder">
         {ready?.slip && (
           <p key={ready.slip.id} role={ready.slip.kind === 'error' ? 'alert' : 'status'} className={`slip slip-${ready.slip.kind}`}>

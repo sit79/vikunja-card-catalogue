@@ -50,12 +50,12 @@ beforeEach(() => {
 })
 
 async function turnOver(user: User) {
-  await user.click(screen.getByRole('button', { name: 'Turn over' }))
+  await user.click(screen.getByRole('button', { name: 'Turn' }))
   await screen.findByRole('article', { name: /, back$/ })
 }
 
 describe('turning the card over', () => {
-  test('Turn over shows the back, “Card #index”, and Front turns it back again', async () => {
+  test('Turn shows the back, “Card #index”, and Front turns it back again', async () => {
     render(<App />)
     const user = await logIn()
 
@@ -90,7 +90,7 @@ describe('turning the card over', () => {
     await user.click(screen.getByRole('button', { name: 'Next card' }))
 
     expect(card()).toHaveAccessibleName('Card #2')
-    expect(screen.getByRole('button', { name: 'Turn over' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Turn' })).toBeInTheDocument()
   })
 })
 

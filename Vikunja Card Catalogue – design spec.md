@@ -39,11 +39,11 @@ Both screens stack the same regions from top to bottom; they differ in where the
 
 | Region | Desktop (fluid page, content max 1040 px) | iPhone 15 Pro home-screen app (393 × 852 pt) |
 | --- | --- | --- |
-| Header | Brass plate with the board name, “Inbox drawer · Card 1 of 3”, board toggle on the right | Brass plate with the board name, board toggle on the right |
+| Header | Brass plate with the board name, “Inbox drawer · Card 1 of 3”, board toggle on the right | None; the brass plate, the boards and Log out are in the cabinet sheet |
 | Drawers | Row of drawer fronts (64 px) with name and card count; the open drawer sits lower and lighter | Same row, 52 pt high |
 | Card tabs | Row of tabs (card number + short title) along the drawer edge that scrolls sideways | Strip that scrolls sideways |
 | Card | Stack of cards, at least 440 px high, two slightly crooked cards behind | Card fills the remaining height |
-| Navigation | Buttons: ‹ Previous, Turn over, Next › | Swipe; bottom bar ‹, Turn over, File…, › (52 pt) |
+| Navigation | Buttons: ‹ Previous, Turn, Next › | Swipe; bottom bar ‹, Turn, brass knob, File, › (52 pt); the knob opens the cabinet sheet |
 | Filing | “File this card” panel beside the card; wraps below it on narrow screens | “File” sheet that slides up from the bottom |
 | Confirmation | Paper slip at the bottom centre | Paper slip above the bottom bar |
 
@@ -78,17 +78,17 @@ Moving, retyping, priority changes and new notes show a confirmation slip for 2.
 
 | Action | Desktop | iPhone | Result |
 | --- | --- | --- | --- |
-| Switch board | Board / Dropped toggle | Same toggle | Opens the board’s first drawer |
+| Switch board | Board / Dropped toggle | Knob → board in the cabinet sheet | Opens the board’s first drawer |
 | Open a drawer | Drawer front | Drawer front | Shows that column’s first card |
 | Browse cards | Previous / Next buttons, card tabs | Swipe, ‹ › buttons, card tabs | The card on view moves out of the way of the next one, which lies behind it; wraps around at the ends |
-| Turn over | Turn over button | Same | 3D flip to the back and back again |
-| Move to another column | Drawer button in “File this card” | File… → drawer button | “Refiled to X”; next card in the drawer comes forward |
+| Turn over | Turn button | Same | 3D flip to the back and back again |
+| Move to another column | Drawer button in “File this card” | File → drawer button | “Refiled to X”; next card in the drawer comes forward |
 | Move to Dropped | Withdraw to “Dropped” | Same, in the File sheet | “Withdrawn to Dropped”; red WITHDRAWN stamp |
 | Move back from Dropped | Drawer button on the Dropped board | Same | “Restored to X” |
 | Change priority | Dropdown on the card | Same | “Priority set to X”; clip and stamp update |
 | Tick a checklist item | Checkbox or its text | Same | X typed in the box, item struck through, progress updates |
 | Add a comment | Pencil notes → field on the back | Same | Note appears on the back; the front and the card tab show the pencil asterisk |
-| Edit title and description | Retype title & description | File… → Retype card | “Retyped”; empty titles are not saved |
+| Edit title and description | Retype title & description | File → Retype card | “Retyped”; empty titles are not saved |
 
 On the iPhone the card follows your finger and tilts while dragging, and the next or previous card shows behind it. A drag over 70 pt switches cards; a shorter one springs back. Tapping the card doesn’t turn it. The drawer button for the card’s current column is shown as “X · here” and does nothing.
 
@@ -111,7 +111,7 @@ The look is an oak card cabinet: dark wood, brass labels and cream card stock wi
 | Buttons and interface | Courier Prime, bold |
 | Pencil notes | Reenie Beanie |
 
-Motion: a card moves out of the way of the one behind it in 0.34 s; cards turn with a 3D flip in 0.28 s, and the File sheet slides up in 0.28 s. All animation is off when Reduce Motion is on. Touch targets are at least 44 px.
+Motion: a card moves out of the way of the one behind it in 0.34 s; cards turn with a 3D flip in 0.28 s, and the File sheet and the cabinet sheet slide up in 0.28 s. All animation is off when Reduce Motion is on. Touch targets are at least 44 px.
 
 ## Handover to Claude Code
 

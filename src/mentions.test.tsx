@@ -36,7 +36,7 @@ test('a mention shows the user’s name in the description', async () => {
 test('and in the pencil notes on the back and the quote of a reply', async () => {
   render(<App />)
   const user = await logIn()
-  await user.click(screen.getByRole('button', { name: 'Turn over' }))
+  await user.click(screen.getByRole('button', { name: 'Turn' }))
 
   expect(await screen.findByRole('list', { name: 'Pencil notes' })).toHaveTextContent('@Bob B. has it')
   await user.click(screen.getByRole('button', { name: 'Reply' }))
