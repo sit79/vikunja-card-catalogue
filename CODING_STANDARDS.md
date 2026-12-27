@@ -9,7 +9,7 @@ For reviewing a change. These are the judgement calls that no tool makes; each h
 
 ## Motion
 
-- **Interrupted.** For anything that moves, walk through the user acting again before it has arrived: another swipe, turning the card over, the typewriter, a save that lands. What was moving is gone afterwards, and an end event counts only for the element it came from. (Cards left behind, pull request #76.)
+- **Interrupted.** For anything that moves, walk through the user acting again before it has arrived: another swipe, turning the card over, the typewriter, a save that lands. What was moving is gone afterwards, and an end event counts only for the element it came from. (Cards left behind, pull request #76.) Also: a flick that is over before React draws, a finger that comes back mid-slide, and what is under the finger disappearing. A slide is measured frame by frame in `npm run look`; a screenshot doesn't show a jump. (The pull, pull request #83.)
 
 ## Showing Vikunja's HTML
 
@@ -20,6 +20,7 @@ For reviewing a change. These are the judgement calls that no tool makes; each h
 ## Tests and the fake
 
 - **Both sides.** A test of a change checks what the user sees and what the fake holds afterwards.
+- **Red once.** Undo each fix in a scratch copy: its test or `npm run look` check goes red. One that stays green guards nothing. (The pull, pull request #83.)
 - **Checked or assumed.** Where the fake copies Vikunja's behaviour, a comment says how that is known: checked on a test card, or read in Vikunja's docs or source. An assumption is called one, in the comment and in the test's name. (Error codes, issue #7; done cards, issue #8.)
 - **Still saving.** A test that acts during a save holds the reply with `fake.delay` and lets it go with `fake.release()`; otherwise the save may already be over. (Pull request #76.)
 - **Focus after a save.** The app sets it just after the screen changes, so the test waits for it with `waitFor`. Right after a click or a key press it is there at once. (Pull request #62.)
