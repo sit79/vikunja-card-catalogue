@@ -198,6 +198,7 @@ describe('pulling the page down', () => {
     fireEvent.touchStart(card(), { touches: touch(100, 100) })
     fireEvent.touchMove(card(), { touches: touch(100, 300), cancelable: false })
     letGo(card())
+    expect(screen.queryByText('Reading the drawers…')).not.toBeInTheDocument()
     drag(card(), FAR)
     act(onItsSide)
     expect(screen.queryByText('Let go to read again')).not.toBeInTheDocument()

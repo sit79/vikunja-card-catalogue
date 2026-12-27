@@ -178,7 +178,7 @@ function withReadAgain(s: CatalogueReady, { buckets, ...read }: Read): Catalogue
   return { ...ready, drawerId: drawer.id, cardId: card?.id ?? null }
 }
 
-/** Every cabinet with its drawers, for the File panel; a cabinet whose drawers couldn't be read has none. */
+/** Every cabinet with its drawers, for the File panel; a cabinet whose drawers could never be read has none. */
 export function filingCabinets(state: CatalogueReady): CabinetWithDrawers[] {
   return state.cabinets.map((c) => ({ id: c.id, name: c.name, drawers: state.cabinetDrawers[c.id] ?? [] }))
 }
@@ -260,7 +260,7 @@ export function useCatalogue(
       const cabinet = cabinets.find((c) => c.id === cabinetId) ?? cabinets[0] ?? null
       const [buckets, drawerLists] = await Promise.all([
         cabinet ? client.bucketsWithTasks(cabinet.id, cabinet.view.id) : [],
-        // A cabinet whose drawers can't be listed is simply not offered in the File panel.
+        // A cabinet whose drawers can't be listed is simply not offered in the File panel, or keeps the ones known from before.
         Promise.all(
           cabinets.map((c) =>
             client.buckets(c.id, c.view.id).catch((error: unknown) => {
