@@ -11,6 +11,7 @@
     "lint": "oxlint --type-aware src vite.config.ts",
     "test": "vitest run",
     "test:watch": "vitest",
+    "check": "scripts/check.sh",
     "look": "node scripts/look.mjs"
   },
   "dependencies": {
