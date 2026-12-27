@@ -538,6 +538,7 @@ if (arg === '--serve-lan') {
 async function look(steps, layout) {
   const folder = await mkdtemp(join(tmpdir(), 'card-catalogue-look-'))
   const problems = []
+  const pictures = []
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
     const problem = (text) => problems.push(`${layout}: ${text}`)
@@ -564,11 +565,10 @@ async function look(steps, layout) {
     const chrome = await page.context().newCDPSession(page)
     page.on('pageerror', (error) => problem(`error in the page: ${error.message}`))
     const button = (name) => page.getByRole('button', { name, exact: true })
-    let count = 0
     const picture = async (name) => {
-      const path = join(folder, `${layout}-${++count}-${name}.png`)
-      await page.screenshot({ path })
-      console.log(path)
+      const file = `${layout}-${pictures.length + 1}-${name}`
+      await page.screenshot({ path: join(folder, `${file}.png`) })
+      pictures.push(file)
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       if (over > 0) problem(`“${name}” is ${over} px wider than the screen`)
     }
@@ -653,6 +653,7 @@ async function look(steps, layout) {
   } finally {
     await browser.close()
   }
+  console.log(`Screenshots (.png) in ${folder}:\n${pictures.join('  ')}`)
   console.log(problems.length ? `\nProblems:\n${problems.join('\n')}` : '\nNo problems found.')
   return problems.length ? 1 : 0
 }
