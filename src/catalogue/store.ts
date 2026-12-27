@@ -37,7 +37,7 @@ export interface Slip {
 }
 
 /** What the slip says when Vikunja accepts a change and when it doesn't; `changed` is what was changed, a card if left out. */
-interface Slips {
+interface SlipTexts {
   /** Left out when every accepted change brings a slip of its own. */
   confirmation?: string
   failure: string
@@ -206,7 +206,7 @@ interface Accepted {
 }
 
 let slipCount = 0
-const slip = (kind: Slip['kind'], text: string): Slip => ({ id: ++slipCount, kind, text })
+export const slip = (kind: Slip['kind'], text: string): Slip => ({ id: ++slipCount, kind, text })
 
 export function useCatalogue(
   client: VikunjaClient,
@@ -390,7 +390,7 @@ export function useCatalogue(
    * Resolves to whether Vikunja accepted all of it, and never rejects.
    */
   const change = useCallback(
-    (send: () => Promise<Accepted>, slips: Slips): Promise<boolean> => {
+    (send: () => Promise<Accepted>, slips: SlipTexts): Promise<boolean> => {
       if (state.status !== 'ready' || state.saving) return Promise.resolve(false)
       update((s) => ({ ...s, saving: true }))
       return send().then(
@@ -410,7 +410,7 @@ export function useCatalogue(
 
   /** Sends a change of the card on view, as `change` does. */
   const changeCard = useCallback(
-    (send: (card: Card) => Promise<Accepted>, slips: Slips): Promise<boolean> => {
+    (send: (card: Card) => Promise<Accepted>, slips: SlipTexts): Promise<boolean> => {
       const card = state.status === 'ready' ? onView(state).card : null
       return card ? change(() => send(card), slips) : Promise.resolve(false)
     },
@@ -421,7 +421,7 @@ export function useCatalogue(
    * Changes some of the card's fields; the card is rebuilt from the task Vikunja returns.
    */
   const saveCard = useCallback(
-    (changes: TaskChanges, slips: Slips) =>
+    (changes: TaskChanges, slips: SlipTexts) =>
       changeCard(async (card) => {
         const saved = await client.patchTask(card.id, changes)
         return { apply: (s) => (s.buckets ? withBuckets(s, withTask(s.buckets, saved)) : s) }
@@ -650,7 +650,7 @@ export function useCatalogue(
 
           // From here on the card is in Vikunja: whatever fails is named in the slip, and the rest still goes ahead.
           const problems: string[] = []
-          const attempt = async <T,>(missing: string, send: () => Promise<T>, changed?: Slips['changed']): Promise<T | null> => {
+          const attempt = async <T,>(missing: string, send: () => Promise<T>, changed?: SlipTexts['changed']): Promise<T | null> => {
             try {
               return await send()
             } catch (error) {
@@ -712,7 +712,7 @@ export function useCatalogue(
 
   /** Writes a pencil note of the card on view, then reads the card again: Vikunja moves its last change. */
   const savePencilNote = useCallback(
-    (send: (card: Card) => Promise<Comment>, slips: Slips) =>
+    (send: (card: Card) => Promise<Comment>, slips: SlipTexts) =>
       changeCard(async (card) => {
         const comment = await send(card)
         const task = await client.task(card.id).catch((error: unknown) => {

@@ -124,7 +124,14 @@ async function tour({ page, logIn, button, drawer, shot, finger, check, fake, la
   await shot('continuation-card')
   await button('Front').click()
   await file()
-  if (phone) await shot('file-sheet')
+  if (phone) {
+    await shot('file-sheet')
+    await button('Close').click()
+    for (const opens of ['File', 'Cabinets and log out']) await checkSheetSlidesUp(button(opens), check)
+    await file()
+    await button('Close').click()
+    await checkSlipOnSheet(page, button, shot, check, fake)
+  }
   await button(phone ? 'Retype card' : 'Retype title & description').click()
   await page.getByRole('textbox', { name: 'Description' }).waitFor()
   await shot('retype')
@@ -152,6 +159,52 @@ async function tour({ page, logIn, button, drawer, shot, finger, check, fake, la
   await logIn()
   await button('Try again').waitFor()
   await shot('not-loaded')
+}
+
+/** Opens a sheet and puts it away again; checks, frame by frame, that its paper comes up from below and never goes past its place. */
+async function checkSheetSlidesUp(opens, check) {
+  const tops = await opens.evaluate(async (opens) => {
+    const tops = []
+    const paperTop = () => document.querySelector('.sheet-content').getBoundingClientRect().top
+    opens.click()
+    // One frame first: the sheet is on the page only once React has drawn it.
+    await new Promise(requestAnimationFrame)
+    let done = false
+    const moving = Promise.allSettled(document.getAnimations().map((a) => a.finished)).then(() => { done = true })
+    while (!done) {
+      tops.push(paperTop())
+      await new Promise(requestAnimationFrame)
+    }
+    await moving
+    tops.push(paperTop())
+    document.querySelector('.sheet .btn-plain').click()
+    return tops
+  })
+  const place = tops.at(-1)
+  check('a sheet comes up from below', tops[0] > place + 50)
+  check('a sheet never goes past its place', tops.every((top) => top >= place - 1))
+}
+
+/** Checks that a slip lies at the top, on the File sheet opened while the change was saved, which stays open. */
+async function checkSlipOnSheet(page, button, shot, check, fake) {
+  fake.delay('PATCH', /^\/tasks\/\d+$/)
+  await page.getByRole('combobox', { name: 'Priority' }).selectOption('High')
+  await button('File').click()
+  fake.release()
+  const slip = page.getByRole('dialog').getByText('Priority set to High.')
+  await slip.waitFor()
+  await shot('slip-on-sheet')
+  const { onTop, top, sheetTop } = await slip.evaluate((slip) => {
+    const { left, top, width, height } = slip.getBoundingClientRect()
+    // Taps go through a slip, so it has to take one for a moment to be found.
+    slip.style.pointerEvents = 'auto'
+    const onTop = document.elementFromPoint(left + width / 2, top + height / 2) === slip
+    slip.style.pointerEvents = ''
+    return { onTop, top, sheetTop: document.querySelector('.sheet-content').getBoundingClientRect().top }
+  })
+  check('the slip lies on top of the sheet and its shade', onTop)
+  check('the slip is at the top of the screen', top >= 0 && top <= 12 && top < sheetTop)
+  await slip.waitFor({ state: 'detached' })
 }
 
 /** Checks that the bottom bar's labels fit and its buttons are large enough, also on the narrowest iPhone. */

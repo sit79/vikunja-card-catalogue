@@ -1,5 +1,5 @@
 import { failureReason } from '../catalogue/mapping'
-import { ERROR_MS, filingCabinets, onView, type Catalogue, type CatalogueReady } from '../catalogue/store'
+import { ERROR_MS, filingCabinets, onView, slip, type Catalogue, type CatalogueReady, type Slip } from '../catalogue/store'
 import type { Card, Drawer, PencilNote, RelatedCard } from '../catalogue/types'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { CabinetSheet } from './CabinetSheet'
@@ -12,7 +12,8 @@ import { Knob } from './Knob'
 import { NotLoaded } from './NotLoaded'
 import { RetypeCard } from './RetypeCard'
 import { Pile, usePile, type Place } from './Pile'
-import { Sheet } from './Sheet'
+import { Sheet, type SheetRef } from './Sheet'
+import { Slips } from './Slips'
 import type { Direction, Swiping } from './useCardGestures'
 import { cardOnView, useKeepFocus } from './useKeepFocus'
 import { usePhone, useReducedMotion } from './useMedia'
@@ -71,7 +72,7 @@ function Header({ state, catalogue, phone, typing, onLogout }: { state: Catalogu
 }
 
 /** The open cabinet: drawer fronts, the open drawer's card tabs, the card on view and the buttons to browse. */
-function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob }: {
+function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob, sheetRef }: {
   state: CatalogueReady
   catalogue: Catalogue
   /** The iPhone layout: a bottom bar and a File sheet instead of the panel. */
@@ -81,6 +82,8 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
   onTypewriter(inTypewriter: InTypewriter): void
   /** For the middle of the bottom bar. */
   knob: ReactNode
+  /** Told which sheet is open. */
+  sheetRef: SheetRef
 }) {
   const typing = inTypewriter !== null
   const { drawer, card, position } = onView(state)
@@ -266,7 +269,7 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
             </div>
             {!phone && <FilePanel title={card ? 'File this card' : 'File a card'}>{filingActions}</FilePanel>}
             {fileSheet.open && (
-              <Sheet name={fileSheetTitle} onClose={fileSheet.close}>
+              <Sheet name={fileSheetTitle} onClose={fileSheet.close} sheetRef={sheetRef}>
                 <h2>{fileSheetTitle}</h2>
                 {filingActions}
               </Sheet>
@@ -284,7 +287,7 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
   const ready = state.status === 'ready' ? state : null
   const [inTypewriter, setInTypewriter] = useState<InTypewriter>(null)
   // The error slip for a logout that failed. It isn't the store's, because it also shows when the catalogue couldn't be loaded.
-  const [notLoggedOut, setNotLoggedOut] = useState<{ text: string } | null>(null)
+  const [notLoggedOut, setNotLoggedOut] = useState<Slip | null>(null)
   useEffect(() => {
     if (!notLoggedOut) return
     const timer = setTimeout(() => setNotLoggedOut(null), ERROR_MS)
@@ -292,10 +295,13 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
   }, [notLoggedOut])
   const logOut = () => {
     setNotLoggedOut(null)
-    onLogout().catch((error: unknown) => setNotLoggedOut({ text: `Not logged out: ${failureReason(error)}. You are still logged in.` }))
+    onLogout().catch((error: unknown) => setNotLoggedOut(slip('error', `Not logged out: ${failureReason(error)}. You are still logged in.`)))
   }
   const phone = usePhone()
   const cabinetSheet = useSheet(phone)
+  /** The sheet that is open, for the slips to lie on. */
+  const [sheetElement, setSheetElement] = useState<HTMLDialogElement | null>(null)
+  const slips = [ready?.slip, notLoggedOut].filter((shown) => shown != null)
   const knobHadFocus = useRef(false)
   // Whether the cabinet sheet was opened from a knob that had the focus; a tap on an iPhone doesn't give it any.
   const focusBackToKnob = useRef(false)
@@ -326,7 +332,7 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
       {state.status === 'loading' && <p className="status" role="status">Opening the catalogue…</p>}
       {state.status === 'failed' && <NotLoaded onTryAgain={catalogue.tryAgain} />}
       {ready && !ready.cabinet && <p className="status">You have no cabinets yet: no Vikunja project with a kanban view.</p>}
-      {ready?.cabinet && <OpenCabinet state={ready} catalogue={catalogue} phone={phone} inTypewriter={inTypewriter} onTypewriter={setInTypewriter} knob={knob} />}
+      {ready?.cabinet && <OpenCabinet state={ready} catalogue={catalogue} phone={phone} inTypewriter={inTypewriter} onTypewriter={setInTypewriter} knob={knob} sheetRef={setSheetElement} />}
       {phone && !typing && !(ready && onView(ready).drawer) && <div className="knob-alone">{knob}</div>}
       {!phone && <VersionLine version={version} />}
       {cabinetSheet.open && (
@@ -335,17 +341,11 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
           onOpenCabinet={cabinetSheet.closing(catalogue.openCabinet)}
           onLogout={cabinetSheet.closing(logOut)}
           onClose={cabinetSheet.close}
+          sheetRef={setSheetElement}
           version={version}
         />
       )}
-      <div className="slip-holder">
-        {ready?.slip && (
-          <p key={ready.slip.id} role={ready.slip.kind === 'error' ? 'alert' : 'status'} className={`slip slip-${ready.slip.kind}`}>
-            {ready.slip.text}
-          </p>
-        )}
-        {notLoggedOut && <p role="alert" className="slip slip-error">{notLoggedOut.text}</p>}
-      </div>
+      <Slips slips={slips} sheet={sheetElement} />
     </div>
   )
 }

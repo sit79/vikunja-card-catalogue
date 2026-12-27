@@ -108,7 +108,7 @@ describe('the cabinet sheet', () => {
     expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
   })
 
-  test('Log out puts it away, so that the slip shows if Vikunja can’t end the session', async () => {
+  test('Log out puts it away, also if Vikunja can’t end the session', async () => {
     fake.fail('POST', /^\/logout$/, 'network')
     const user = await openCatalogue()
     await user.click(knob())
