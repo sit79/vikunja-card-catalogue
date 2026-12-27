@@ -10,7 +10,7 @@ export function useSheet(phone: boolean) {
     open: open && phone,
     show: () => setOpen(true),
     close,
-    /** The action, first putting the sheet away, which would hide a slip. */
+    /** The action, first putting the sheet away, so that the user sees the card. */
     closing: <Args extends unknown[]>(action: (...args: Args) => void) => (...args: Args) => {
       close()
       action(...args)

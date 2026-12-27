@@ -1,23 +1,31 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 
+/** Gets the sheet's element while it is open, and null once it is put away. */
+export type SheetRef = (sheet: HTMLDialogElement | null) => void
+
 interface Props {
   /** What a screen reader calls it. */
   name: string
   onClose(): void
+  sheetRef: SheetRef
   children: ReactNode
   /** Below Close, at the very foot. */
   foot?: ReactNode
 }
 
 /** A sheet of the iPhone layout, slid up over the card. Escape or a tap beside it puts it away, as Close does. */
-export function Sheet({ name, onClose, children, foot }: Props) {
+export function Sheet({ name, onClose, sheetRef, children, foot }: Props) {
   const sheet = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const dialog = sheet.current!
     dialog.showModal()
-    // Closed, not just taken off the page: that puts the focus back where it was.
-    return () => dialog.close()
-  }, [])
+    sheetRef(dialog)
+    return () => {
+      sheetRef(null)
+      // Closed, not just taken off the page: that puts the focus back where it was.
+      dialog.close()
+    }
+  }, [sheetRef])
 
   return (
     <dialog
@@ -28,7 +36,7 @@ export function Sheet({ name, onClose, children, foot }: Props) {
         event.preventDefault()
         onClose()
       }}
-      // The dialog has no padding of its own, so only a tap on the shade around it lands on the dialog itself.
+      // The dialog fills the screen around its paper, so a tap that lands on the dialog itself is one on the shade.
       onClick={(event) => event.target === event.currentTarget && onClose()}
     >
       <div className="sheet-content ruled">

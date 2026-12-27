@@ -45,7 +45,7 @@ Both screens stack the same regions from top to bottom; they differ in where the
 | Card | Stack of cards, at least 440 px high, two slightly crooked cards behind | Card fills the remaining height |
 | Navigation | Buttons: ‹ Previous, Turn, Next › | Swipe; bottom bar ‹, Turn, brass knob, File, › (52 pt); the knob opens the cabinet sheet |
 | Filing | “File this card” panel beside the card; wraps below it on narrow screens | “File” sheet that slides up from the bottom |
-| Confirmation | Paper slip at the bottom centre | Paper slip above the bottom bar |
+| Confirmation | Paper slip at the bottom centre | Paper slip at the top, below the status bar; on top of an open sheet |
 
 The iPhone layout reserves 59 pt at the top for the status bar and Dynamic Island and 34 pt at the bottom for the home indicator. The real app should take these from `env(safe-area-inset-*)` with `viewport-fit=cover`, and set `apple-mobile-web-app-capable`, a black-translucent status bar, a dark wood `theme-color` and an apple-touch-icon.
 

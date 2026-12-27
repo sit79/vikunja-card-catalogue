@@ -21,6 +21,9 @@ function leaving() {
 /** What the stylesheet makes an element do, e.g. "leaveLeft 0.34s …"; "none" if it stands still. */
 const animation = (element: Element) => getComputedStyle(element).animation || 'none'
 
+/** What slides up: the paper of the open sheet, not the shade around it. */
+const sheetPaper = () => button('Close').parentElement!
+
 const COMES_FORWARD = /comeForward (0)?\.34s/
 const LEAVES_LEFT = /leaveLeft (0)?\.34s/
 const LEAVES_RIGHT = /leaveRight (0)?\.34s/
@@ -423,7 +426,29 @@ describe('the other motion', () => {
     onPhone()
     const user = await openCatalogue()
     await user.click(button('File'))
-    expect(animation(screen.getByRole('dialog'))).toMatch(/sheetIn (0)?\.28s/)
+    expect(animation(sheetPaper())).toMatch(/sheetIn (0)?\.28s/)
+  })
+
+  test('a slip slides in from below on the desktop', async () => {
+    const user = await openCatalogue()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Priority' }), 'High')
+    expect(animation(await screen.findByText('Priority set to High.'))).toMatch(/slipIn (0)?\.25s/)
+  })
+
+  test('on the iPhone it slides in from above, once: not again when a sheet opens under it or is put away', async () => {
+    onPhone()
+    const user = await openCatalogue()
+    const slip = () => screen.getByText('Priority set to High.')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Priority' }), 'High')
+    await screen.findByText('Priority set to High.')
+    expect(animation(slip())).toMatch(/slipInFromAbove (0)?\.25s/)
+    animationEnds(slip())
+
+    await user.click(button('File'))
+    expect(screen.getByRole('dialog')).toContainElement(slip())
+    expect(animation(slip())).toBe('none')
+    await user.click(button('Close'))
+    expect(animation(slip())).toBe('none')
   })
 })
 
@@ -443,7 +468,7 @@ describe('with Reduce Motion on', () => {
     expect(animation(card())).toBe('none')
 
     await user.click(button('File'))
-    expect(animation(screen.getByRole('dialog'))).toBe('none')
+    expect(animation(sheetPaper())).toBe('none')
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Doing' }))
     expect(animation(await screen.findByText('Refiled to Doing.'))).toBe('none')
   })

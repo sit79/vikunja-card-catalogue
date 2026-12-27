@@ -113,5 +113,5 @@ _Avoid_: check, complete
 ## Feedback
 
 **Slip**:
-A paper slip at the bottom of the screen that says what just happened. A confirmation slip says a change was saved to Vikunja; an error slip says a change did not happen, and why.
+A paper slip that says what just happened. A confirmation slip says a change was saved to Vikunja; an error slip says a change did not happen, and why.
 _Avoid_: toast, notification

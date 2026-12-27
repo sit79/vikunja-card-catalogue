@@ -114,10 +114,10 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .priority-frame:has(:focus-visible)::before { outline: 3px solid var(--focus); }
 .priority-select:disabled { cursor: progress; opacity: 0.7; }
 
-/* The paper slip: confirmations and errors, bottom centre */
+/* The paper slip: confirmations and errors, bottom centre; on the iPhone at the top (below) */
 .slip-holder { position: fixed; left: 0; right: 0; bottom: max(24px, var(--safe-bottom)); z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 24px; pointer-events: none; }
 .slip { margin: 0; max-width: 520px; padding: 12px 18px; background: var(--card); color: var(--text); border: 1px solid #8a6d2c; border-radius: 4px; box-shadow: 0 8px 20px rgba(0,0,0,0.5); font-family: var(--typewriter); font-size: 15px; line-height: 20px; }
-.motion .slip { animation: slipIn .25s ease-out; }
+.motion .slip:not(.slip-arrived) { animation: slipIn .25s ease-out; }
 .slip-error { border: 2px solid #a3352b; color: #7a2219; }
 @keyframes slipIn { from { transform: translateY(16px); opacity: 0 } to { transform: none; opacity: 1 } }
 
@@ -328,10 +328,13 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .motion .lies-behind:not(.springing) > .card-face, .motion .coming > .card-face, .motion .leaving .card-face { transition: none; }
 
 /* The File sheet and the cabinet sheet, slid up over the card */
-.sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: calc(100dvh - var(--safe-top) - 24px); margin: 0; padding: 0; border: none; border-radius: 16px 16px 0 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: var(--card); color: var(--text); box-shadow: 0 -10px 30px rgba(0,0,0,0.5); }
-.motion .sheet { animation: sheetIn .28s cubic-bezier(.2,.8,.2,1); }
+/* The sheet fills the screen, so that the slips can lie on it at the top; only its paper slides. */
+.sheet { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: none; box-sizing: border-box; overflow: hidden; background: none; color: var(--text); }
+.sheet[open] { display: flex; flex-direction: column; justify-content: flex-end; }
 .sheet::backdrop { background: rgba(20,12,6,0.6); }
-.sheet-content { padding: 18px 18px calc(12px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 12px; font-family: var(--typewriter); font-size: 15px; line-height: 22px; }
+.sheet-content { box-sizing: border-box; max-height: calc(100% - var(--safe-top) - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px calc(12px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 12px; border-radius: 16px 16px 0 0; background-color: var(--card); box-shadow: 0 -10px 30px rgba(0,0,0,0.5); font-family: var(--typewriter); font-size: 15px; line-height: 22px; }
+.sheet-content > * { flex-shrink: 0; }
+.motion .sheet-content { animation: sheetIn .28s cubic-bezier(.2,.8,.2,1); }
 .sheet-content > h2 { margin: 0; font-size: 15px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; }
 .btn-current, .btn-current:hover { background: var(--brass); }
 .btn-plain { background: transparent; box-shadow: none; border-color: #a8977a; }
@@ -366,4 +369,6 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .sheet .name-plate { align-self: center; max-width: 100%; box-sizing: border-box; }
 .sheet .name-plate h2 { min-width: 0; font-size: 22px; line-height: 28px; overflow-wrap: anywhere; text-align: center; }
 .cabinet-choice { display: flex; flex-direction: column; gap: 8px; }
-.phone .slip-holder { bottom: calc(max(12px, var(--safe-bottom)) + 70px); }
+.phone .slip-holder { top: calc(var(--safe-top) + 4px); bottom: auto; padding: 0 16px; }
+.phone.motion .slip:not(.slip-arrived) { animation: slipInFromAbove .25s ease-out; }
+@keyframes slipInFromAbove { from { transform: translateY(-16px); opacity: 0 } to { transform: none; opacity: 1 } }
