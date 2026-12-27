@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 out=$(mktemp -d "${TMPDIR:-/tmp}/card-catalogue.XXXXXX")
 trap 'rm -rf "$out"' EXIT
 for name in test lint build; do
-  (npm run --silent "$name" >"$out/$name" 2>&1; echo $? >"$out/$name.code") &
+  (code=0; npm run --silent "$name" >"$out/$name" 2>&1 || code=$?; echo $code >"$out/$name.code") &
 done
 wait
 failed=0
