@@ -110,6 +110,10 @@ _Avoid_: edit (that is for pencil notes)
 Mark a checklist item in a card's description as done; untick takes the mark off. The catalogue's word for Vikunja's checked task item.
 _Avoid_: check, complete
 
+**Read again**:
+Ask Vikunja afresh for the cabinets, drawers, cards and the pencil notes on view, while the user stays where they are. On the iPhone, the user does it by pulling the page down.
+_Avoid_: refresh (that renews the login), reload (that starts the app afresh)
+
 ## Feedback
 
 **Slip**:
