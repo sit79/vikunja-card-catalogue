@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
 import { logIn as logInAsAda } from './test/logIn'
-import { onHomeScreen, onItsSide, onPhone, resetMedia } from './test/media'
+import { allowMotion, onHomeScreen, onItsSide, onPhone, resetMedia } from './test/media'
 
 const card = () => screen.getByRole('article')
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
@@ -204,6 +204,25 @@ describe('pulling the page down', () => {
     expect(screen.queryByText('Let go to read again')).not.toBeInTheDocument()
     letGo(card())
     expect(readings()).toBe(before)
+  })
+
+  test('with motion, the page rests a moment even if Vikunja answers at once, and the line goes away with it', async () => {
+    await openAt()
+    allowMotion()
+    fake.task(CABLES).description = '<p>Keep the USB ones.</p>'
+    pull(card())
+    await waitFor(() => expect(card()).toHaveTextContent('Keep the USB ones.'))
+    expect(page()).toHaveClass('reading-again')
+    // Another pull has to wait until it is over.
+    drag(card(), 60)
+    expect(screen.queryByText('Pull to read again')).not.toBeInTheDocument()
+    letGo(card())
+
+    await waitFor(() => expect(page()).not.toHaveClass('reading-again'))
+    const line = screen.getByText('Reading the drawers…')
+    expect(line).toHaveAttribute('aria-hidden', 'true')
+    fireEvent.transitionEnd(line)
+    expect(line).not.toBeInTheDocument()
   })
 
   test('works on an empty drawer', async () => {

@@ -309,6 +309,26 @@ async function checkPull(page, drawer, shot, check, fake) {
   await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)))
   check('then it is back in its place', await top() === place)
   check('one pull read once, and did not open the drawer under the finger', reads() === before + 1 && await page.getByText('Oil the wooden cutting boards.').first().isVisible())
+  // Vikunja answers at once here, which must not make the page jerk up.
+  await drag(200, 400, 600)
+  await page.evaluate(() => {
+    const drawers = document.querySelector('.drawers')
+    window.way = []
+    const note = (at) => {
+      window.way.push({ at, top: drawers.getBoundingClientRect().top })
+      if (window.way.length < 5 || document.querySelector('.pull-line')) requestAnimationFrame(note)
+    }
+    requestAnimationFrame(note)
+  })
+  await touch('touchEnd')
+  await line.waitFor({ state: 'detached' })
+  const way = await page.evaluate(() => window.way)
+  // Over 50 ms at a time, as single frames come unevenly.
+  const speeds = way.flatMap((from) => { const to = way.find((w) => w.at >= from.at + 50); return to ? [(from.top - to.top) / (to.at - from.at)] : [] })
+  check(`after a pull the page slides back calmly (not: ${Math.max(...speeds).toFixed(2)} px/ms)`, Math.max(...speeds) < 0.7)
+  const resting = way.filter((w) => Math.abs(w.top - place - 56) < 1)
+  check('and rests on the way while the line can be read', resting.length > 0 && resting.at(-1).at - resting[0].at > 200)
+  check('it never goes further up before it has rested', way.filter((w) => w.at < resting.at(-1)?.at).every((w) => w.top > place + 55))
   await page.evaluate(() => { window.matchMedia = window.askedBrowser })
   await chrome.detach()
   await drawer('Open')

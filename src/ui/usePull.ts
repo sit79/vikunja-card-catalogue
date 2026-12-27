@@ -51,7 +51,6 @@ export function usePull(page: RefObject<HTMLElement | null>, enabled: boolean, o
       listenOn(null)
       finger = null
       farEnough = false
-      element.style.removeProperty('--pulled')
       setPulled(null)
     }
 
@@ -121,5 +120,10 @@ export function usePull(page: RefObject<HTMLElement | null>, enabled: boolean, o
   }, [page])
 
   // Turned on its side in the middle of a pull, the iPhone has none any more.
-  return enabled ? pulled : null
+  const now = enabled ? pulled : null
+  // Together with the class that goes: any sooner, and the page would jump up before it starts to slide.
+  useLayoutEffect(() => {
+    if (now === null) page.current?.style.removeProperty('--pulled')
+  }, [now, page])
+  return now
 }

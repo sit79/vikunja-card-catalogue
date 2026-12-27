@@ -353,9 +353,11 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 /* Pulled down to read again: everything on the page but the slips and sheets follows the finger by --pulled, and the bare wood above
    holds a typed line. The page itself stays put, because what is fixed inside something moved would move along. */
 .pull-line { position: absolute; top: calc(var(--safe-top) + 4px); left: 0; right: 0; height: var(--pulled); margin: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; font-family: var(--typewriter); font-size: 15px; line-height: 22px; color: #e6d9ba; }
+.phone { --pulled: 0px; }
 .phone.reading-again { --pulled: 56px; }
 .phone:is(.pulled, .reading-again) > :not(.pull-line, .slip-holder, .sheet) { transform: translateY(var(--pulled)); }
-.phone.motion:not(.pulled) > :not(.pull-line, .slip-holder, .sheet) { transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
+.phone.motion:not(.pulled) > :not(.pull-line, .slip-holder, .sheet) { transition: transform 380ms cubic-bezier(.4,0,.2,1); }
+.phone.motion:not(.pulled) > .pull-line { transition: height 380ms cubic-bezier(.4,0,.2,1); }
 /* The iPhone has no header: the cabinet's name, the drawer and the card are only read out. */
 .only-read-out { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .phone .drw-label { padding: 1px 6px; font-size: 13px; line-height: 17px; }
