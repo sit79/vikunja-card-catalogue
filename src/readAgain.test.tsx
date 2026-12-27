@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
 import { logIn as logInAsAda } from './test/logIn'
@@ -221,8 +221,39 @@ describe('pulling the page down', () => {
     await waitFor(() => expect(page()).not.toHaveClass('reading-again'))
     const line = screen.getByText('Reading the drawers…')
     expect(line).toHaveAttribute('aria-hidden', 'true')
-    fireEvent.transitionEnd(line)
-    expect(line).not.toBeInTheDocument()
+    await waitFor(() => expect(line).not.toBeInTheDocument())
+  })
+
+  test('a flick that is over before the page is drawn again leaves nothing behind', async () => {
+    await openAt()
+    allowMotion()
+    const before = readings()
+    const on = card()
+    const send = (type: string, touches: object[]) => on.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches }))
+    // Not with fireEvent, which draws the page after each.
+    await act(async () => {
+      send('touchstart', touch(100, 100))
+      send('touchmove', touch(100, 100 + FAR))
+      send('touchend', [])
+    })
+    expect(page().style.getPropertyValue('--pulled')).toBe('')
+    await waitFor(() => expect(readings()).toBe(before + 1))
+    await waitFor(() => expect(document.querySelector('.pull-line')).not.toBeInTheDocument())
+  })
+
+  test('a new pull takes the page up where it is sliding back', async () => {
+    await openAt()
+    allowMotion()
+    drag(card(), 60)
+    letGo(card())
+    // jsdom has no layout: the line is as high as the page is still down.
+    vi.spyOn(document.querySelector('.pull-line')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 393, 40))
+    fireEvent.touchStart(card(), { touches: touch(100, 100) })
+    fireEvent.touchMove(card(), { touches: touch(100, 111) })
+    const pulledTo = parseFloat(page().style.getPropertyValue('--pulled'))
+    expect(pulledTo).toBeGreaterThanOrEqual(40)
+    expect(pulledTo).toBeLessThan(42)
+    letGo(card())
   })
 
   test('works on an empty drawer', async () => {

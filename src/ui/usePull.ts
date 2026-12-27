@@ -7,6 +7,8 @@ const FAR_ENOUGH = 64
 /** The page resists: however long the finger's way, it never comes down further than this. */
 const FURTHEST = 200
 const resisted = (way: number) => (way * FURTHEST) / (way + FURTHEST)
+/** The other way around: how far the finger went for the page to come down this far. */
+const fingersWay = (down: number) => (down * FURTHEST) / (FURTHEST - down)
 
 /** Where a finger never pulls: the bottom bar, and the knob on its own. */
 const NOT_HERE = '.bottom-bar, .knob-alone'
@@ -36,6 +38,8 @@ function isScrolledDown(from: Element, page: Element) {
  */
 export function usePull(page: RefObject<HTMLElement | null>, enabled: boolean, onPull: () => void): Pulled {
   const [pulled, setPulled] = useState<Pulled>(null)
+  // Goes up when a pull is over, as a quick flick can be before `pulled` was ever drawn.
+  const [over, setOver] = useState(0)
   const latest = useRef({ enabled, onPull })
   useLayoutEffect(() => {
     latest.current = { enabled, onPull }
@@ -52,6 +56,7 @@ export function usePull(page: RefObject<HTMLElement | null>, enabled: boolean, o
       finger = null
       farEnough = false
       setPulled(null)
+      if (element.style.getPropertyValue('--pulled')) setOver((n) => n + 1)
     }
 
     /** The browser tells only the element the finger went down on, even once that is gone from the page, as "Reading the pencil notes…" may be. */
@@ -91,8 +96,11 @@ export function usePull(page: RefObject<HTMLElement | null>, enabled: boolean, o
         // The browser is scrolling already: then it is no pull, or the page would do both.
         if (!event.cancelable) return letBack()
         finger!.pulling = true
+        // A page that is still sliding back is taken up where it is; the line above it is as high as it is down.
+        const alreadyDown = element.querySelector('.pull-line')?.getBoundingClientRect().height ?? 0
+        finger!.y -= fingersWay(alreadyDown)
       } else if (event.cancelable) event.preventDefault()
-      const way = resisted(Math.max(dy - SLOP, 0))
+      const way = resisted(Math.max(event.touches[0].clientY - finger!.y - SLOP, 0))
       farEnough = way >= FAR_ENOUGH
       // Set straight on the page: drawing everything again for every move would lag behind the finger.
       element.style.setProperty('--pulled', `${way}px`)
@@ -124,6 +132,6 @@ export function usePull(page: RefObject<HTMLElement | null>, enabled: boolean, o
   // Together with the class that goes: any sooner, and the page would jump up before it starts to slide.
   useLayoutEffect(() => {
     if (now === null) page.current?.style.removeProperty('--pulled')
-  }, [now, page])
+  }, [now, over, page])
   return now
 }
