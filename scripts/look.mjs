@@ -328,9 +328,23 @@ async function checkPull({ page, drawer, shot, touch, slide, homeScreen, check, 
   await page.getByRole('list', { name: 'Pencil notes' }).waitFor()
 }
 
-/** Checks how far above the edge the bottom bar ends, with the strips an iPhone keeps for its status bar and home indicator. */
-async function checkBarReachesDown({ page, safeAreas, check }) {
+/**
+ * Checks how far above the edge the bottom bar ends, with the strips an iPhone keeps for its status bar and home indicator, and that
+ * only then the arrows' lower outer corners follow the screen's.
+ */
+async function checkBarReachesDown({ page, shot, safeAreas, check }) {
+  // Each button's corners, clockwise from the upper left.
+  const corners = () => page.locator('.bottom-bar .btn').evaluateAll((buttons) => buttons.map((b) => {
+    const { borderTopLeftRadius, borderTopRightRadius, borderBottomRightRadius, borderBottomLeftRadius } = getComputedStyle(b)
+    return [borderTopLeftRadius, borderTopRightRadius, borderBottomRightRadius, borderBottomLeftRadius].map(parseFloat).join(' ')
+  }).join(', '))
+  const usual = '6 6 6 6'
+  const without = await corners()
+  check(`without a home indicator all corners in the bottom bar are the usual ones (not: ${without})`, without === [usual, usual, usual, usual].join(', '))
   await safeAreas({ top: 59, bottom: 34 })
+  await shot('bar-above-home-indicator')
+  const withStrip = await corners()
+  check(`above the home indicator the arrows' lower outer corners follow the screen's (not: ${withStrip})`, withStrip === ['6 6 6 38', usual, usual, '6 6 38 6'].join(', '))
   const { below, above } = await page.evaluate(() => ({
     below: window.innerHeight - document.querySelector('.bottom-bar').getBoundingClientRect().bottom,
     above: document.querySelector('.drawers').getBoundingClientRect().top,
