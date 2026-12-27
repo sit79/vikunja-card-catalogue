@@ -16,6 +16,7 @@ import { Sheet } from './Sheet'
 import type { Direction, Swiping } from './useCardGestures'
 import { cardOnView, useKeepFocus } from './useKeepFocus'
 import { usePhone, useReducedMotion } from './useMedia'
+import { useSheet } from './useSheet'
 import { VersionLine } from './VersionLine'
 
 /** What is in the typewriter: the card on view (the Retype view), a new card, one of the card's pencil notes, or nothing. */
@@ -149,27 +150,20 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
       catalogue.goTo(uncovered.card.id)
     },
   }
-  const [sheetOpen, setSheetOpen] = useState(false)
-  // Turned on its side, a phone has no File sheet; it doesn't come back by itself either.
-  if (sheetOpen && !phone) setSheetOpen(false)
+  const fileSheet = useSheet(phone)
   if (!state.drawers) return <p className="status" role="status">Opening the cabinet…</p>
 
-  /** The filing action, also putting the File sheet away if it is open. */
-  const closingSheet = <Args extends unknown[]>(action: (...args: Args) => void) => (...args: Args) => {
-    setSheetOpen(false)
-    action(...args)
-  }
   const waiting = state.saving || typing
   const fileSheetTitle = card ? `File card #${card.number}` : 'File a card'
-  const typeNew = closingSheet(() => putInTypewriter('new card'))
+  const typeNew = fileSheet.closing(() => putInTypewriter('new card'))
   const filingActions = card && drawer && state.cabinet ? (
     <FilingActions
       cabinets={filingCabinets(state)}
       where={{ cabinetId: state.cabinet.id, drawerId: drawer.id }}
       withdrawalCabinetId={state.withdrawalCabinetId}
-      onRefile={closingSheet(catalogue.refile)}
-      onWithdraw={closingSheet(catalogue.withdraw)}
-      onRetype={closingSheet(() => putInTypewriter('card'))}
+      onRefile={fileSheet.closing(catalogue.refile)}
+      onWithdraw={fileSheet.closing(catalogue.withdraw)}
+      onRetype={fileSheet.closing(() => putInTypewriter('card'))}
       retypeLabel={phone ? 'Retype card' : 'Retype title & description'}
       onTypeNew={typeNew}
       disabled={waiting}
@@ -265,14 +259,14 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
                   <button type="button" className="btn" aria-label="Previous card" disabled={!card} onClick={previous}>{phone ? '‹' : '‹ Previous'}</button>
                   <button type="button" className="btn" disabled={!card} onClick={turn}>{turned ? 'Front' : 'Turn'}</button>
                   {phone && knob}
-                  {phone && <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>File</button>}
+                  {phone && <button type="button" className="btn" aria-haspopup="dialog" onClick={fileSheet.show}>File</button>}
                   <button type="button" className="btn" aria-label="Next card" disabled={!card} onClick={catalogue.next}>{phone ? '›' : 'Next ›'}</button>
                 </div>
               )}
             </div>
             {!phone && <FilePanel title={card ? 'File this card' : 'File a card'}>{filingActions}</FilePanel>}
-            {phone && sheetOpen && (
-              <Sheet name={fileSheetTitle} onClose={() => setSheetOpen(false)}>
+            {fileSheet.open && (
+              <Sheet name={fileSheetTitle} onClose={fileSheet.close}>
                 <h2>{fileSheetTitle}</h2>
                 {filingActions}
               </Sheet>
@@ -301,14 +295,24 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
     onLogout().catch((error: unknown) => setNotLoggedOut({ text: `Not logged out: ${failureReason(error)}. You are still logged in.` }))
   }
   const phone = usePhone()
-  const [cabinetSheetOpen, setCabinetSheetOpen] = useState(false)
-  // As with the File sheet: the desktop layout has none, and it doesn't come back by itself.
-  if (cabinetSheetOpen && !phone) setCabinetSheetOpen(false)
+  const cabinetSheet = useSheet(phone)
   const knobHadFocus = useRef(false)
-  const knob = <Knob onOpen={() => setCabinetSheetOpen(true)} hadFocus={knobHadFocus} />
+  // Whether the cabinet sheet was opened from a knob that had the focus; a tap on an iPhone doesn't give it any.
+  const focusBackToKnob = useRef(false)
+  const openCabinetSheet = (knobFocused: boolean) => {
+    focusBackToKnob.current = knobFocused
+    cabinetSheet.show()
+  }
+  const knob = <Knob onOpen={openCabinetSheet} hadFocus={knobHadFocus} />
   const reducedMotion = useReducedMotion()
   const page = useRef<HTMLDivElement>(null)
   useKeepFocus(page, ready?.saving ?? false)
+  // The browser gives the focus back to the knob that opened the sheet, but by then another may have taken its place.
+  useEffect(() => {
+    if (cabinetSheet.open || !focusBackToKnob.current) return
+    focusBackToKnob.current = false
+    if (document.activeElement === document.body) page.current?.querySelector<HTMLElement>('.knob')?.focus({ preventScroll: true })
+  }, [cabinetSheet.open])
   const typing = inTypewriter !== null
   // When the typewriter is put away, what had the focus is gone: it goes to the card that lies there instead.
   const wasTyping = useRef(false)
@@ -325,19 +329,12 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
       {ready?.cabinet && <OpenCabinet state={ready} catalogue={catalogue} phone={phone} inTypewriter={inTypewriter} onTypewriter={setInTypewriter} knob={knob} />}
       {phone && !typing && !(ready && onView(ready).drawer) && <div className="knob-alone">{knob}</div>}
       {!phone && <VersionLine version={version} />}
-      {phone && cabinetSheetOpen && (
+      {cabinetSheet.open && (
         <CabinetSheet
           state={ready}
-          onOpenCabinet={(id) => {
-            setCabinetSheetOpen(false)
-            catalogue.openCabinet(id)
-          }}
-          onLogout={() => {
-            // First, or it would hide the slip that says the user is still logged in.
-            setCabinetSheetOpen(false)
-            logOut()
-          }}
-          onClose={() => setCabinetSheetOpen(false)}
+          onOpenCabinet={cabinetSheet.closing(catalogue.openCabinet)}
+          onLogout={cabinetSheet.closing(logOut)}
+          onClose={cabinetSheet.close}
           version={version}
         />
       )}

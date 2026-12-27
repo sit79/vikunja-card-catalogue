@@ -229,3 +229,19 @@ test('the focus goes back to the knob, also when another cabinet was opened with
   await screen.findByText('Learn to juggle.')
   expect(knob()).toHaveFocus()
 })
+
+test('the focus goes back to the knob when the catalogue opened behind its sheet', async () => {
+  fake.delay('GET', /^\/projects$/)
+  render(<App />)
+  const user = await logIn()
+  await waitFor(() => expect(knob()).toBeInTheDocument())
+  knob().focus()
+  await user.keyboard('{Enter}')
+  act(() => sheet().getByRole('button', { name: 'Close' }).focus())
+  fake.release()
+  await screen.findByRole('article')
+  await user.keyboard('{Enter}')
+
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(knob()).toHaveFocus()
+})

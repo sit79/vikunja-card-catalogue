@@ -8,7 +8,7 @@ export const KNOB_NAME = 'Cabinets and log out'
  * bottom bar or, without one, by itself; `hadFocus` is shared by the two, so that the focus stays on
  * the knob when one takes the place of the other, as when another cabinet is opened.
  */
-export function Knob({ onOpen, hadFocus }: { onOpen(): void; hadFocus: RefObject<boolean> }) {
+export function Knob({ onOpen, hadFocus }: { onOpen(focused: boolean): void; hadFocus: RefObject<boolean> }) {
   const button = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
     const knob = button.current!
@@ -18,5 +18,5 @@ export function Knob({ onOpen, hadFocus }: { onOpen(): void; hadFocus: RefObject
       hadFocus.current = document.activeElement === knob
     }
   }, [hadFocus])
-  return <button ref={button} type="button" className="knob" aria-label={KNOB_NAME} aria-haspopup="dialog" onClick={onOpen} />
+  return <button ref={button} type="button" className="knob" aria-label={KNOB_NAME} aria-haspopup="dialog" onClick={() => onOpen(document.activeElement === button.current)} />
 }
