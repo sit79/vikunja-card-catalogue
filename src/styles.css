@@ -378,7 +378,8 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .bottom-bar .btn { min-height: 52px; padding: 0 2px; }
 .bottom-bar .btn:first-child, .bottom-bar .btn:last-child { padding: 0; font-size: 22px; }
 /* The arrows' lower outer corners follow the screen's round ones: 55px on the iPhone this was made for, less the page's edge. A web app
-   can't ask for that radius. Without a strip for the home indicator the corners are the usual ones, as there is nothing to follow. */
+   can't ask for that radius. Any strip for the home indicator gives the whole 38px (hence the * 100); without one the bar isn't
+   next to round screen corners, and the arrows keep the 6px of every .btn. */
 .bottom-bar { --outer-corner: clamp(6px, calc(var(--safe-bottom) * 100), 38px); }
 .bottom-bar .btn:first-child { border-bottom-left-radius: var(--outer-corner); }
 .bottom-bar .btn:last-child { border-bottom-right-radius: var(--outer-corner); }

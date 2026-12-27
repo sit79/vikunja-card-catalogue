@@ -133,7 +133,7 @@ async function tour(steps) {
   await shot('back')
   // Here, because Front is the longest label.
   if (phone) await checkBottomBar(page, check)
-  if (phone) await checkBarReachesDown(steps)
+  if (phone) await checkBarAtScreenEdge(steps)
   if (phone) await checkPull(steps)
   await button('Next continuation card').click()
   await shot('continuation-card')
@@ -332,7 +332,7 @@ async function checkPull({ page, drawer, shot, touch, slide, homeScreen, check, 
  * Checks how far above the edge the bottom bar ends, with the strips an iPhone keeps for its status bar and home indicator, and that
  * only then the arrows' lower outer corners follow the screen's.
  */
-async function checkBarReachesDown({ page, shot, safeAreas, check }) {
+async function checkBarAtScreenEdge({ page, shot, safeAreas, check }) {
   // Each button's corners, clockwise from the upper left.
   const corners = () => page.locator('.bottom-bar .btn').evaluateAll((buttons) => buttons.map((b) => {
     const { borderTopLeftRadius, borderTopRightRadius, borderBottomRightRadius, borderBottomLeftRadius } = getComputedStyle(b)
