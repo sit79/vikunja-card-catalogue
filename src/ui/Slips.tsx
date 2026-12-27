@@ -7,16 +7,16 @@ import type { Slip } from '../catalogue/store'
  * the whole page, and a screen reader reads nothing beside it.
  */
 export function Slips({ slips, sheet }: { slips: Slip[]; sheet: HTMLDialogElement | null }) {
-  // The slip that has slid in, so that it doesn't again when a sheet opens under it or is put away.
-  const [arrived, setArrived] = useState<Slip | null>(null)
+  // The slips that have slid in, so that they don't again when a sheet opens under them or is put away.
+  const [arrived, setArrived] = useState<Slip[]>([])
   const holder = (
     <div className="slip-holder">
       {slips.map((slip) => (
         <p
           key={slip.id}
           role={slip.kind === 'error' ? 'alert' : 'status'}
-          className={`slip slip-${slip.kind}${slip === arrived ? ' slip-arrived' : ''}`}
-          onAnimationEnd={() => setArrived(slip)}
+          className={`slip slip-${slip.kind}${arrived.includes(slip) ? ' slip-arrived' : ''}`}
+          onAnimationEnd={() => setArrived((before) => [...before.filter((s) => slips.includes(s)), slip])}
         >
           {slip.text}
         </p>

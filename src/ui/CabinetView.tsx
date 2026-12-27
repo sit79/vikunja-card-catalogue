@@ -1,5 +1,5 @@
 import { failureReason } from '../catalogue/mapping'
-import { ERROR_MS, filingCabinets, onView, type Catalogue, type CatalogueReady, type Slip } from '../catalogue/store'
+import { ERROR_MS, filingCabinets, onView, slip, type Catalogue, type CatalogueReady, type Slip } from '../catalogue/store'
 import type { Card, Drawer, PencilNote, RelatedCard } from '../catalogue/types'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { CabinetSheet } from './CabinetSheet'
@@ -295,13 +295,13 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
   }, [notLoggedOut])
   const logOut = () => {
     setNotLoggedOut(null)
-    onLogout().catch((error: unknown) => setNotLoggedOut({ id: 0, kind: 'error', text: `Not logged out: ${failureReason(error)}. You are still logged in.` }))
+    onLogout().catch((error: unknown) => setNotLoggedOut(slip('error', `Not logged out: ${failureReason(error)}. You are still logged in.`)))
   }
   const phone = usePhone()
   const cabinetSheet = useSheet(phone)
   /** The sheet that is open, for the slips to lie on. */
   const [sheetElement, setSheetElement] = useState<HTMLDialogElement | null>(null)
-  const slips = [ready?.slip, notLoggedOut].filter((slip) => slip != null)
+  const slips = [ready?.slip, notLoggedOut].filter((shown) => shown != null)
   const knobHadFocus = useRef(false)
   // Whether the cabinet sheet was opened from a knob that had the focus; a tap on an iPhone doesn't give it any.
   const focusBackToKnob = useRef(false)

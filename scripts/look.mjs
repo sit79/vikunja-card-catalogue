@@ -177,6 +177,7 @@ async function checkSlipOnSheet(page, button, shot, check, fake) {
   })
   check('the slip lies on top of the sheet and its shade', onTop)
   check('the slip is at the top of the screen', top >= 0 && top <= 12 && top < sheetTop)
+  await slip.waitFor({ state: 'detached' })
 }
 
 /** Checks that the bottom bar's labels fit and its buttons are large enough, also on the narrowest iPhone. */

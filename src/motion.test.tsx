@@ -435,6 +435,22 @@ describe('the other motion', () => {
     expect(animation(await screen.findByText('Priority set to High.'))).toMatch(/slipIn (0)?\.25s/)
   })
 
+  test('two slips at once each slide in once', async () => {
+    fake.fail('PATCH', /^\/tasks\/\d+$/, 'network')
+    const user = await openCatalogue()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Priority' }), 'High')
+    const first = await screen.findByText(/^Priority not changed: /)
+    animationEnds(first)
+    fake.fail('POST', /^\/logout$/, 'network')
+    await user.click(button('Log out'))
+    const second = await screen.findByText(/^Not logged out: /)
+    expect(animation(second)).toMatch(/slipIn (0)?\.25s/)
+    animationEnds(second)
+
+    expect(animation(first)).toBe('none')
+    expect(animation(second)).toBe('none')
+  })
+
   test('on the iPhone it slides in from above, once: not again when a sheet opens under it or is put away', async () => {
     onPhone()
     const user = await openCatalogue()
