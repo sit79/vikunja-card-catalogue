@@ -192,6 +192,22 @@ describe('pulling the page down', () => {
     expect(page().style.getPropertyValue('--pulled')).toBe('')
   })
 
+  test('keeps the browser from scrolling from the first move on, and from tapping; a finger going up is left to it', async () => {
+    await openAt()
+    // `fireEvent` answers false when the app has kept the browser from acting on the event.
+    const moveTo = (y: number) => fireEvent.touchMove(card(), { touches: touch(100, y) })
+    fireEvent.touchStart(card(), { touches: touch(100, 100) })
+    expect(moveTo(103)).toBe(false)
+    expect(moveTo(150)).toBe(false)
+    expect(moveTo(160)).toBe(false)
+    expect(letGo(card())).toBe(false)
+
+    fireEvent.touchStart(card(), { touches: touch(100, 100) })
+    expect(moveTo(97)).toBe(true)
+    expect(moveTo(50)).toBe(true)
+    expect(letGo(card())).toBe(true)
+  })
+
   test('is over when the browser scrolls already, or the iPhone is turned on its side', async () => {
     await openAt()
     const before = readings()
