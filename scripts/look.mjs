@@ -4,14 +4,16 @@
  *
  *   npm run look                    the tour below
  *   npm run look -- steps.mjs       your own steps: a module whose default export replaces the tour
- *   LAYOUT=phone npm run look       only one layout (or desktop); the two can run side by side
+ *   LAYOUT=phone npm run look       only one layout (or desktop); without it the two run side by side
  *   npm run look -- --serve         only serve it, to try it by hand (log in as ada / correct horse)
  *   npm run look -- --serve-lan     the same for a phone on the same network; it serves only the built app, not the project's files
+ *   npm run look -- --serve-lan --measure   the same with a panel that shows which heights the phone reports (scripts/measure-panel.js)
  *
  * It fails on an error in the page, a call the fake forbids, a page wider than the screen, or a front
  * whose parts aren't where they belong (`checkFront`). CI runs the tour. Uses the installed Chrome.
  */
-import { mkdtemp } from 'node:fs/promises'
+import { spawn } from 'node:child_process'
+import { mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -19,13 +21,12 @@ import { getResponse } from 'msw'
 import { chromium } from 'playwright-core'
 import { build, createServer, preview } from 'vite'
 
-const ALL_LAYOUTS = {
+const LAYOUTS = {
   desktop: { viewport: { width: 1200, height: 900 } },
   phone: { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
 }
 const only = process.env.LAYOUT
-if (only && !(only in ALL_LAYOUTS)) throw new Error(`There is no layout “${only}”, only ${Object.keys(ALL_LAYOUTS).join(' and ')}.`)
-const LAYOUTS = only ? { [only]: ALL_LAYOUTS[only] } : ALL_LAYOUTS
+if (only && !(only in LAYOUTS)) throw new Error(`There is no layout “${only}”, only ${Object.keys(LAYOUTS).join(' and ')}.`)
 
 const checkItem = (text, checked = false) =>
   `<li data-checked="${checked}" data-type="taskItem"><label><input type="checkbox"${checked ? ' checked="checked"' : ''}><span></span></label><div><p>${text}</p></div></li>`
@@ -89,14 +90,22 @@ function seed(fake) {
  * - `drawer(name)`: opens a drawer
  * - `shot(name)`: saves a screenshot, once nothing moves any more
  * - `shotAt(name, ms)`: saves a screenshot of what is moving, `ms` into its animation; call it right after what sets it off
- * - `finger(type, x)`: 'down', 'move' or 'up' at `x` on the card on view, as the mouse doesn't swipe
+ * - `finger(type, x)`: 'down', 'move' or 'up' at `x` on the card on view, as the mouse doesn't swipe. An event the browser itself knows nothing of
+ * - `touch`: a real finger, where it matters whether the browser scrolls, taps or leaves it to the app: `touch.down(x, y)`, `touch.drag(x, y)`
+ *   to there in ten moves, `touch.up()`. Only in the phone layout
+ * - `slide(selector, act, until)`: where the top of that element is, frame by frame, from before `act()` until `until()` has resolved: `[{ at, top }]`,
+ *   with `at` in ms. A screenshot doesn't show a jump
+ * - `homeScreen(on)`: the page is as if opened from the home screen, or no longer
+ * - `safeAreas({ top, bottom })`: what an iPhone keeps for its status bar and home indicator; 0 until told otherwise
+ * - `gone(slip)`: lets the time pass that a slip shows, without waiting for it
  * - `check(what, holds)`: reports a problem unless `holds`
  * - `fake`: the fake Vikunja (`fake.fail(…)`, `fake.writes`, …), with the cards from `seed`
  * - `layout`: 'desktop' or 'phone'; they run once in each, every time from the start
  *
  * To show other data, change it in `fake` and call `page.reload()`: the login lasts, so don't log in again.
  */
-async function tour({ page, logIn, button, drawer, shot, finger, check, fake, layout }) {
+async function tour(steps) {
+  const { page, logIn, button, drawer, shot, finger, gone, check, fake, layout } = steps
   const phone = layout === 'phone'
   const file = async () => { if (phone) await button('File').click() }
   await drawer('Open')
@@ -118,14 +127,14 @@ async function tour({ page, logIn, button, drawer, shot, finger, check, fake, la
   await page.getByText('Priority set to Medium.').waitFor()
   await shot('slip')
   // It would lie over what comes next.
-  await page.getByText('Priority set to Medium.').waitFor({ state: 'detached' })
+  await gone(page.getByText('Priority set to Medium.'))
   await button('Turn').click()
   await page.getByRole('list', { name: 'Pencil notes' }).waitFor()
   await shot('back')
   // Here, because Front is the longest label.
   if (phone) await checkBottomBar(page, check)
-  if (phone) await checkBarReachesDown(page, check)
-  if (phone) await checkPull(page, drawer, shot, check, fake)
+  if (phone) await checkBarReachesDown(steps)
+  if (phone) await checkPull(steps)
   await button('Next continuation card').click()
   await shot('continuation-card')
   await button('Front').click()
@@ -136,12 +145,12 @@ async function tour({ page, logIn, button, drawer, shot, finger, check, fake, la
     for (const opens of ['File', 'Cabinets and log out']) await checkSheetSlidesUp(button(opens), check)
     await file()
     await button('Close').click()
-    await checkSlipOnSheet(page, button, shot, check, fake)
+    await checkSlipOnSheet(steps)
   }
   await button(phone ? 'Retype card' : 'Retype title & description').click()
   await page.getByRole('textbox', { name: 'Description' }).waitFor()
   await shot('retype')
-  await checkSlipAboveKeyboard(page, button, shot, check, phone)
+  await checkSlipAboveKeyboard(steps)
   await button('Cancel').click()
   fake.fail('PUT', /\/buckets\/\d+\/tasks$/, 412)
   await file()
@@ -193,7 +202,7 @@ async function checkSheetSlidesUp(opens, check) {
 }
 
 /** Checks that a slip lies at the top, on the File sheet opened while the change was saved, which stays open. */
-async function checkSlipOnSheet(page, button, shot, check, fake) {
+async function checkSlipOnSheet({ page, button, shot, gone, check, fake }) {
   fake.delay('PATCH', /^\/tasks\/\d+$/)
   await page.getByRole('combobox', { name: 'Priority' }).selectOption('High')
   await button('File').click()
@@ -211,14 +220,15 @@ async function checkSlipOnSheet(page, button, shot, check, fake) {
   })
   check('the slip lies on top of the sheet and its shade', onTop)
   check('the slip is at the top of the screen', top >= 0 && top <= 12 && top < sheetTop)
-  await slip.waitFor({ state: 'detached' })
+  await gone(slip)
 }
 
 /**
  * Checks that an error slip lies in the part of the screen that the on-screen keyboard leaves. Chrome has no such keyboard here, so
  * the page is told what an iPhone would report: the page pushed up by 260 px, 300 px of it left to see. Only a real iPhone shows whether it does.
  */
-async function checkSlipAboveKeyboard(page, button, shot, check, phone) {
+async function checkSlipAboveKeyboard({ page, button, shot, gone, check, layout }) {
+  const phone = layout === 'phone'
   const [visibleTop, visibleBottom] = [260, 560]
   await page.evaluate(([offsetTop, height]) => {
     Object.defineProperties(window.visualViewport, { offsetTop: { value: offsetTop, configurable: true }, height: { value: height, configurable: true } })
@@ -240,7 +250,7 @@ async function checkSlipAboveKeyboard(page, button, shot, check, phone) {
   const back = await slip.evaluate((slip) => { const { top, bottom } = slip.getBoundingClientRect(); return { top, fromBottom: window.innerHeight - bottom } })
   check('the slip is back at its usual place once the keyboard is put away', phone ? back.top >= 0 && back.top <= 12 : back.fromBottom === 24)
   // It would lie over what comes next.
-  await slip.waitFor({ state: 'detached' })
+  await gone(slip)
 }
 
 /** Checks that the bottom bar's labels fit and its buttons are large enough, also on the narrowest iPhone. */
@@ -260,18 +270,8 @@ async function checkBottomBar(page, check) {
  * Pulls the page down to read again, as in the home-screen app, with touches that the browser itself handles: only so does it show
  * whether it scrolls, swipes or taps instead. Starts and ends on the back of the first card.
  */
-async function checkPull(page, drawer, shot, check, fake) {
-  const chrome = await page.context().newCDPSession(page)
-  // Chrome can't be told here to act as if opened from the home screen, so the page is; it asks again whenever it is drawn, as for the drawer below.
-  await page.evaluate(() => {
-    window.askedBrowser = window.matchMedia
-    window.matchMedia = (query) => (query === '(display-mode: standalone)' ? Object.assign(new EventTarget(), { matches: true }) : window.askedBrowser(query))
-  })
-  const touch = (type, x, y) => chrome.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
-  const drag = async (x, from, to) => {
-    await touch('touchStart', x, from)
-    for (let part = 1; part <= 10; part++) await touch('touchMove', x, from + ((to - from) * part) / 10)
-  }
+async function checkPull({ page, drawer, shot, touch, slide, homeScreen, check, fake }) {
+  await homeScreen(true)
   const line = page.locator('.pull-line')
   const top = () => page.locator('.drawers').evaluate((drawers) => drawers.getBoundingClientRect().top)
   const reads = () => fake.requests.filter((r) => r.path.endsWith('/projects')).length
@@ -282,23 +282,26 @@ async function checkPull(page, drawer, shot, check, fake) {
   const text = page.locator('.on-view .card-text')
   const [before, place] = [reads(), await top()]
   await text.evaluate((text) => { text.scrollTop = 200 })
-  await drag(200, 400, 500)
+  await touch.down(200, 400)
+  await touch.drag(200, 500)
   check('a finger on a text that is scrolled down scrolls it, and pulls nothing', await line.count() === 0 && await text.evaluate((text) => text.scrollTop) < 200)
-  await touch('touchEnd')
+  await touch.up()
   await text.evaluate((text) => { text.scrollTop = 0 })
 
-  await drag(200, 400, 450)
+  await touch.down(200, 400)
+  await touch.drag(200, 450)
   await shot('pull')
-  await touch('touchEnd')
+  await touch.up()
   await line.waitFor({ state: 'detached' })
   fake.delay('GET', /^\/projects$/)
   const [x, y] = await middle(page.getByRole('navigation', { name: 'Drawers' }).getByRole('button', { name: /^Doing/ }))
-  await drag(x, y, y + 250)
+  await touch.down(x, y)
+  await touch.drag(x, y + 250)
   await page.getByText('Let go to read again').waitFor()
   await shot('pull-far-enough')
   check('the page follows the finger, but not all the way', await top() > place + 64 && await top() < place + 200)
   check('the page itself stays put, so that nothing scrolls', await page.evaluate(() => scrollY === 0 && document.documentElement.scrollHeight === innerHeight))
-  await touch('touchEnd')
+  await touch.up()
   await page.getByText('Reading the drawers…').waitFor()
   await shot('reading-again')
   check('the page stays down a little until it is read', Math.abs(await top() - place - 56) < 1)
@@ -310,45 +313,32 @@ async function checkPull(page, drawer, shot, check, fake) {
   check('then it is back in its place', await top() === place)
   check('one pull read once, and did not open the drawer under the finger', reads() === before + 1 && await page.getByText('Oil the wooden cutting boards.').first().isVisible())
   // Vikunja answers at once here, which must not make the page jerk up.
-  await drag(200, 400, 600)
-  await page.evaluate(() => {
-    const drawers = document.querySelector('.drawers')
-    window.way = []
-    const note = (at) => {
-      window.way.push({ at, top: drawers.getBoundingClientRect().top })
-      if (window.way.length < 5 || document.querySelector('.pull-line')) requestAnimationFrame(note)
-    }
-    requestAnimationFrame(note)
-  })
-  await touch('touchEnd')
-  await line.waitFor({ state: 'detached' })
-  const way = await page.evaluate(() => window.way)
+  await touch.down(200, 400)
+  await touch.drag(200, 600)
+  const way = await slide('.drawers', () => touch.up(), () => line.waitFor({ state: 'detached' }))
   // Over 50 ms at a time, as single frames come unevenly.
   const speeds = way.flatMap((from) => { const to = way.find((w) => w.at >= from.at + 50); return to ? [(from.top - to.top) / (to.at - from.at)] : [] })
   check(`after a pull the page slides back calmly (not: ${Math.max(...speeds).toFixed(2)} px/ms)`, Math.max(...speeds) < 0.7)
   const resting = way.filter((w) => Math.abs(w.top - place - 56) < 1)
   check('and rests on the way while the line can be read', resting.length > 0 && resting.at(-1).at - resting[0].at > 200)
   check('it never goes further up before it has rested', way.filter((w) => w.at < resting.at(-1)?.at).every((w) => w.top > place + 55))
-  await page.evaluate(() => { window.matchMedia = window.askedBrowser })
-  await chrome.detach()
+  await homeScreen(false)
   await drawer('Open')
   await page.getByRole('button', { name: 'Turn', exact: true }).click()
   await page.getByRole('list', { name: 'Pencil notes' }).waitFor()
 }
 
 /** Checks how far above the edge the bottom bar ends, with the strips an iPhone keeps for its status bar and home indicator. */
-async function checkBarReachesDown(page, check) {
-  const chrome = await page.context().newCDPSession(page)
-  await chrome.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } })
+async function checkBarReachesDown({ page, safeAreas, check }) {
+  await safeAreas({ top: 59, bottom: 34 })
   const { below, above } = await page.evaluate(() => ({
     below: window.innerHeight - document.querySelector('.bottom-bar').getBoundingClientRect().bottom,
     above: document.querySelector('.drawers').getBoundingClientRect().top,
   }))
   check('the page keeps clear of the status bar, so that the next check sees the strips', above >= 59)
   check(`the bottom bar ends 18 px above the edge (not: ${below})`, below === 18)
-  await chrome.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0 } })
+  await safeAreas({ top: 0, bottom: 0 })
   check('the strips are gone again', await page.locator('.drawers').evaluate((drawers) => drawers.getBoundingClientRect().top) === 4)
-  await chrome.detach()
 }
 
 /** Where the parts of the front on view are. Tests run without a layout, so only a browser can tell. */
@@ -432,7 +422,10 @@ async function checkFront(page, check) {
 }
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const arg = process.argv[2]
+const args = process.argv.slice(2)
+const arg = args[0]
+const measure = args.includes('--measure')
+if (measure && arg !== '--serve-lan') throw new Error('--measure needs --serve-lan: the panel is for a real phone.')
 // Otherwise the dev server would pass calls on to a real Vikunja.
 delete process.env.VIKUNJA_URL
 
@@ -468,84 +461,161 @@ async function answer(req, res) {
   res.end(response ? Buffer.from(await response.arrayBuffer()) : undefined)
 }
 
-const server = await createServer({ root, plugins: [fakeVikunja], logLevel: 'error', server: { host: '127.0.0.1', port: 5199 } })
+// Each layout in a process of its own, with a server and a fake of its own.
+if (!only && !arg?.startsWith('--serve')) {
+  const runs = await Promise.all(Object.keys(LAYOUTS).map((layout) => new Promise((resolve) => {
+    const run = spawn(process.execPath, [fileURLToPath(import.meta.url), ...args], { env: { ...process.env, LAYOUT: layout } })
+    let output = ''
+    for (const stream of [run.stdout, run.stderr]) stream.on('data', (text) => { output += text })
+    run.on('close', (code) => resolve({ output, code }))
+  })))
+  for (const { output } of runs) console.log(output.trimEnd())
+  process.exit(runs.every(({ code }) => code === 0) ? 0 : 1)
+}
+
+/** Puts the panel into the page, for `--measure`. */
+const measurePanel = {
+  name: 'measure-panel',
+  transformIndexHtml: async () => [{ tag: 'script', children: await readFile(join(root, 'scripts/measure-panel.js'), 'utf8'), injectTo: 'body' }],
+}
+
+// Two at once mustn't write into the same cache.
+const cacheDir = join(root, 'node_modules/.vite', `look-${only ?? 'serve'}`)
+const server = await createServer({ root, cacheDir, plugins: [fakeVikunja], logLevel: 'error', server: { host: '127.0.0.1', port: 5199 } })
 fake = (await server.ssrLoadModule('/src/test/fakeVikunja.ts')).fake
 config = seed(fake)
-await server.listen()
-const address = server.resolvedUrls.local[0]
+// Not for the phone: it gets the built app, and this one could take its port.
+if (arg !== '--serve-lan') await server.listen()
+const address = server.resolvedUrls?.local[0]
 
 if (arg === '--serve-lan') {
   const outDir = await mkdtemp(join(tmpdir(), 'card-catalogue-built-'))
-  await build({ root, logLevel: 'error', build: { outDir, emptyOutDir: true } })
+  await build({ root, plugins: measure ? [measurePanel] : [], logLevel: 'error', build: { outDir, emptyOutDir: true } })
   const built = await preview({ root, plugins: [fakeVikunja], logLevel: 'error', build: { outDir }, preview: { host: true, port: 5200, strictPort: true } })
   console.log(`${built.resolvedUrls.network.join('  ')}  (ada / correct horse; Ctrl+C stops it)`)
 } else if (arg === '--serve') {
   console.log(`${address}  (ada / correct horse; Ctrl+C stops it)`)
 } else {
-  process.exitCode = await look(arg ? (await import(pathToFileURL(resolve(arg)))).default : tour)
+  process.exitCode = await look(arg ? (await import(pathToFileURL(resolve(arg)))).default : tour, only)
   await server.close()
 }
 
-/** Runs the steps in both layouts; resolves to the exit code. */
-async function look(steps) {
+/** Runs the steps in the layout asked for; resolves to the exit code. */
+async function look(steps, layout) {
   const folder = await mkdtemp(join(tmpdir(), 'card-catalogue-look-'))
   const problems = []
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
-    for (const [layout, device] of Object.entries(LAYOUTS)) {
-      const problem = (text) => problems.push(`${layout}: ${text}`)
-      config = seed(fake)
-      const page = await (await browser.newContext(device)).newPage()
-      page.setDefaultTimeout(8000)
-      page.on('pageerror', (error) => problem(`error in the page: ${error.message}`))
-      const button = (name) => page.getByRole('button', { name, exact: true })
-      let count = 0
-      const picture = async (name) => {
-        const path = join(folder, `${layout}-${++count}-${name}.png`)
-        await page.screenshot({ path })
-        console.log(path)
-        const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-        if (over > 0) problem(`“${name}” is ${over} px wider than the screen`)
+    const problem = (text) => problems.push(`${layout}: ${text}`)
+    config = seed(fake)
+    const page = await (await browser.newContext(LAYOUTS[layout])).newPage()
+    page.setDefaultTimeout(8000)
+    await page.clock.install()
+    // Chrome can't be told here to act as if opened from the home screen, so the page's own question is answered.
+    await page.addInitScript(() => {
+      const askBrowser = window.matchMedia.bind(window)
+      const lists = new Set()
+      let on = false
+      window.matchMedia = (query) => {
+        if (query !== '(display-mode: standalone)') return askBrowser(query)
+        const list = Object.defineProperty(new EventTarget(), 'matches', { get: () => on })
+        lists.add(list)
+        return list
       }
-      const shot = async (name) => {
-        await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)))
-        await picture(name)
+      window.openedFromHomeScreen = (now) => {
+        on = now
+        for (const list of lists) list.dispatchEvent(new Event('change'))
       }
-      const shotAt = async (name, ms) => {
-        const moving = await page.evaluate((ms) => {
-          window.paused = document.getAnimations()
-          for (const animation of window.paused) { animation.pause(); animation.currentTime = ms }
-          return window.paused.length
-        }, ms)
-        if (!moving) problem(`“${name}”: nothing is moving any more`)
-        await picture(name)
-        await page.evaluate(() => window.paused.forEach((animation) => animation.play()))
-      }
-      const finger = (type, clientX) => page.evaluate(([type, clientX]) => {
-        const card = document.querySelector('.card-stack > .on-view .card-face:not([inert] *)')
-        // The browser knows no such finger, so it would refuse to give it to the card.
-        card.setPointerCapture = () => {}
-        card.dispatchEvent(new PointerEvent(`pointer${type}`, { bubbles: true, pointerId: 5, pointerType: 'touch', isPrimary: true, clientX, clientY: 400 }))
-      }, [type, clientX])
-      try {
-        const logIn = async () => {
-          await page.getByLabel('Username').fill('ada')
-          await page.getByLabel('Password').fill('correct horse')
-          await button('Log in').click()
-        }
-        await page.goto(address)
-        await logIn()
-        await page.getByRole('heading', { level: 1 }).waitFor()
-        const drawer = (name) => page.getByRole('navigation', { name: 'Drawers' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
-        const check = (what, holds) => { if (!holds) problem(`not so: ${what}`) }
-        await steps({ page, logIn, button, drawer, shot, shotAt, finger, check, fake, layout })
-      } catch (error) {
-        await shot('stopped-here').catch(() => {})
-        problem(`stopped: ${error.stack.split('\n').filter((line) => !line.includes('node_modules')).join('\n')}`)
-      }
-      for (const violation of fake.takeViolations()) problem(`forbidden call: ${violation}`)
-      await page.context().close()
+    })
+    const chrome = await page.context().newCDPSession(page)
+    page.on('pageerror', (error) => problem(`error in the page: ${error.message}`))
+    const button = (name) => page.getByRole('button', { name, exact: true })
+    let count = 0
+    const picture = async (name) => {
+      const path = join(folder, `${layout}-${++count}-${name}.png`)
+      await page.screenshot({ path })
+      console.log(path)
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      if (over > 0) problem(`“${name}” is ${over} px wider than the screen`)
     }
+    const shot = async (name) => {
+      await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)))
+      await picture(name)
+    }
+    const shotAt = async (name, ms) => {
+      const moving = await page.evaluate((ms) => {
+        window.paused = document.getAnimations()
+        for (const animation of window.paused) { animation.pause(); animation.currentTime = ms }
+        return window.paused.length
+      }, ms)
+      if (!moving) problem(`“${name}”: nothing is moving any more`)
+      await picture(name)
+      await page.evaluate(() => window.paused.forEach((animation) => animation.play()))
+    }
+    const finger = (type, clientX) => page.evaluate(([type, clientX]) => {
+      const card = document.querySelector('.card-stack > .on-view .card-face:not([inert] *)')
+      // The browser knows no such finger, so it would refuse to give it to the card.
+      card.setPointerCapture = () => {}
+      card.dispatchEvent(new PointerEvent(`pointer${type}`, { bubbles: true, pointerId: 5, pointerType: 'touch', isPrimary: true, clientX, clientY: 400 }))
+    }, [type, clientX])
+    const homeScreen = async (on) => {
+      await page.evaluate((on) => window.openedFromHomeScreen(on), on)
+      // Fails if the app takes no notice, so that no check passes for want of it.
+      await page.locator(on ? '.page.home-screen' : '.page:not(.home-screen)').waitFor()
+    }
+    const safeAreas = ({ top, bottom }) => chrome.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } })
+    const send = (type, touchPoints) => chrome.send('Input.dispatchTouchEvent', { type, touchPoints })
+    let at = null
+    const touch = {
+      async down(x, y) { at = { x, y }; await send('touchStart', [at]) },
+      async drag(x, y) {
+        const from = at
+        for (let part = 1; part <= 10; part++) {
+          at = { x: from.x + ((x - from.x) * part) / 10, y: from.y + ((y - from.y) * part) / 10 }
+          await send('touchMove', [at])
+        }
+      },
+      async up() { at = null; await send('touchEnd', []) },
+    }
+    const slide = async (selector, act, until) => {
+      await page.evaluate((selector) => {
+        const element = document.querySelector(selector)
+        const way = []
+        let over = false
+        const note = () => {
+          way.push({ at: performance.now(), top: element.getBoundingClientRect().top })
+          if (!over) requestAnimationFrame(note)
+        }
+        note()
+        window.slideOver = () => { over = true; return way }
+      }, selector)
+      await act()
+      await until()
+      return page.evaluate(() => window.slideOver())
+    }
+    const gone = async (slip) => {
+      // As long as an error slip shows (`ERROR_MS` in the store).
+      await page.clock.fastForward(6000)
+      await slip.waitFor({ state: 'detached' })
+    }
+    try {
+      const logIn = async () => {
+        await page.getByLabel('Username').fill('ada')
+        await page.getByLabel('Password').fill('correct horse')
+        await button('Log in').click()
+      }
+      await page.goto(address)
+      await logIn()
+      await page.getByRole('heading', { level: 1 }).waitFor()
+      const drawer = (name) => page.getByRole('navigation', { name: 'Drawers' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
+      const check = (what, holds) => { if (!holds) problem(`not so: ${what}`) }
+      await steps({ page, logIn, button, drawer, shot, shotAt, finger, touch, slide, homeScreen, safeAreas, gone, check, fake, layout })
+    } catch (error) {
+      await shot('stopped-here').catch(() => {})
+      problem(`stopped: ${error.stack.split('\n').filter((line) => !line.includes('node_modules')).join('\n')}`)
+    }
+    for (const violation of fake.takeViolations()) problem(`forbidden call: ${violation}`)
+    await page.context().close()
   } finally {
     await browser.close()
   }
