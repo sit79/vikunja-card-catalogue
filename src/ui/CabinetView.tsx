@@ -1,13 +1,14 @@
-import { failureReason } from '../catalogue/mapping'
-import { ERROR_MS, filingCabinets, onView, slip, type Catalogue, type CatalogueReady, type Slip } from '../catalogue/store'
-import type { Card, Drawer, PencilNote, RelatedCard } from '../catalogue/types'
+import { cardCount, failureReason, foundLine } from '../catalogue/mapping'
+import { afterFinding, ERROR_MS, filingCabinets, onView, shownDrawers, slip, type Catalogue, type CatalogueReady, type Slip } from '../catalogue/store'
+import type { Card, Drawer, FindQuery, PencilNote, RelatedCard } from '../catalogue/types'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { CabinetSheet } from './CabinetSheet'
 import { CabinetSwitch } from './CabinetSwitch'
 import { CardBack, NO_DRAFT, type PencilNoteDraft } from './CardBack'
 import { CardFront, EmptyCard } from './CardFront'
 import { CardTabs } from './CardTabs'
-import { FilePanel, FilingActions, TypeNewCard } from './FilePanel'
+import { FilePanel, FilingActions, OtherCards } from './FilePanel'
+import { FindSheet } from './FindSheet'
 import { Knob } from './Knob'
 import { NotLoaded } from './NotLoaded'
 import { RetypeCard } from './RetypeCard'
@@ -20,6 +21,7 @@ import { useHomeScreen, usePhone, useReducedMotion } from './useMedia'
 import { PullLine } from './PullLine'
 import { usePull } from './usePull'
 import { useSheet } from './useSheet'
+import { useSlashKey } from './useSlashKey'
 import { useSunlight } from './useSunlight'
 import { VersionLine } from './VersionLine'
 
@@ -44,12 +46,11 @@ const nameOnDesk = ({ drawer, card }: OnDesk) => (card ? `card ${card.id}` : `dr
 /** For the cards in the pile that aren't on view, one of which may still be under a finger. */
 const NOT_SWIPING: Swiping = { onUncover() {}, onLetBack() {}, onSwipe() {} }
 
-const cardCount = (n: number) => (n === 1 ? '1 card' : `${n} cards`)
-
 /** The name plate, where you are, the cabinets and Log out; on the iPhone only the first two, and only for a screen reader. */
 function Header({ state, catalogue, phone, typing, onLogout }: { state: CatalogueReady | null; catalogue: Catalogue; phone: boolean; typing: boolean; onLogout(): void }) {
   const { drawer, position } = state ? onView(state) : { drawer: null, position: 0 }
   const n = drawer?.cards.length ?? 0
+  const none = state?.found ? 'No card found' : 'Empty drawer'
   return (
     <header className={phone ? 'only-read-out' : 'cabinet-header'}>
       <div className="cabinet-title">
@@ -60,7 +61,7 @@ function Header({ state, catalogue, phone, typing, onLogout }: { state: Catalogu
         )}
         {drawer && (
           <p className="where" data-testid="where">
-            {drawer.name} drawer · {n ? `Card ${position + 1} of ${n}` : 'Empty drawer'}
+            {drawer.name} drawer · {n ? `Card ${position + 1} of ${n}` : none}
           </p>
         )}
       </div>
@@ -121,23 +122,39 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
     pile.turning()
   }
   /** The user goes back in the drawer. A drawer's only card stays where it is, so it must not decide the side for whatever comes next. */
-  const goingBack = () => {
-    if (drawer && drawer.cards.length > 1) pile.go(-1)
-  }
   const previous = () => {
-    goingBack()
+    if (drawer && drawer.cards.length > 1) pile.go(-1)
     catalogue.previous()
   }
-  /** Whether a card is in the open drawer, before the one on view. */
-  const isFurtherLeft = (cardId: number) => drawer?.cards.slice(0, position).some((c) => c.id === cardId) ?? false
+  /** Says that the card on view leaves to the right if the one that comes is before it in the open drawer, whether or not all its cards are shown. */
+  const goingTo = (cardId: number) => {
+    const cards = state.drawers?.find((d) => d.id === drawer?.id)?.cards ?? []
+    const to = cards.findIndex((c) => c.id === cardId)
+    if (to >= 0 && to < cards.findIndex((c) => c.id === card?.id)) pile.go(-1)
+  }
   const pick = (cardId: number) => {
-    if (isFurtherLeft(cardId)) goingBack()
+    goingTo(cardId)
     catalogue.goTo(cardId)
   }
   const lookUp = (related: RelatedCard) => {
-    if (related.cabinetId === state.cabinet?.id && isFurtherLeft(related.id)) goingBack()
+    if (related.cabinetId === state.cabinet?.id) goingTo(related.id)
     setLookingUp(true)
     catalogue.lookUp(related)
+  }
+  // Counts the times cards were found or all shown again: the focus then goes to the card, as what had it may be gone.
+  const [timesFound, setTimesFound] = useState(0)
+  useEffect(() => {
+    if (timesFound) cardOnView(stack.current)?.focus({ preventScroll: true })
+  }, [timesFound])
+  const find = (query: FindQuery) => {
+    const cardId = afterFinding(state, query)?.cardId
+    if (cardId) goingTo(cardId)
+    setTimesFound((n) => n + 1)
+    catalogue.find(query)
+  }
+  const showAll = () => {
+    setTimesFound((n) => n + 1)
+    catalogue.showAll()
   }
   // Pencil notes being typed, by card: kept here so that turning the card doesn't lose one.
   const [drafts, setDrafts] = useState<Record<number, PencilNoteDraft>>({})
@@ -157,11 +174,15 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
     },
   }
   const fileSheet = useSheet(phone)
-  if (!state.drawers) return <p className="status" role="status">Opening the cabinet…</p>
-
+  const findSheet = useSheet(true)
   const waiting = state.saving || typing
+  useSlashKey(!phone && !waiting && drawer !== null, findSheet.show)
+  const drawers = shownDrawers(state)
+  if (!state.drawers || !drawers) return <p className="status" role="status">Opening the cabinet…</p>
+
   const fileSheetTitle = card ? `File card #${card.number}` : 'File a card'
   const typeNew = fileSheet.closing(() => putInTypewriter('new card'))
+  const openFindSheet = fileSheet.closing(findSheet.show)
   const filingActions = card && drawer && state.cabinet ? (
     <FilingActions
       cabinets={filingCabinets(state)}
@@ -172,13 +193,14 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
       onRetype={fileSheet.closing(() => putInTypewriter('card'))}
       retypeLabel={phone ? 'Retype card' : 'Retype title & description'}
       onTypeNew={typeNew}
+      onFind={openFindSheet}
       disabled={waiting}
     />
   ) : (
-    <TypeNewCard onTypeNew={typeNew} disabled={waiting} />
+    <OtherCards onTypeNew={typeNew} onFind={openFindSheet} disabled={waiting} />
   )
   const drawOnDesk = ({ drawer, card, turned }: OnDesk, place: Place) => {
-    if (!card) return <EmptyCard drawerName={drawer.name} />
+    if (!card) return <EmptyCard drawerName={drawer.name} filtered={state.found !== null} />
     const onView = place === 'on view'
     if (!turned) {
       return (
@@ -214,11 +236,11 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
   return (
     <>
       <nav aria-label="Drawers" className="drawers">
-        {state.drawers.map((d) => (
+        {drawers.map((d) => (
           <button
             key={d.id}
             type="button"
-            className={d.id === drawer?.id ? 'drw drw-open' : 'drw'}
+            className={['drw', d.id === drawer?.id && 'drw-open', state.found && !d.cards.length && 'drw-none-found'].filter(Boolean).join(' ')}
             aria-current={d.id === drawer?.id ? 'true' : undefined}
             disabled={typing}
             onClick={() => catalogue.openDrawer(d.id)}
@@ -228,6 +250,16 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
           </button>
         ))}
       </nav>
+      {state.found && (
+        <div className="found-line">
+          <button type="button" className="found-by" aria-haspopup="dialog" disabled={waiting} onClick={findSheet.show}>
+            {foundLine(state.found.query, drawers.reduce((n, d) => n + d.cards.length, 0))}
+          </button>
+          <button type="button" className="take-off" aria-label="Show all cards" disabled={waiting} onClick={showAll}>
+            ×
+          </button>
+        </div>
+      )}
       {drawer && (
         <>
           <CardTabs cards={drawer.cards} current={card?.id ?? null} onPick={pick} disabled={typing} />
@@ -276,6 +308,16 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
                 <h2>{fileSheetTitle}</h2>
                 {filingActions}
               </Sheet>
+            )}
+            {findSheet.open && (
+              <FindSheet
+                cards={state.drawers.flatMap((d) => d.cards)}
+                query={state.found?.query ?? null}
+                onFind={findSheet.closing(find)}
+                onShowAll={findSheet.closing(showAll)}
+                onClose={findSheet.close}
+                sheetRef={sheetRef}
+              />
             )}
           </div>
         </>

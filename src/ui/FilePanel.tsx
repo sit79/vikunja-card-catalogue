@@ -15,6 +15,8 @@ interface Props {
   retypeLabel: string
   /** Puts a blank card in the typewriter. */
   onTypeNew(): void
+  /** Opens the Find sheet. */
+  onFind(): void
   /** A change is on its way to Vikunja, or a card is in the typewriter: the buttons wait. */
   disabled: boolean
 }
@@ -32,9 +34,9 @@ export function FilePanel({ title, children }: { title: string; children: ReactN
 /**
  * What can be done with the card on view: refile to any drawer of this cabinet, then of the other
  * cabinets; withdraw to the withdrawal cabinet, or restore a withdrawn card out of it; retype the
- * card; type a new one.
+ * card; type a new one; find others.
  */
-export function FilingActions({ cabinets, where, withdrawalCabinetId, onRefile, onWithdraw, onRetype, retypeLabel, onTypeNew, disabled }: Props) {
+export function FilingActions({ cabinets, where, withdrawalCabinetId, onRefile, onWithdraw, onRetype, retypeLabel, onTypeNew, onFind, disabled }: Props) {
   const { groups, withdrawTo } = fileTargets(where, cabinets, withdrawalCabinetId)
   return (
     <>
@@ -50,17 +52,22 @@ export function FilingActions({ cabinets, where, withdrawalCabinetId, onRefile, 
       <button type="button" className="btn" disabled={disabled} onClick={onRetype}>
         {retypeLabel}
       </button>
-      <TypeNewCard onTypeNew={onTypeNew} disabled={disabled} />
+      <OtherCards onTypeNew={onTypeNew} onFind={onFind} disabled={disabled} />
     </>
   )
 }
 
-/** All an empty drawer offers instead of the filing actions: there is no card to file, only a new one to type. */
-export function TypeNewCard({ onTypeNew, disabled }: Pick<Props, 'onTypeNew' | 'disabled'>) {
+/** What doesn't concern the card on view: type a new one, find others. All that an empty drawer offers, as it has no card to file. */
+export function OtherCards({ onTypeNew, onFind, disabled }: Pick<Props, 'onTypeNew' | 'onFind' | 'disabled'>) {
   return (
-    <button type="button" className="btn" disabled={disabled} onClick={onTypeNew}>
-      Type a new card
-    </button>
+    <>
+      <button type="button" className="btn" disabled={disabled} onClick={onTypeNew}>
+        Type a new card
+      </button>
+      <button type="button" className="btn" aria-haspopup="dialog" disabled={disabled} onClick={onFind}>
+        Find a card
+      </button>
+    </>
   )
 }
 

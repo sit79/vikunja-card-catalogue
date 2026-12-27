@@ -76,13 +76,13 @@ export function CardFront({ card, loadAttachment, swiping, onLookUp, onSetPriori
   )
 }
 
-/** The card an empty drawer shows. */
-export function EmptyCard({ drawerName }: { drawerName: string }) {
+/** The card an empty drawer shows, or one without any of the found cards while only those are shown. */
+export function EmptyCard({ drawerName, filtered }: { drawerName: string; filtered: boolean }) {
   return (
     <div className="card-face ruled empty-card" tabIndex={-1}>
       <p className="empty-drawer-name">{drawerName}</p>
-      <p>This drawer is empty.</p>
-      <p className="pencil empty-note">nothing filed here yet</p>
+      <p>{filtered ? 'No card found in this drawer.' : 'This drawer is empty.'}</p>
+      {!filtered && <p className="pencil empty-note">nothing filed here yet</p>}
     </div>
   )
 }
