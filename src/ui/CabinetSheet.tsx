@@ -1,0 +1,27 @@
+import type { CatalogueReady } from '../catalogue/store'
+import { CabinetSwitch } from './CabinetSwitch'
+import { KNOB_NAME } from './Knob'
+import { Sheet } from './Sheet'
+import { VersionLine } from './VersionLine'
+
+/** The iPhone's cabinet sheet: the open cabinet's name plate, the other cabinets and Log out; only Log out while there is no catalogue. */
+export function CabinetSheet({ state, onOpenCabinet, onLogout, onClose, version }: {
+  state: CatalogueReady | null
+  onOpenCabinet(id: number): void
+  onLogout(): void
+  onClose(): void
+  version: string | null
+}) {
+  return (
+    <Sheet name={KNOB_NAME} onClose={onClose} foot={<VersionLine version={version} />}>
+      {state?.cabinet && (
+        <div className="name-plate">
+          <h2>{state.cabinet.name}</h2>
+        </div>
+      )}
+      {state && <CabinetSwitch state={state} place="sheet" onOpen={onOpenCabinet} disabled={state.saving} />}
+      {state?.cabinet && <hr className="file-panel-rule" />}
+      <button type="button" className="btn" onClick={onLogout}>Log out</button>
+    </Sheet>
+  )
+}

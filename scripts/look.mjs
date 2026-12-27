@@ -94,7 +94,7 @@ function seed(fake) {
  */
 async function tour({ page, logIn, button, drawer, shot, finger, check, fake, layout }) {
   const phone = layout === 'phone'
-  const file = async () => { if (phone) await button('File…').click() }
+  const file = async () => { if (phone) await button('File').click() }
   await drawer('Open')
   await shot('front')
   await checkFront(page, check)
@@ -115,9 +115,11 @@ async function tour({ page, logIn, button, drawer, shot, finger, check, fake, la
   await shot('slip')
   // It would lie over what comes next.
   await page.getByText('Priority set to Medium.').waitFor({ state: 'detached' })
-  await button('Turn over').click()
+  await button('Turn').click()
   await page.getByRole('list', { name: 'Pencil notes' }).waitFor()
   await shot('back')
+  // Here, because Front is the longest label.
+  if (phone) await checkBottomBar(page, check)
   await button('Next continuation card').click()
   await shot('continuation-card')
   await button('Front').click()
@@ -134,6 +136,15 @@ async function tour({ page, logIn, button, drawer, shot, finger, check, fake, la
   await shot('error-slip')
   await drawer('Doing')
   await shot('empty-drawer')
+  if (phone) {
+    await button('Cabinets and log out').click()
+    await shot('cabinet-sheet')
+    await button('Garden').click()
+    await page.getByRole('heading', { level: 1, name: 'Garden' }).waitFor()
+    await page.getByRole('navigation', { name: 'Drawers' }).getByRole('button', { name: /^Beds/ }).waitFor()
+    check('the knob keeps the focus when another cabinet is opened', await button('Cabinets and log out').evaluate((knob) => knob === document.activeElement))
+    await button('Cabinets and log out').click()
+  }
   await button('Log out').click()
   await button('Log in').waitFor()
   await shot('login-card')
@@ -141,6 +152,19 @@ async function tour({ page, logIn, button, drawer, shot, finger, check, fake, la
   await logIn()
   await button('Try again').waitFor()
   await shot('not-loaded')
+}
+
+/** Checks that the bottom bar's labels fit and its buttons are large enough, also on the narrowest iPhone. */
+async function checkBottomBar(page, check) {
+  const size = page.viewportSize()
+  for (const width of [size.width, 320]) {
+    await page.setViewportSize({ ...size, width })
+    const wrong = await page.locator('.bottom-bar button').evaluateAll((buttons) => buttons
+      .filter((b) => b.scrollWidth > b.clientWidth || b.offsetWidth < 44 || b.offsetHeight < 44)
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent))
+    check(`the bottom bar's buttons are large enough for a finger and their labels at ${width} px (not: ${wrong.join(', ')})`, wrong.length === 0)
+  }
+  await page.setViewportSize(size)
 }
 
 /** Where the parts of the front on view are. Tests run without a layout, so only a browser can tell. */

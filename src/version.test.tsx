@@ -41,7 +41,7 @@ describe('on the desktop', () => {
 describe('on the iPhone', () => {
   beforeEach(onPhone)
 
-  test('the version is on the login card and in the opened File sheet, not on the main screen', async () => {
+  test('the version is on the login card and in the opened cabinet sheet, not on the main screen or in the File sheet', async () => {
     openApp()
     expect(within(await screen.findByRole('form', { name: 'Card Catalogue' })).getByText(LINE)).toBeInTheDocument()
 
@@ -49,7 +49,10 @@ describe('on the iPhone', () => {
 
     await screen.findByRole('article')
     expect(screen.queryByText(LINE)).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'File…' }))
+    await user.click(screen.getByRole('button', { name: 'File' }))
+    expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
+    await user.click(screen.getByRole('button', { name: 'Cabinets and log out' }))
     expect(within(screen.getByRole('dialog')).getByText(LINE)).toBeInTheDocument()
   })
 })

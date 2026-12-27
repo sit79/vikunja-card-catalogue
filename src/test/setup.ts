@@ -15,12 +15,16 @@ Range.prototype.getBoundingClientRect ??= () => new DOMRect()
 document.elementFromPoint ??= () => null
 // Nor media queries.
 window.matchMedia ??= fakeMatchMedia
-// Nor modal dialogs: this opens one, but doesn't keep the rest of the page from being used.
+// Nor modal dialogs: this opens one and, once closed, puts the focus back as a browser does, but doesn't keep the rest of the page from being used.
+const focusedBefore = new WeakMap<HTMLDialogElement, Element | null>()
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
+  focusedBefore.set(this, document.activeElement)
   this.open = true
 }
 HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
   this.open = false
+  const before = focusedBefore.get(this)
+  if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true })
 }
 // Nor object URLs, which images loaded as attachments use.
 let objectUrls = 0

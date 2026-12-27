@@ -35,7 +35,7 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .status { margin: 0; padding: calc(40px + var(--safe-top)) 24px 40px; text-align: center; font-size: 15px; color: #d9cbb0; }
 .page .status { padding-top: 40px; }
 .status p { margin: 0 0 16px; }
-/* The version, like the printer's line at the foot of a form: on wood at the foot of the page, on card stock in the login card and the File sheet. */
+/* The version, like the printer's line at the foot of a form: on wood at the foot of the page, on card stock in the login card and the cabinet sheet. */
 .version { margin: 0; font-family: var(--typewriter); font-size: 12px; line-height: 22px; letter-spacing: 0.04em; text-align: center; color: #5d5850; }
 .page > .version { margin-top: auto; color: #b3a284; }
 
@@ -46,14 +46,14 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .btn-quiet { background: #2a1d14; color: #e8dcc4; border-color: var(--brass-edge); box-shadow: 0 2px 0 #1e140d; }
 .btn-quiet:hover { background: #3a2a1d; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.card, .card-face, .file-panel, .file-sheet, .tab, .seg-current { --focus: #2d4f7c; }
+.card, .card-face, .file-panel, .sheet, .tab, .seg-current { --focus: #2d4f7c; }
 /* Inside the edge where something around them would cut the ring off. */
 .seg:focus-visible, .tab:focus-visible, .card-text:focus-visible, .card-face:focus-visible { outline-offset: -5px; }
 
 /* Header and brass name plate */
 .cabinet-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
 .name-plate { background: var(--brass); border: 2px solid var(--brass-edge); border-radius: 4px; padding: 8px 12px; box-shadow: inset 0 1px 0 #ead08a, 0 3px 6px rgba(0,0,0,0.4); display: inline-flex; }
-.name-plate h1 { margin: 0; background: var(--card); padding: 6px 18px; font-family: var(--typewriter); font-weight: 400; font-size: 26px; letter-spacing: 0.14em; color: var(--text); }
+.name-plate :is(h1, h2) { margin: 0; background: var(--card); padding: 6px 18px; font-family: var(--typewriter); font-weight: 400; font-size: 26px; letter-spacing: 0.14em; color: var(--text); }
 
 /* Drawer fronts */
 .drawers { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -327,27 +327,20 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 /* The one behind follows the finger too, and goes back with the card on view; when it is on view itself it has an animation. */
 .motion .lies-behind:not(.springing) > .card-face, .motion .coming > .card-face, .motion .leaving .card-face { transition: none; }
 
-/* The File sheet, slid up over the card */
-.file-sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: calc(100dvh - var(--safe-top) - 24px); margin: 0; padding: 0; border: none; border-radius: 16px 16px 0 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: var(--card); color: var(--text); box-shadow: 0 -10px 30px rgba(0,0,0,0.5); }
-.motion .file-sheet { animation: sheetIn .28s cubic-bezier(.2,.8,.2,1); }
-.file-sheet::backdrop { background: rgba(20,12,6,0.6); }
-.file-sheet-content { padding: 18px 18px calc(12px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 12px; font-family: var(--typewriter); font-size: 15px; line-height: 22px; }
-.file-sheet h2 { margin: 0; font-size: 15px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; }
+/* The File sheet and the cabinet sheet, slid up over the card */
+.sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: calc(100dvh - var(--safe-top) - 24px); margin: 0; padding: 0; border: none; border-radius: 16px 16px 0 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: var(--card); color: var(--text); box-shadow: 0 -10px 30px rgba(0,0,0,0.5); }
+.motion .sheet { animation: sheetIn .28s cubic-bezier(.2,.8,.2,1); }
+.sheet::backdrop { background: rgba(20,12,6,0.6); }
+.sheet-content { padding: 18px 18px calc(12px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 12px; font-family: var(--typewriter); font-size: 15px; line-height: 22px; }
+.sheet-content > h2 { margin: 0; font-size: 15px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; }
+.btn-current, .btn-current:hover { background: var(--brass); }
 .btn-plain { background: transparent; box-shadow: none; border-color: #a8977a; }
 @keyframes sheetIn { from { transform: translateY(100%); } to { transform: none; } }
 
 /* The iPhone layout: the page is the screen, the card takes the room that is left, the buttons sit within thumb reach. */
 .phone { height: 100dvh; box-sizing: border-box; overflow: hidden; gap: 12px; padding: calc(var(--safe-top) + 4px) 16px max(12px, var(--safe-bottom)); }
-.phone .cabinet-header { flex-wrap: nowrap; gap: 8px; }
-.phone .cabinet-title { flex: 0 1 auto; min-width: 0; }
-.phone .name-plate { max-width: 100%; box-sizing: border-box; padding: 5px 7px; }
-.phone .name-plate h1 { min-width: 0; padding: 4px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; letter-spacing: 0.12em; }
-/* Which drawer and card this is shows in the drawer fronts and tabs; here the line is only read out. */
-.phone .where { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.phone .header-actions { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; gap: 8px; }
-.phone .cabinet-switch { min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.phone .seg { flex: 0 0 auto; padding: 0 10px; }
-.phone .header-actions > .btn { flex: 0 0 auto; padding: 0 8px; font-size: 13px; }
+/* The iPhone has no header: the cabinet's name, the drawer and the card are only read out. */
+.only-read-out { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .phone .drw-label { padding: 1px 6px; font-size: 13px; line-height: 17px; }
 .phone .drw-count { font-size: 12px; }
 .phone .tabs { flex: 0 0 auto; margin: 0 -16px; padding: 6px 16px 0; }
@@ -361,7 +354,16 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .phone .priority-select { font-size: 16px; }
 /* The card gets the focus when the typewriter is put away; under a finger that needs no ring. */
 .phone .card-face:focus-visible { outline: none; }
-.bottom-bar { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) 52px; gap: 8px; }
-.bottom-bar .btn { min-height: 52px; padding: 0 6px; }
+/* On the narrowest screens the round knob and the arrows give way, so that Front fits. */
+.bottom-bar { display: grid; grid-template-columns: minmax(44px, 52px) minmax(56px, 1fr) minmax(44px, 52px) minmax(56px, 1fr) minmax(44px, 52px); align-items: center; gap: 8px; }
+.bottom-bar .btn { min-height: 52px; padding: 0 2px; }
 .bottom-bar .btn:first-child, .bottom-bar .btn:last-child { padding: 0; font-size: 22px; }
+/* A turned brass knob on the bare wood: domed, lit from above, with its shadow below. */
+.knob { justify-self: center; box-sizing: border-box; width: 100%; max-width: 52px; aspect-ratio: 1; padding: 0; border: 1px solid var(--brass-edge); border-radius: 50%; background: radial-gradient(circle at 38% 30%, #fbeebb 0 6%, #e6c878 24%, var(--brass) 48%, #a07f38 76%, #7a5e26 100%); box-shadow: inset 0 0 0 3px rgba(90,66,20,0.25), 0 5px 8px rgba(0,0,0,0.55), 0 1px 0 #1e140d; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.knob:active { transform: translateY(1px); box-shadow: inset 0 0 0 3px rgba(90,66,20,0.25), 0 2px 3px rgba(0,0,0,0.6); }
+.knob-alone { margin-top: auto; display: flex; justify-content: center; }
+/* The cabinet sheet: the plate with the whole name, and the cabinets as large buttons. */
+.sheet .name-plate { align-self: center; max-width: 100%; box-sizing: border-box; }
+.sheet .name-plate h2 { min-width: 0; font-size: 22px; line-height: 28px; overflow-wrap: anywhere; text-align: center; }
+.cabinet-choice { display: flex; flex-direction: column; gap: 8px; }
 .phone .slip-holder { bottom: calc(max(12px, var(--safe-bottom)) + 70px); }

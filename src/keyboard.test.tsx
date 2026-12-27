@@ -80,7 +80,7 @@ describe('everything can be reached with Tab', () => {
   test('on the front, on the back and in the typewriter', async () => {
     const user = await openCatalogue()
     expect(await tabsThroughAll(user)).toEqual([])
-    await press(user, () => button('Turn over'))
+    await press(user, () => button('Turn'))
     await screen.findByText('linseed oil')
     expect(await tabsThroughAll(user)).toEqual([])
     await press(user, () => button('Retype title & description'))
@@ -140,7 +140,7 @@ describe('the focus stays where the user is working', () => {
   test('at the last continuation card: on the button that turns back', async () => {
     const user = await openCatalogue()
     await press(user, () => button('Next card'))
-    await press(user, () => button('Turn over'))
+    await press(user, () => button('Turn'))
     await screen.findByText('pencil note 10')
     await tabTo(user, () => button('Next continuation card'))
     for (let i = 0; i < 10 && !(button('Next continuation card') as HTMLButtonElement).disabled; i++) await user.keyboard('{Enter}')
@@ -169,7 +169,7 @@ describe('the focus stays where the user is working', () => {
 
   test('editing a pencil note: the focus goes to the back of the card', async () => {
     const user = await openCatalogue()
-    await press(user, () => button('Turn over'))
+    await press(user, () => button('Turn'))
     await screen.findByText('linseed oil')
     await press(user, () => button('Edit'))
     await press(user, () => button('Cancel'))

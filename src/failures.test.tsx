@@ -31,7 +31,7 @@ const press = (user: User, name: string) => user.click(screen.getByRole('button'
 const pick = (user: User, field: string, option: string) => user.selectOptions(screen.getByRole('combobox', { name: field }), option)
 
 async function turnOver(user: User) {
-  await press(user, 'Turn over')
+  await press(user, 'Turn')
   await screen.findByRole('list', { name: 'Pencil notes' })
 }
 
@@ -114,7 +114,7 @@ const rows: Record<keyof VikunjaClient, Row> = {
     act: (user) => saveWithLabel(user, 'Gard', 'Garden'),
     says: (reason) => `“Home” taken off, but “Garden” not put on: ${reason}.`,
   },
-  comments: { fails: ['GET', /^\/tasks\/\d+\/comments$/], act: (user) => press(user, 'Turn over'), says: (reason) => `The pencil notes couldn’t be read: ${reason}.` },
+  comments: { fails: ['GET', /^\/tasks\/\d+\/comments$/], act: (user) => press(user, 'Turn'), says: (reason) => `The pencil notes couldn’t be read: ${reason}.` },
   comment: {
     fails: ['GET', /^\/tasks\/\d+\/comments\/\d+$/],
     act: async (user) => {

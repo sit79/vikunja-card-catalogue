@@ -179,7 +179,7 @@ describe('withdrawing', () => {
 
     await openCabinet(user, 'Dropped', 'Dropped ideas')
     await user.click(tabs().getByRole('button', { name: new RegExp(title.slice(0, 12)) }))
-    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+    await user.click(screen.getByRole('button', { name: 'Turn' }))
 
     expect(dateStamps()).toEqual(stamps)
   })
@@ -199,7 +199,7 @@ describe('withdrawing', () => {
 
     await openCabinet(user, 'Board', 'Inbox')
     await user.click(tabs().getByRole('button', { name: /Replace the/ }))
-    await user.click(screen.getByRole('button', { name: 'Turn over' }))
+    await user.click(screen.getByRole('button', { name: 'Turn' }))
 
     expect(dateStamps()).toEqual(['Received', 'Last changed'])
   })

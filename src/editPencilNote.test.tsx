@@ -22,7 +22,7 @@ const stored = () => fake.task(LAMP).comments[0].comment
 async function atTheLampsBack() {
   render(<App />)
   const user = await logIn()
-  await user.click(await screen.findByRole('button', { name: 'Turn over' }))
+  await user.click(await screen.findByRole('button', { name: 'Turn' }))
   await screen.findByRole('list', { name: 'Pencil notes' })
   return user
 }
