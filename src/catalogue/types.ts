@@ -103,3 +103,12 @@ export interface Drawer {
   name: string
   cards: Card[]
 }
+
+/** What the user fills in to find cards; everything filled in has to match. */
+export interface FindQuery {
+  /** A card number or words, as typed. */
+  text: string
+  label: CardLabel | null
+  /** The lowest Vikunja priority a card may have; 0 for any. */
+  lowestPriority: number
+}

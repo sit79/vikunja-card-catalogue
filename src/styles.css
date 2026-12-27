@@ -66,6 +66,16 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .drw-open .drw-label { background: var(--card); border-color: var(--brass); }
 .drw-open .drw-count { font-weight: 700; color: var(--card); }
 
+/* A drawer without any of the found cards, while only those are shown. */
+.drw-none-found > * { opacity: 0.55; }
+
+/* What was found, typed on the wood between the drawers and the tabs, with × to show all cards again. */
+.found-line { display: flex; align-items: center; min-width: 0; margin: -6px 0; }
+.found-by { flex: 0 1 auto; min-width: 0; min-height: 44px; padding: 0 4px; background: none; border: none; font-family: var(--typewriter); font-size: 15px; line-height: 22px; text-align: left; color: #e6d9ba; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.found-by:focus-visible { outline-offset: -3px; }
+.found-line .take-off { color: #e6d9ba; }
+.found-by:disabled { opacity: 0.6; cursor: default; }
+
 /* Header: where you are, cabinet switch */
 .cabinet-title { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .where { margin: 0; font-size: 15px; color: #d9cbb0; }
@@ -330,7 +340,7 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 /* The one behind follows the finger too, and goes back with the card on view; when it is on view itself it has an animation. */
 .motion .lies-behind:not(.springing) > .card-face, .motion .coming > .card-face, .motion .leaving .card-face { transition: none; }
 
-/* The File sheet and the cabinet sheet, slid up over the card */
+/* The File sheet, the cabinet sheet and the Find sheet, slid up over the card */
 /* The sheet fills the screen, so that the slips can lie on it at the top; only its paper slides. `clip`, because the browser would
    scroll a `hidden` one to the button that gets the focus while the paper is still below the screen, and push the paper too high. */
 .sheet { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: none; box-sizing: border-box; overflow: clip; background: none; color: var(--text); }
@@ -342,6 +352,12 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .sheet-content > h2 { margin: 0; font-size: 15px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; }
 .btn-current, .btn-current:hover { background: var(--brass); }
 .btn-plain { background: transparent; box-shadow: none; border-color: #a8977a; }
+/* The desktop layout has only the Find sheet: a card in the middle of the page. */
+.page:not(.phone) .sheet[open] { justify-content: center; align-items: center; }
+.page:not(.phone) .sheet-content { width: min(420px, 100% - 48px); padding-bottom: 18px; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+.find-form { display: flex; flex-direction: column; gap: 4px; }
+.find-form .field { margin-bottom: 6px; }
+.find-form .btn { margin-top: 6px; }
 @keyframes sheetIn { from { transform: translateY(100%); } to { transform: none; } }
 
 /* The iPhone layout: the page is the screen, the card takes the room that is left, the buttons sit within thumb reach. They reach into

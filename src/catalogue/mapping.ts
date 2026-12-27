@@ -4,7 +4,7 @@
  * input → output lives here.
  */
 import type { AttachmentRef, Bucket, Comment, Label, Project, ProjectView, Task } from '../vikunja/types'
-import type { Cabinet, CabinetWithDrawers, Card, CardLabel, DateStamp, Drawer, PencilNote, Place, Priority, RelatedCard } from './types'
+import type { Cabinet, CabinetWithDrawers, Card, CardLabel, DateStamp, Drawer, FindQuery, PencilNote, Place, Priority, RelatedCard } from './types'
 import { ErrorCode, VikunjaError, type TaskChanges } from '../vikunja/client'
 
 /** The project's kanban view: the one the catalogue shows as drawers. */
@@ -628,4 +628,74 @@ export function versionLine(fromGit: string | null): string {
   if (!tagged) return `Unreleased · ${fromGit}`
   const [, number, commitsSince, hash] = tagged
   return `Version ${number}${commitsSince === '0' ? '' : `+${commitsSince}`} · ${hash}`
+}
+
+/** The card number typed, zeros in front left out; `only` when it was typed with # and so can't be a word. Null for anything else. */
+function typedNumber(text: string): { number: number; only: boolean } | null {
+  const typed = text.trim().match(/^(#?)(\d+)$/)
+  return typed && { number: Number(typed[2]), only: typed[1] !== '' }
+}
+
+/** Whether nothing was filled in to find cards by. */
+export function isBlank({ text, label, lowestPriority }: FindQuery): boolean {
+  return !text.trim() && !label && !lowestPriority
+}
+
+/**
+ * Finds cards by what was filled in, in the order given. The cards' texts are read out of their HTML
+ * once, so that finding again with every letter typed is quick. Nothing filled in finds nothing.
+ */
+export function finder(cards: Card[]): (query: FindQuery) => Card[] {
+  const read = cards.map((card) => ({ card, text: `${titleParts(card.title).words}\n${htmlToText(card.description)}`.toLowerCase() }))
+  return (query) => {
+    if (isBlank(query)) return []
+    const typed = typedNumber(query.text)
+    const words = query.text.toLowerCase().split(/\s+/).filter(Boolean)
+    return read
+      .filter(({ card, text }) =>
+        (card.number === typed?.number || (!typed?.only && words.every((word) => text.includes(word)))) &&
+        (!query.label || card.labels.some((l) => l.id === query.label!.id)) &&
+        card.priority.value >= query.lowestPriority)
+      .map(({ card }) => card)
+  }
+}
+
+/**
+ * Where to go once cards were found: to the one with the number typed, else the one on view if it was
+ * found, else the first one found in the open drawer, else in the first drawer that has one.
+ */
+export function startOfFind(
+  drawers: Drawer[],
+  found: Card[],
+  query: FindQuery,
+  at: { drawerId: number | null; cardId: number | null },
+): { drawerId: number; cardId: number } | null {
+  const number = typedNumber(query.text)?.number
+  const openDrawer = drawers.find((d) => d.id === at.drawerId)
+  const card =
+    found.find((c) => c.number === number) ??
+    found.find((c) => c.id === at.cardId) ??
+    openDrawer?.cards.find((c) => found.includes(c)) ??
+    drawers.flatMap((d) => d.cards).find((c) => found.includes(c))
+  const drawer = card && drawers.find((d) => d.cards.includes(card))
+  return drawer ? { drawerId: drawer.id, cardId: card.id } : null
+}
+
+export const cardCount = (n: number) => (n === 1 ? '1 card' : `${n} cards`)
+
+/** A lowest priority in words. */
+export function priorityAndAbove(value: number): string {
+  if (value === 0) return 'Any priority'
+  return value === PRIORITY_NAMES.length - 1 ? PRIORITY_NAMES[value] : `${PRIORITY_NAMES[value]} and above`
+}
+
+/** The line that says what was found while only those cards are shown. */
+export function foundLine({ text, label, lowestPriority }: FindQuery, count: number): string {
+  const by = [text.trim() && `“${text.trim()}”`, label?.name, lowestPriority > 0 && priorityAndAbove(lowestPriority)].filter(Boolean)
+  return `Found: ${by.join(', ')} · ${cardCount(count)}`
+}
+
+/** The labels on these cards, once each, by name; also `chosen`, which may be on none of them any more. */
+export function labelsOn(cards: Card[], chosen: CardLabel | null = null): CardLabel[] {
+  return [...new Map([...(chosen ? [chosen] : []), ...cards.flatMap((c) => c.labels)].map((l) => [l.id, l])).values()].sort((a, b) => a.name.localeCompare(b.name))
 }

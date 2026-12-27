@@ -112,7 +112,7 @@ The look is an oak card cabinet: dark wood, brass labels and cream card stock wi
 | Buttons and interface | Courier Prime, bold |
 | Pencil notes | Reenie Beanie |
 
-Motion: a card moves out of the way of the one behind it in 0.34 s; cards turn with a 3D flip in 0.28 s, and the File sheet and the cabinet sheet slide up in 0.28 s. On the iPhone a beam of light passes over the brass knob once the catalogue was read (1.6 s). All animation is off when Reduce Motion is on. Touch targets are at least 44 px.
+Motion: a card moves out of the way of the one behind it in 0.34 s; cards turn with a 3D flip in 0.28 s, and the File sheet, the cabinet sheet and the Find sheet slide up in 0.28 s. On the iPhone a beam of light passes over the brass knob once the catalogue was read (1.6 s). All animation is off when Reduce Motion is on. Touch targets are at least 44 px.
 
 ## Handover to Claude Code
 

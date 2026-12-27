@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SessionEndedError, VikunjaError, type TaskChanges, type VikunjaClient } from '../vikunja/client'
 import type { AttachmentRef, Bucket, Comment, Label, Task } from '../vikunja/types'
-import { CardNotFoundError, cardAfterRefile, ChangedMeanwhileError, checklist, crossOut, editedPencilNote, failureReason, holdsFields, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, labelChange, labelNamed, NoSuchLabelError, PRIORITY_NAMES, retypedFields, toCardLabel, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, wouldOverwrite, type Retyped, type TypedLabel } from './mapping'
-import type { Cabinet, CabinetWithDrawers, Card, CardLabel, Drawer, PencilNote, Place, RelatedCard } from './types'
+import { CardNotFoundError, cardAfterRefile, ChangedMeanwhileError, checklist, crossOut, editedPencilNote, failureReason, finder, holdsFields, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, labelChange, labelNamed, NoSuchLabelError, PRIORITY_NAMES, retypedFields, startOfFind, toCardLabel, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, wouldOverwrite, type Retyped, type TypedLabel } from './mapping'
+import type { Cabinet, CabinetWithDrawers, Card, CardLabel, Drawer, FindQuery, PencilNote, Place, RelatedCard } from './types'
 
 export interface CatalogueReady {
   status: 'ready'
@@ -22,6 +22,8 @@ export interface CatalogueReady {
   /** The open drawer and the card on view, by id: positions shift when cards are refiled. */
   drawerId: number | null
   cardId: number | null
+  /** While only found cards are shown: what they were found by, and which they are. It stays settled until cards are found or read again. */
+  found: { query: FindQuery; cardIds: ReadonlySet<number> } | null
   /** A change is on its way to Vikunja; the card stays as it is until Vikunja accepts it. */
   saving: boolean
   /** Everything is being read again, which the user asked for; `saving` is set too, so that the controls wait. */
@@ -70,6 +72,13 @@ export interface Catalogue {
    * the card that was on view comes back.
    */
   lookUp(related: RelatedCard): void
+  /**
+   * Finds cards in the open cabinet, among those already read, and shows only them; a single one is
+   * brought on view with the whole cabinet around it. Does nothing if there is none.
+   */
+  find(query: FindQuery): void
+  /** Shows all cards again after finding some; the card on view stays. */
+  showAll(): void
   /**
    * Refiles the card on view to a drawer of any cabinet (out of the withdrawal cabinet, that is
    * restoring it); the next card in the drawer comes forward.
@@ -122,9 +131,37 @@ export type WithdrawalCabinetSetting = (username: string) => number | null | Pro
 
 export const noWithdrawalCabinet: WithdrawalCabinetSetting = () => null
 
-/** The open drawer and the card on view, with the card's position in the drawer. */
+/** The open cabinet's drawers with the cards shown: all of them, or only the found ones. */
+export function shownDrawers({ drawers, found }: Pick<CatalogueReady, 'drawers' | 'found'>): Drawer[] | null {
+  if (!drawers || !found) return drawers
+  return drawers.map((d) => ({ ...d, cards: d.cards.filter((c) => found.cardIds.has(c.id)) }))
+}
+
+/** The cards in these drawers that match, and what is kept of them while only they are shown; a label has the name it has on them now. */
+function findIn(drawers: Drawer[], query: FindQuery): { cards: Card[]; found: NonNullable<CatalogueReady['found']> } {
+  const cards = finder(drawers.flatMap((d) => d.cards))(query)
+  const label = cards[0]?.labels.find((l) => l.id === query.label?.id) ?? query.label
+  return { cards, found: { query: { ...query, label }, cardIds: new Set(cards.map((c) => c.id)) } }
+}
+
+/** All cards are shown again, with the same one on view. */
+function withAllShown(s: CatalogueReady): CatalogueReady {
+  return { ...s, cardId: onView(s).card?.id ?? s.cardId, found: null }
+}
+
+/** What finding cards leads to: the state with only them shown, or, for a single one, with it on view among all cards. Null if there is none. */
+export function afterFinding(s: CatalogueReady, query: FindQuery): CatalogueReady | null {
+  const drawers = s.drawers ?? []
+  const { cards, found } = findIn(drawers, query)
+  const { drawer, card } = onView(s)
+  const start = startOfFind(drawers, cards, query, { drawerId: drawer?.id ?? null, cardId: card?.id ?? null })
+  return start && { ...s, ...start, found: cards.length > 1 ? found : null }
+}
+
+/** The open drawer and the card on view, with the card's position among those shown in the drawer. */
 export function onView(state: CatalogueReady): { drawer: Drawer | null; card: Card | null; position: number } {
-  const drawer = state.drawers?.find((d) => d.id === state.drawerId) ?? state.drawers?.[0] ?? null
+  const drawers = shownDrawers(state)
+  const drawer = drawers?.find((d) => d.id === state.drawerId) ?? drawers?.[0] ?? null
   const cards = drawer?.cards ?? []
   const found = cards.findIndex((c) => c.id === state.cardId)
   const position = found >= 0 ? found : 0
@@ -149,14 +186,16 @@ function openedAt(s: CatalogueReady, buckets: Bucket[], cardId?: number): Catalo
   return { ...ready, ...((cardId !== undefined && atCard(drawers, cardId)) || atDrawer(drawers[0])) }
 }
 
-/** The state with these buckets and the drawers made from them; they are also where cards can be filed in this cabinet. */
+/** The state with these buckets and the drawers made from them; they are also where cards can be filed in this cabinet. Without any found card left, all cards are shown again. */
 function withBuckets(s: CatalogueReady, buckets: Bucket[]): CatalogueReady {
   const cabinet = s.cabinet
   if (!cabinet) return { ...s, buckets, drawers: [] }
+  const drawers = buckets.map((b) => toDrawer(b, cabinet, s.cabinets, s.withdrawalCabinetId))
   return {
     ...s,
     buckets,
-    drawers: buckets.map((b) => toDrawer(b, cabinet, s.cabinets, s.withdrawalCabinetId)),
+    drawers,
+    found: drawers.some((d) => d.cards.some((c) => s.found?.cardIds.has(c.id))) ? s.found : null,
     cabinetDrawers: { ...s.cabinetDrawers, [cabinet.id]: buckets.map((b) => ({ id: b.id, name: b.title })) },
   }
 }
@@ -167,16 +206,23 @@ type Read = Pick<CatalogueReady, 'userId' | 'cabinets' | 'withdrawalCabinetId' |
 /**
  * The state with everything read again, at the same drawer and card. A card that is no longer in the
  * drawer makes room for the one that now lies in its place, or the last one; a drawer or cabinet that is gone, for the first one.
+ * While only found cards are shown, they are found afresh; if none is left, all are shown.
  */
 function withReadAgain(s: CatalogueReady, { buckets, ...read }: Read): CatalogueReady {
   // A cabinet whose drawers couldn't be listed this time keeps the ones known.
   const fresh = { ...s, ...read, cabinetDrawers: { ...s.cabinetDrawers, ...read.cabinetDrawers }, pencilNoteSaves: s.pencilNoteSaves + 1, timesRead: s.timesRead + 1 }
   if (read.cabinet?.id !== s.cabinet?.id) return openedAt(fresh, buckets)
-  const { drawer: before, position } = onView(s)
-  const ready = withBuckets(fresh, buckets)
-  const drawer = ready.drawers!.find((d) => d.id === before?.id)
-  if (!drawer) return { ...ready, ...atDrawer(ready.drawers![0]) }
-  const card = drawer.cards.find((c) => c.id === s.cardId) ?? drawer.cards[Math.min(position, drawer.cards.length - 1)]
+  const all = withBuckets({ ...fresh, found: null }, buckets)
+  const again = s.found && findIn(all.drawers!, s.found.query)
+  const ready = { ...all, found: again?.cards.length ? again.found : null }
+  const { drawer: before, card: was } = onView(s)
+  // The card's place among the cards shown from now on: all of them once the filter has ended.
+  const cardsBefore = (ready.found ? before : s.drawers?.find((d) => d.id === before?.id))?.cards ?? []
+  const position = Math.max(cardsBefore.findIndex((c) => c.id === was?.id), 0)
+  const drawers = shownDrawers(ready)!
+  const drawer = drawers.find((d) => d.id === before?.id)
+  if (!drawer) return { ...ready, ...atDrawer(drawers[0]) }
+  const card = drawer.cards.find((c) => c.id === was?.id) ?? drawer.cards[Math.min(position, drawer.cards.length - 1)]
   return { ...ready, drawerId: drawer.id, cardId: card?.id ?? null }
 }
 
@@ -286,7 +332,7 @@ export function useCatalogue(
     readEverything().then(({ buckets, ...read }) => {
       if (!live.current) return
       const empty: CatalogueReady = {
-        status: 'ready', ...read, buckets: null, drawers: null, drawerId: null, cardId: null, saving: false, readingAgain: false, pencilNoteSaves: 0, timesRead: 1, slip: null,
+        status: 'ready', ...read, buckets: null, drawers: null, drawerId: null, cardId: null, found: null, saving: false, readingAgain: false, pencilNoteSaves: 0, timesRead: 1, slip: null,
       }
       setState(openedAt(empty, buckets))
     }).catch(fail)
@@ -305,7 +351,7 @@ export function useCatalogue(
   }, [])
 
   // The last place whose drawers were read: where the user returns to if another cabinet can't be opened.
-  const lastPlace = useRef<Pick<CatalogueReady, 'cabinet' | 'buckets' | 'drawers' | 'drawerId' | 'cardId'> | null>(null)
+  const lastPlace = useRef<Pick<CatalogueReady, 'cabinet' | 'buckets' | 'drawers' | 'drawerId' | 'cardId' | 'found'> | null>(null)
   // Counts the cabinets opened, so that only the answer for the last one picked counts.
   const openings = useRef(0)
 
@@ -317,11 +363,11 @@ export function useCatalogue(
     (cabinet: Cabinet, read: () => Promise<{ cabinet: Cabinet; buckets: Bucket[] }>, failure: (error: unknown) => string, atCardId?: number) => {
       if (state.status !== 'ready') return
       if (state.drawers) {
-        const { buckets, drawers, drawerId, cardId } = state
-        lastPlace.current = { cabinet: state.cabinet, buckets, drawers, drawerId, cardId }
+        const { buckets, drawers, drawerId, cardId, found } = state
+        lastPlace.current = { cabinet: state.cabinet, buckets, drawers, drawerId, cardId, found }
       }
       const opening = ++openings.current
-      update((s) => ({ ...s, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null }))
+      update((s) => ({ ...s, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null, found: null }))
       read().then(
         ({ cabinet, buckets }) => {
           if (live.current && openings.current === opening) update((s) => openedAt({ ...s, cabinet }, buckets, atCardId))
@@ -371,7 +417,7 @@ export function useCatalogue(
       const here = state.cabinet
       // The see-also can be newer than the drawers: then a copy in them is not where the card is.
       const place = related.cabinetId === here.id && atCard(state.drawers, related.id)
-      if (place) return update((s) => ({ ...s, ...place }))
+      if (place) return update((s) => ({ ...s, ...place, found: s.found?.cardIds.has(related.id) ? s.found : null }))
 
       const refusedWith = (error: unknown, status: number) => error instanceof VikunjaError && error.status === status
       /** The cabinet's buckets if the card is in one of them; null if it isn't, or if the cabinet is gone, which says nothing about the card. */
@@ -404,8 +450,12 @@ export function useCatalogue(
     [client, leaveFor, state, update],
   )
 
+  const find = useCallback((query: FindQuery) => update((s) => afterFinding(s, query) ?? s), [update])
+
+  const showAll = useCallback(() => update(withAllShown), [update])
+
   const openDrawer = useCallback(
-    (id: number) => update((s) => ({ ...s, ...atDrawer(s.drawers?.find((d) => d.id === id)) })),
+    (id: number) => update((s) => ({ ...s, ...atDrawer(shownDrawers(s)?.find((d) => d.id === id)) })),
     [update],
   )
 
@@ -520,7 +570,8 @@ export function useCatalogue(
             }
           }
           const outcome = `${verb} to ${placeName(partialSlip ? landing : target)}`
-          const next = cardAfterRefile(from.cards, card.id)
+          // The next one shown, or, after the last found card in the drawer, the one that lies behind it once all are shown again.
+          const next = cardAfterRefile(from.cards, card.id) ?? cardAfterRefile(state.drawers?.find((d) => d.id === from.id)?.cards ?? [], card.id)
           // Read the drawers again so that counts, order and done are Vikunja's.
           let buckets: Bucket[]
           try {
@@ -731,7 +782,10 @@ export function useCatalogue(
           const drawer = buckets?.find(holdsCard)
           const outcome = `Card #${task.index} typed${drawer ? ` and filed in ${drawer.title}` : ''}`
           return {
-            apply: (s) => (buckets && drawer && s.cabinet?.id === cabinet.id ? { ...withBuckets(s, buckets), drawerId: drawer.id, cardId: task.id } : s),
+            apply: (s) => {
+              if (s.cabinet?.id !== cabinet.id) return s
+              return buckets && drawer ? { ...withBuckets(s, buckets), drawerId: drawer.id, cardId: task.id, found: null } : withAllShown(s)
+            },
             slip: problems.length ? slip('error', `${outcome}, but ${problems.join('; ')}.`) : slip('confirmation', `${outcome}.`),
           }
         },
@@ -829,5 +883,5 @@ export function useCatalogue(
     [client, savePencilNote, update],
   )
 
-  return { state, tryAgain, readAgain, openCabinet, openDrawer, next, previous, goTo, lookUp, refile, withdraw, setPriority, toggleChecklistItem, retype, typeNewCard, loadLabels, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut, editPencilNote }
+  return { state, tryAgain, readAgain, openCabinet, openDrawer, next, previous, goTo, lookUp, find, showAll, refile, withdraw, setPriority, toggleChecklistItem, retype, typeNewCard, loadLabels, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut, editPencilNote }
 }

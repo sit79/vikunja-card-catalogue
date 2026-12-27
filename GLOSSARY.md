@@ -32,6 +32,10 @@ _Avoid_: menu button, hamburger
 The sheet with the name plate of the open cabinet, a button for each cabinet, and Log out.
 _Avoid_: menu
 
+**Find sheet**:
+The sheet where the user says which cards to find. The desktop shows it as a dialog.
+_Avoid_: search form, filter dialog
+
 ## The card
 
 **Card**:
@@ -83,6 +87,13 @@ The coloured clip on a card's top edge that marks High, Urgent or DO NOW priorit
 **Look up**:
 Go to a related card by its number in the see-also, whichever drawer or cabinet it is in.
 _Avoid_: open, follow, jump to
+
+**Find**:
+Narrow the open cabinet to the cards that match a card number, words, a label or a lowest priority. Only the open cabinet is meant; going to a card named in a see-also is looking up.
+_Avoid_: search
+
+**Filter**:
+What is on while the open cabinet shows only the found cards, until it is cleared or ends by itself. A single found card is just brought on view, without one.
 
 **Refile**:
 Move a card to another drawer, in the same cabinet or another one.

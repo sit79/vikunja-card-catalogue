@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, completeChecklistItem, imprint, isCabinet, priorityInfo, shortForm, stampDate, stampWord, seeAlso, tabTitle, titleCutter, titleParts, toDrawer, toggleChecklistItem, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, wouldOverwrite, holdsFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine } from './mapping'
+import { callNumber, checklist, completeChecklistItem, imprint, isCabinet, priorityInfo, shortForm, stampDate, stampWord, seeAlso, tabTitle, titleCutter, titleParts, toDrawer, toggleChecklistItem, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, wouldOverwrite, holdsFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine, finder, startOfFind, foundLine, priorityAndAbove, labelsOn } from './mapping'
 import { VikunjaError } from '../vikunja/client'
+import type { Card, Drawer, FindQuery } from './types'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
   const kinds: ViewKind[] | null = overrides.kinds === undefined ? ['list', 'kanban'] : overrides.kinds
@@ -821,5 +822,78 @@ describe('versionLine', () => {
     ['files without git', null, 'Unknown version'],
   ])('%s', (_name, fromGit, expected) => {
     expect(versionLine(fromGit)).toBe(expected)
+  })
+})
+
+describe('finding cards', () => {
+  const HOME = { id: 7, name: 'Home' }
+  const RADIO = { id: 8, name: 'Amateurfunk' }
+  const task = (index: number, title: string, more: { description?: string; labels?: { id: number; name: string }[]; priority?: number } = {}): Card => ({
+    id: 100 + index, number: index, title, description: more.description ?? '', labels: more.labels ?? [], priority: priorityInfo(more.priority ?? 0),
+    callNumber: '', stamp: { word: '', date: '' }, dateStamps: [], imprint: '', seeAlso: [], hasPencilNotes: false, withdrawn: false,
+  })
+  const cards = [
+    task(6, 'Order 64 screws', { priority: 2 }),
+    task(64, '🏠 Repair the antenna', { labels: [HOME, RADIO], priority: 3 }),
+    task(640, 'Paint the fence', { description: '<p>Ask the <a href="https://antenna.example/064">neighbour</a></p><p>first</p>', labels: [HOME], priority: 5 }),
+    task(7, 'Sort cables', { description: '<p>USB</p><ul><li><p>Room 064</p></li></ul>', priority: 4 }),
+    task(8, 'Greet <mention>', { description: '<p>Hello <mention-user data-id="grace" data-label="Grace"></mention-user></p>' }),
+  ]
+  const query = (q: Partial<FindQuery>): FindQuery => ({ text: '', label: null, lowestPriority: 0, ...q })
+
+  test.each<[string, Partial<FindQuery>, number[]]>([
+    ['a number with # finds only that card', { text: '#64' }, [64]],
+    ['zeros in front don’t matter', { text: ' #064 ' }, [64]],
+    ['a number that no card has finds nothing', { text: '#65' }, []],
+    ['a bare number finds that card and the text that holds it', { text: '64' }, [6, 64, 7]],
+    ['with zeros in front, the text has to hold it as typed', { text: '064' }, [64, 7]],
+    ['a word in the title, in any case', { text: 'ANTENNA' }, [64]],
+    ['a word in the description', { text: 'usb' }, [7]],
+    ['parts of words, in any order', { text: 'ant rep' }, [64]],
+    ['words in title and description together', { text: 'fence neighbour' }, [640]],
+    ['every word has to occur', { text: 'antenna fence' }, []],
+    ['a word doesn’t run on from one paragraph to the next', { text: 'neighbourfirst' }, []],
+    ['nor from the title to the description', { text: 'cablesusb' }, []],
+    ['a link’s address isn’t searched', { text: 'example' }, []],
+    ['the emoji hidden in front of a title isn’t either', { text: '🏠' }, []],
+    ['a mentioned user is found by name', { text: '@grace' }, [8]],
+    ['a label finds every card that has it, not only as its first', { label: RADIO }, [64]],
+    ['a lowest priority finds the higher ones too', { lowestPriority: 3 }, [64, 640, 7]],
+    ['everything filled in has to match: label', { text: 'the', label: RADIO }, [64]],
+    ['everything filled in has to match: priority', { text: '#64', lowestPriority: 4 }, []],
+    ['nothing filled in finds nothing', { text: '  ' }, []],
+  ])('%s', (_name, q, numbers) => {
+    expect(finder(cards)(query(q)).map((c) => c.number)).toEqual(numbers)
+  })
+
+  const drawers: Drawer[] = [
+    { id: 1, name: 'Inbox', cards: [cards[0]] },
+    { id: 2, name: 'Open', cards: [cards[1], cards[2]] },
+    { id: 3, name: 'Doing', cards: [cards[3], cards[4]] },
+  ]
+  test.each<[string, string, number[], [number | null, number | null], { drawerId: number; cardId: number } | null]>([
+    ['the card with the number typed, even if the one on view matches', '64', [6, 64, 7], [1, 106], { drawerId: 2, cardId: 164 }],
+    ['the card on view if it matches', 'x', [6, 64, 640], [2, 740], { drawerId: 2, cardId: 740 }],
+    ['the first match in the open drawer', 'x', [6, 640, 7], [2, 164], { drawerId: 2, cardId: 740 }],
+    ['the first match in the first drawer that has one', 'x', [640, 7], [1, 106], { drawerId: 2, cardId: 740 }],
+    ['nowhere without a match', 'x', [], [1, 106], null],
+  ])('a filter starts at %s', (_name, text, numbers, [drawerId, cardId], expected) => {
+    const found = cards.filter((c) => numbers.includes(c.number))
+    expect(startOfFind(drawers, found, query({ text }), { drawerId, cardId })).toEqual(expected)
+  })
+
+  test.each<[Partial<FindQuery>, number, string]>([
+    [{ text: ' antenna ', label: HOME, lowestPriority: 3 }, 12, 'Found: “antenna”, Home, High and above · 12 cards'],
+    [{ lowestPriority: 5 }, 1, 'Found: DO NOW · 1 card'],
+  ])('what was found reads %j, %i → %s', (q, count, line) => {
+    expect(foundLine(query(q), count)).toBe(line)
+  })
+
+  test('the lowest priorities are named with what lies above them', () => {
+    expect([0, 1, 4, 5].map(priorityAndAbove)).toEqual(['Any priority', 'Low and above', 'Urgent and above', 'DO NOW'])
+  })
+
+  test('the labels on the cards are listed once each, by name', () => {
+    expect(labelsOn(cards)).toEqual([RADIO, HOME])
   })
 })

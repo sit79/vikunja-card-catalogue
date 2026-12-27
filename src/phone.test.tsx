@@ -76,7 +76,7 @@ describe('the File sheet', () => {
 
     await user.click(button('File'))
     expect(screen.getByRole('dialog', { name: 'File card #1' })).toBeInTheDocument()
-    expect(sheet().getAllByRole('button').map((b) => b.textContent)).toEqual(['Open · here', 'Doing', 'Withdraw to “Dropped”', 'Retype card', 'Type a new card', 'Close'])
+    expect(sheet().getAllByRole('button').map((b) => b.textContent)).toEqual(['Open · here', 'Doing', 'Withdraw to “Dropped”', 'Retype card', 'Type a new card', 'Find a card', 'Close'])
 
     await user.click(sheet().getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -142,7 +142,7 @@ describe('the File sheet', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  test('in an empty drawer it offers only to type a new card', async () => {
+  test('in an empty drawer it offers only to type a new card or find one', async () => {
     const user = await openCatalogue()
     await user.click(drawers().getByRole('button', { name: /^Doing/ }))
 
@@ -151,7 +151,7 @@ describe('the File sheet', () => {
     expect(button('Next card')).toBeDisabled()
     await user.click(button('File'))
     expect(screen.getByRole('dialog', { name: 'File a card' })).toBeInTheDocument()
-    expect(sheet().getAllByRole('button').map((b) => b.textContent)).toEqual(['Type a new card', 'Close'])
+    expect(sheet().getAllByRole('button').map((b) => b.textContent)).toEqual(['Type a new card', 'Find a card', 'Close'])
 
     await user.click(sheet().getByRole('button', { name: 'Type a new card' }))
     expect(card()).toHaveAccessibleName('Typing a new card')

@@ -146,7 +146,10 @@ async function tour(steps) {
     await file()
     await button('Close').click()
     await checkSlipOnSheet(steps)
+    await button('Close').click()
   }
+  await checkFind(steps)
+  await file()
   await button(phone ? 'Retype card' : 'Retype title & description').click()
   await page.getByRole('textbox', { name: 'Description' }).waitFor()
   await shot('retype')
@@ -175,6 +178,36 @@ async function tour(steps) {
   await logIn()
   await button('Try again').waitFor()
   await shot('not-loaded')
+}
+
+/** Finds cards: looks at the Find sheet, also above an on-screen keyboard, and at the cabinet with only the found cards. Ends with all cards shown, at the first card of Open. */
+async function checkFind({ page, button, drawer, shot, check, layout }) {
+  const phone = layout === 'phone'
+  if (phone) await button('File').click()
+  await button('Find a card').click()
+  const words = page.getByRole('textbox', { name: 'Card number or words' })
+  check('the field for a card number has the focus at once', await words.evaluate((field) => field === document.activeElement))
+  await words.fill('the')
+  await shot('find-sheet')
+  const small = await page.locator('.sheet').locator('button, input, select').evaluateAll((all) => all.filter((e) => e.offsetHeight < 44).map((e) => e.textContent))
+  check(`everything in the Find sheet is large enough for a finger (not: ${small.join(', ')})`, small.length === 0)
+  if (phone) {
+    await showOnlyPart(page, 260, 300)
+    const { top, bottom } = await words.evaluate((field) => field.getBoundingClientRect())
+    const paper = await page.locator('.sheet-content').evaluate((paper) => paper.getBoundingClientRect().bottom)
+    check('the Find sheet lies above the on-screen keyboard, with its field in view', top >= 260 && bottom <= 560 && Math.abs(paper - 560) < 1)
+    await shot('find-sheet-above-keyboard')
+    await showWholePage(page)
+  }
+  await page.getByRole('button', { name: /^Show \d+ cards$/ }).click()
+  await shot('found')
+  const line = page.locator('.found-line')
+  const [box, above, below] = await Promise.all([line, page.locator('.drawers'), page.locator('.tabs')].map((l) => l.boundingBox()))
+  check('the line of what was found is between the drawers and the tabs', box.y >= above.y + above.height && box.y + box.height <= below.y)
+  await drawer('Doing')
+  await shot('none-found')
+  await button('Show all cards').click()
+  await drawer('Open')
 }
 
 /** Opens a sheet and puts it away again; checks, frame by frame, that its paper comes up from below and never goes past its place. */
@@ -223,6 +256,19 @@ async function checkSlipOnSheet({ page, button, shot, gone, check, fake }) {
   await gone(slip)
 }
 
+/** Tells the page what an iPhone reports with its on-screen keyboard open: pushed up by `offsetTop`, `height` of it left to see. */
+const showOnlyPart = (page, offsetTop, height) => page.evaluate(([offsetTop, height]) => {
+  Object.defineProperties(window.visualViewport, { offsetTop: { value: offsetTop, configurable: true }, height: { value: height, configurable: true } })
+  window.visualViewport.dispatchEvent(new Event('resize'))
+}, [offsetTop, height])
+
+/** The keyboard is put away again. */
+const showWholePage = (page) => page.evaluate(() => {
+  delete window.visualViewport.offsetTop
+  delete window.visualViewport.height
+  window.visualViewport.dispatchEvent(new Event('resize'))
+})
+
 /**
  * Checks that an error slip lies in the part of the screen that the on-screen keyboard leaves. Chrome has no such keyboard here, so
  * the page is told what an iPhone would report: the page pushed up by 260 px, 300 px of it left to see. Only a real iPhone shows whether it does.
@@ -230,10 +276,7 @@ async function checkSlipOnSheet({ page, button, shot, gone, check, fake }) {
 async function checkSlipAboveKeyboard({ page, button, shot, gone, check, layout }) {
   const phone = layout === 'phone'
   const [visibleTop, visibleBottom] = [260, 560]
-  await page.evaluate(([offsetTop, height]) => {
-    Object.defineProperties(window.visualViewport, { offsetTop: { value: offsetTop, configurable: true }, height: { value: height, configurable: true } })
-    window.visualViewport.dispatchEvent(new Event('resize'))
-  }, [visibleTop, visibleBottom - visibleTop])
+  await showOnlyPart(page, visibleTop, visibleBottom - visibleTop)
   await page.getByRole('textbox', { name: 'Title' }).fill('')
   await button('Save card').click()
   const slip = page.getByRole('alert')
@@ -242,11 +285,7 @@ async function checkSlipAboveKeyboard({ page, button, shot, gone, check, layout 
   const { top, bottom } = await slip.evaluate((slip) => { const { top, bottom } = slip.getBoundingClientRect(); return { top, bottom } })
   check('the slip lies in the part of the screen that the keyboard leaves', top >= visibleTop && bottom <= visibleBottom)
   check('it lies at the top of that part on the iPhone, otherwise at its bottom', phone ? top <= visibleTop + 12 : bottom >= visibleBottom - 30)
-  await page.evaluate(() => {
-    delete window.visualViewport.offsetTop
-    delete window.visualViewport.height
-    window.visualViewport.dispatchEvent(new Event('resize'))
-  })
+  await showWholePage(page)
   const back = await slip.evaluate((slip) => { const { top, bottom } = slip.getBoundingClientRect(); return { top, fromBottom: window.innerHeight - bottom } })
   check('the slip is back at its usual place once the keyboard is put away', phone ? back.top >= 0 && back.top <= 12 : back.fromBottom === 24)
   // It would lie over what comes next.

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useVisiblePart } from './useVisiblePart'
 
 /** Gets the sheet's element while it is open, and null once it is put away. */
 export type SheetRef = (sheet: HTMLDialogElement | null) => void
@@ -11,11 +12,14 @@ interface Props {
   children: ReactNode
   /** Below Close, at the very foot. */
   foot?: ReactNode
+  /** A sheet with a field to type in stays above the on-screen keyboard. */
+  typedIn?: boolean
 }
 
-/** A sheet of the iPhone layout, slid up over the card. Escape or a tap beside it puts it away, as Close does. */
-export function Sheet({ name, onClose, sheetRef, children, foot }: Props) {
+/** A sheet slid up over the card; in the desktop layout it lies in the middle, as a dialog. Escape or a tap beside it puts it away, as Close does. */
+export function Sheet({ name, onClose, sheetRef, children, foot, typedIn = false }: Props) {
   const sheet = useRef<HTMLDialogElement>(null)
+  const visiblePart = useVisiblePart()
   useLayoutEffect(() => {
     const dialog = sheet.current!
     dialog.showModal()
@@ -31,6 +35,7 @@ export function Sheet({ name, onClose, sheetRef, children, foot }: Props) {
     <dialog
       ref={sheet}
       className="sheet"
+      style={typedIn ? visiblePart : undefined}
       aria-label={name}
       onCancel={(event) => {
         event.preventDefault()
