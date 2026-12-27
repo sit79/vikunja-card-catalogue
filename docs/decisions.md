@@ -161,6 +161,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
   - **Only where iOS keeps a strip for the home indicator** at the bottom, as in the home-screen app. In Safari, whose own bar lies below, and on an iPhone with square screen corners they keep 6 pt.
   - **One value for all iPhones,** because a web app can't ask for the screen's corner radius; on others it is a few points off.
   - The card in the typewriter reaches as low but keeps its 8 pt corners, because it is a paper card.
+  - Tried on a real iPhone (2026-12-27), in Safari and from the home screen: both look right.
 - **Pull to read again:** pulling the page down reads the cabinets, drawers, cards and the pencil notes on view from Vikunja again; the user stays at the same drawer and card, on the same side, and an unsaved pencil note stays.
   - **Where:** only in the home-screen app held upright, because Safari has a pull of its own and the desktop layout scrolls the page. It starts anywhere on the main screen but the bottom bar, drawer fronts and tabs included, where a tap still opens them; on a card only when its text is at the top. It also works on an empty drawer, in a cabinet without drawers and without any cabinets. "The catalogue could not be loaded" keeps its "Try again" instead.
   - **When not:** while something is in the typewriter, a sheet is open or a change is being saved; nor while a text field is in use, because with the on-screen keyboard open a finger moves the page over it.
