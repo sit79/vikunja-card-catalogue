@@ -168,6 +168,7 @@ Decided and built on 2026-12-27.
 - **Which cards are found is settled when Show is pressed.** A card that stops matching, because its priority was lowered for example, stays, so that none disappears under the user's hands. A refiled card stays found in its new drawer; a card that leaves the cabinet is gone.
 - **Reading again** works out the matches afresh. The filter stays even with one match left; with none it ends and the user stays where they are. If the card on view no longer matches, the found card that now lies in its place comes on view.
 - **What else ends a filter:** opening another cabinet, looking up a card that isn't among the found ones, typing a new card, and no found card being left.
+- Tried on a real iPhone (2026-12-27), in Safari and from the home screen: the keyboard opens at once, and the field and the Show button stay in view above it.
 
 ## The iPhone layout
 
