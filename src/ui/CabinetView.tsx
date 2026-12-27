@@ -333,7 +333,7 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
     wasTyping.current = typing
   }, [typing])
   return (
-    <div ref={page} className={['page', phone && 'phone', !reducedMotion && 'motion', pulled && 'pulled', readingAgain && 'reading-again'].filter(Boolean).join(' ')}>
+    <div ref={page} className={['page', phone && 'phone', homeScreen && 'home-screen', !reducedMotion && 'motion', pulled && 'pulled', readingAgain && 'reading-again'].filter(Boolean).join(' ')}>
       {(pulled || readingAgain) && (
         <p className="pull-line" role="status">
           {readingAgain ? 'Reading the drawers…' : pulled === 'far enough' ? 'Let go to read again' : 'Pull to read again'}

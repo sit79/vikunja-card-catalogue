@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
@@ -177,6 +177,34 @@ describe('pulling the page down', () => {
     expect(screen.getByRole('textbox', { name: 'Add a pencil note' })).toHaveValue('ask Grace')
   })
 
+  test('goes on when what is under the finger disappears', async () => {
+    const user = await openAt()
+    fake.delay('GET', /\/comments$/)
+    await user.click(button('Turn'))
+    const under = screen.getByText('Reading the pencil notes…')
+    drag(under, 60)
+    fake.release()
+    await screen.findByText('under the desk')
+    expect(under).not.toBeInTheDocument()
+    expect(screen.getByText('Pull to read again')).toBeInTheDocument()
+    letGo(under)
+    expect(screen.queryByText('Pull to read again')).not.toBeInTheDocument()
+    expect(page().style.getPropertyValue('--pulled')).toBe('')
+  })
+
+  test('is over when the browser scrolls already, or the iPhone is turned on its side', async () => {
+    await openAt()
+    const before = readings()
+    fireEvent.touchStart(card(), { touches: touch(100, 100) })
+    fireEvent.touchMove(card(), { touches: touch(100, 300), cancelable: false })
+    letGo(card())
+    drag(card(), FAR)
+    act(onItsSide)
+    expect(screen.queryByText('Let go to read again')).not.toBeInTheDocument()
+    letGo(card())
+    expect(readings()).toBe(before)
+  })
+
   test('works on an empty drawer', async () => {
     const user = await openAt()
     await user.click(drawer(/^Doing/))
@@ -240,6 +268,25 @@ describe('until Vikunja has answered, or when it doesn’t', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Drawers not read again: Vikunja can’t be reached.')
     expect(card()).toHaveTextContent(CABLES)
     await readAgain()
+  })
+
+  test('another cabinet whose drawers can’t be listed stays in the File sheet', async () => {
+    const user = await openAt()
+    const garden = fake.projects.find((p) => p.title === 'Garden')!
+    fake.fail('GET', new RegExp(`^/projects/${garden.id}/views/\\d+/buckets$`), 500)
+    pull(card())
+    await readAgain()
+    await user.click(button('File'))
+    expect(button('Beds')).toBeInTheDocument()
+  })
+
+  test('if only the pencil notes can’t be read, the back says so', async () => {
+    const user = await openAt()
+    await user.click(button('Turn'))
+    await screen.findByText('under the desk')
+    fake.fail('GET', /\/comments$/, 'network')
+    pull(card())
+    expect(await screen.findByText(/pencil notes couldn’t be read/)).toBeInTheDocument()
   })
 
   test('another cabinet can be opened only once it is over', async () => {

@@ -21,6 +21,8 @@ interface Finger {
   pulling: boolean
 }
 
+const nothing = () => {}
+
 /** Whether something under the finger is scrolled down: then the finger scrolls it back up first. */
 function isScrolledDown(from: Element, page: Element) {
   for (let e: Element | null = from; e && e !== page; e = e.parentElement) if (e.scrollTop > 0) return true
@@ -43,12 +45,25 @@ export function usePull(page: RefObject<HTMLElement | null>, enabled: boolean, o
     const element = page.current!
     let finger: Finger | null = null
     let farEnough = false
+    let touched: Element | null = null
 
     function letBack() {
+      listenOn(null)
       finger = null
       farEnough = false
       element.style.removeProperty('--pulled')
       setPulled(null)
+    }
+
+    /** The browser tells only the element the finger went down on, even once that is gone from the page, as "Reading the pencil notes…" may be. */
+    function listenOn(target: Element | null) {
+      touched?.removeEventListener('touchmove', onMove as EventListener)
+      touched?.removeEventListener('touchend', onEnd as EventListener)
+      touched?.removeEventListener('touchcancel', letBack)
+      touched = target
+      touched?.addEventListener('touchmove', onMove as EventListener, { passive: false })
+      touched?.addEventListener('touchend', onEnd as EventListener, { passive: false })
+      touched?.addEventListener('touchcancel', letBack)
     }
 
     function onStart(event: TouchEvent) {
@@ -58,6 +73,7 @@ export function usePull(page: RefObject<HTMLElement | null>, enabled: boolean, o
       // With the on-screen keyboard open, a finger moves the page over it.
       if (target.closest(NOT_HERE) || isScrolledDown(target, element) || document.activeElement?.matches(TEXT_FIELD)) return
       finger = { x: event.touches[0].clientX, y: event.touches[0].clientY, pulling: false }
+      listenOn(target)
     }
 
     function onMove(event: TouchEvent) {
@@ -73,6 +89,8 @@ export function usePull(page: RefObject<HTMLElement | null>, enabled: boolean, o
         // From the first move on, or the browser starts to scroll and keeps the finger.
         if (down && event.cancelable) event.preventDefault()
         if (undecided || !down) return
+        // The browser is scrolling already: then it is no pull, or the page would do both.
+        if (!event.cancelable) return letBack()
         finger!.pulling = true
       } else if (event.cancelable) event.preventDefault()
       const way = resisted(Math.max(dy - SLOP, 0))
@@ -93,16 +111,15 @@ export function usePull(page: RefObject<HTMLElement | null>, enabled: boolean, o
 
     // Not React's: it only listens passively to moves, and then the browser can't be kept from scrolling.
     element.addEventListener('touchstart', onStart, { passive: true })
-    element.addEventListener('touchmove', onMove, { passive: false })
-    element.addEventListener('touchend', onEnd, { passive: false })
-    element.addEventListener('touchcancel', letBack)
+    // Does nothing, but tells the browser from the start to wait for what a move is answered with.
+    element.addEventListener('touchmove', nothing, { passive: false })
     return () => {
       element.removeEventListener('touchstart', onStart)
-      element.removeEventListener('touchmove', onMove)
-      element.removeEventListener('touchend', onEnd)
-      element.removeEventListener('touchcancel', letBack)
+      element.removeEventListener('touchmove', nothing)
+      listenOn(null)
     }
   }, [page])
 
-  return pulled
+  // Turned on its side in the middle of a pull, the iPhone has none any more.
+  return enabled ? pulled : null
 }

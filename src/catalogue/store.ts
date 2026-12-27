@@ -167,7 +167,8 @@ type Read = Pick<CatalogueReady, 'userId' | 'cabinets' | 'withdrawalCabinetId' |
  * drawer makes room for the one that now lies in its place, or the last one; a drawer or cabinet that is gone, for the first one.
  */
 function withReadAgain(s: CatalogueReady, { buckets, ...read }: Read): CatalogueReady {
-  const fresh = { ...s, ...read, pencilNoteSaves: s.pencilNoteSaves + 1 }
+  // A cabinet whose drawers couldn't be listed this time keeps the ones known.
+  const fresh = { ...s, ...read, cabinetDrawers: { ...s.cabinetDrawers, ...read.cabinetDrawers }, pencilNoteSaves: s.pencilNoteSaves + 1 }
   if (read.cabinet?.id !== s.cabinet?.id) return openedAt(fresh, buckets)
   const { drawer: before, position } = onView(s)
   const ready = withBuckets(fresh, buckets)
@@ -264,12 +265,15 @@ export function useCatalogue(
           cabinets.map((c) =>
             client.buckets(c.id, c.view.id).catch((error: unknown) => {
               if (error instanceof SessionEndedError) throw error
-              return []
+              return null
             }),
           ),
         ),
       ])
-      const cabinetDrawers = Object.fromEntries(cabinets.map((c, i) => [c.id, drawerLists[i].map((b) => ({ id: b.id, name: b.title }))]))
+      const cabinetDrawers = Object.fromEntries(cabinets.flatMap((c, i) => {
+        const buckets = drawerLists[i]
+        return buckets ? [[c.id, buckets.map((b) => ({ id: b.id, name: b.title }))]] : []
+      }))
       return { userId: user.id, cabinets, withdrawalCabinetId, cabinetDrawers, cabinet, buckets }
     },
     [client, withdrawalCabinet],

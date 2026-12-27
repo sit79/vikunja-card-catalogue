@@ -48,7 +48,7 @@ const shareOf = (card: HTMLElement, dx: number) => (card.offsetWidth ? Math.min(
 /**
  * Handlers for a card that is used with a finger: it follows a sideways drag and tilts, and the card
  * behind straightens by `--away`, the share of the way the card on view has gone. Scrolling up
- * and down is the browser's (`touch-action` in the styles), and so is a drag while text on the card is
+ * and down is the browser's (`touch-action` in the styles), or pulls the page down (`usePull`), and so is a drag while text on the card is
  * selected: it changes the selection. The mouse doesn't swipe.
  */
 export function useCardGestures({ onUncover, onLetBack, onSwipe }: Swiping) {
