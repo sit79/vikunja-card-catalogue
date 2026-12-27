@@ -28,6 +28,8 @@ export interface CatalogueReady {
   readingAgain: boolean
   /** Goes up whenever a pencil note was saved or everything was read again, so that a back in view reads its pencil notes again. */
   pencilNoteSaves: number
+  /** How often everything was read: 1 once the catalogue has opened, and one more each time it was read again. */
+  timesRead: number
   slip: Slip | null
 }
 
@@ -168,7 +170,7 @@ type Read = Pick<CatalogueReady, 'userId' | 'cabinets' | 'withdrawalCabinetId' |
  */
 function withReadAgain(s: CatalogueReady, { buckets, ...read }: Read): CatalogueReady {
   // A cabinet whose drawers couldn't be listed this time keeps the ones known.
-  const fresh = { ...s, ...read, cabinetDrawers: { ...s.cabinetDrawers, ...read.cabinetDrawers }, pencilNoteSaves: s.pencilNoteSaves + 1 }
+  const fresh = { ...s, ...read, cabinetDrawers: { ...s.cabinetDrawers, ...read.cabinetDrawers }, pencilNoteSaves: s.pencilNoteSaves + 1, timesRead: s.timesRead + 1 }
   if (read.cabinet?.id !== s.cabinet?.id) return openedAt(fresh, buckets)
   const { drawer: before, position } = onView(s)
   const ready = withBuckets(fresh, buckets)
@@ -284,7 +286,7 @@ export function useCatalogue(
     readEverything().then(({ buckets, ...read }) => {
       if (!live.current) return
       const empty: CatalogueReady = {
-        status: 'ready', ...read, buckets: null, drawers: null, drawerId: null, cardId: null, saving: false, readingAgain: false, pencilNoteSaves: 0, slip: null,
+        status: 'ready', ...read, buckets: null, drawers: null, drawerId: null, cardId: null, saving: false, readingAgain: false, pencilNoteSaves: 0, timesRead: 1, slip: null,
       }
       setState(openedAt(empty, buckets))
     }).catch(fail)

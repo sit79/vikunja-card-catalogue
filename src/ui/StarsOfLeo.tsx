@@ -33,3 +33,25 @@ export function StarsOfLeo() {
     </svg>
   )
 }
+
+/** When the beam in the styles (`beam`, 1.1 s from edge to edge) reaches this far across the knob, in ms; a glint is brightest a little later. */
+const reachedAt = (x: number) => Math.round(150 + x * 12.6)
+
+/** The stars lighting up one after the other while the beam of sunlight passes over them. */
+export function StarGlints() {
+  return (
+    <svg className="glints" viewBox="0 0 52 52" aria-hidden="true">
+      {STARS.map(({ name, x, y, radius }) => {
+        const [far, near] = [radius * 2.3 + 1, radius * 0.42]
+        return (
+          <path
+            key={name}
+            className="glint"
+            style={{ animationDelay: `${reachedAt(x)}ms` }}
+            d={`M${x} ${y - far}L${x + near} ${y - near}L${x + far} ${y}L${x + near} ${y + near}L${x} ${y + far}L${x - near} ${y + near}L${x - far} ${y}L${x - near} ${y - near}Z`}
+          />
+        )
+      })}
+    </svg>
+  )
+}
