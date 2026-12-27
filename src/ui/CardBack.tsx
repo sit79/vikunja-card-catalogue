@@ -27,7 +27,7 @@ interface Props {
   onEditing(note: PencilNote | null): void
   /** Saves an edited pencil note (null: nothing was typed); resolves to whether it now says so. */
   onSaveEdited(note: PencilNote, typed: string | null): Promise<boolean>
-  /** Goes up whenever a pencil note was saved: they are read again. */
+  /** Goes up whenever a pencil note was saved or everything was read again: they are read again. */
   saves: number
   /** A change is on its way to Vikunja: the controls wait. */
   saving: boolean

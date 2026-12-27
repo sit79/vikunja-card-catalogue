@@ -4,7 +4,7 @@ import { hasSelectedText } from './hasSelectedText'
 /** A finger put down on these is theirs: it never swipes the card. */
 const CONTROLS = 'a, button, input, select, option, textarea, label, summary, [role="button"]'
 /** A finger that moves less than this isn't going anywhere yet. */
-const SLOP = 10
+export const SLOP = 10
 /** A drag has to go further than this to switch cards. */
 const SWIPE_DISTANCE = 70
 /** How many points of drag tilt the card by one degree. */

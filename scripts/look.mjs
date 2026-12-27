@@ -4,6 +4,7 @@
  *
  *   npm run look                    the tour below
  *   npm run look -- steps.mjs       your own steps: a module whose default export replaces the tour
+ *   LAYOUT=phone npm run look       only one layout (or desktop); the two can run side by side
  *   npm run look -- --serve         only serve it, to try it by hand (log in as ada / correct horse)
  *   npm run look -- --serve-lan     the same for a phone on the same network; it serves only the built app, not the project's files
  *
@@ -18,10 +19,13 @@ import { getResponse } from 'msw'
 import { chromium } from 'playwright-core'
 import { build, createServer, preview } from 'vite'
 
-const LAYOUTS = {
+const ALL_LAYOUTS = {
   desktop: { viewport: { width: 1200, height: 900 } },
   phone: { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
 }
+const only = process.env.LAYOUT
+if (only && !(only in ALL_LAYOUTS)) throw new Error(`There is no layout “${only}”, only ${Object.keys(ALL_LAYOUTS).join(' and ')}.`)
+const LAYOUTS = only ? { [only]: ALL_LAYOUTS[only] } : ALL_LAYOUTS
 
 const checkItem = (text, checked = false) =>
   `<li data-checked="${checked}" data-type="taskItem"><label><input type="checkbox"${checked ? ' checked="checked"' : ''}><span></span></label><div><p>${text}</p></div></li>`
@@ -120,6 +124,8 @@ async function tour({ page, logIn, button, drawer, shot, finger, check, fake, la
   await shot('back')
   // Here, because Front is the longest label.
   if (phone) await checkBottomBar(page, check)
+  if (phone) await checkBarReachesDown(page, check)
+  if (phone) await checkPull(page, drawer, shot, check, fake)
   await button('Next continuation card').click()
   await shot('continuation-card')
   await button('Front').click()
@@ -248,6 +254,81 @@ async function checkBottomBar(page, check) {
     check(`the bottom bar's buttons are large enough for a finger and their labels at ${width} px (not: ${wrong.join(', ')})`, wrong.length === 0)
   }
   await page.setViewportSize(size)
+}
+
+/**
+ * Pulls the page down to read again, as in the home-screen app, with touches that the browser itself handles: only so does it show
+ * whether it scrolls, swipes or taps instead. Starts and ends on the back of the first card.
+ */
+async function checkPull(page, drawer, shot, check, fake) {
+  const chrome = await page.context().newCDPSession(page)
+  // Chrome can't be told here to act as if opened from the home screen, so the page is; it asks again whenever it is drawn, as for the drawer below.
+  await page.evaluate(() => {
+    window.askedBrowser = window.matchMedia
+    window.matchMedia = (query) => (query === '(display-mode: standalone)' ? Object.assign(new EventTarget(), { matches: true }) : window.askedBrowser(query))
+  })
+  const touch = (type, x, y) => chrome.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+  const drag = async (x, from, to) => {
+    await touch('touchStart', x, from)
+    for (let part = 1; part <= 10; part++) await touch('touchMove', x, from + ((to - from) * part) / 10)
+  }
+  const line = page.locator('.pull-line')
+  const top = () => page.locator('.drawers').evaluate((drawers) => drawers.getBoundingClientRect().top)
+  const reads = () => fake.requests.filter((r) => r.path.endsWith('/projects')).length
+  const middle = async (locator) => { const { x, y, width, height } = await locator.boundingBox(); return [x + width / 2, y + height / 2] }
+
+  await drawer('Open')
+  await page.getByRole('navigation', { name: 'Cards in this drawer' }).getByRole('button', { name: /Oil the wooden/ }).click()
+  const text = page.locator('.on-view .card-text')
+  const [before, place] = [reads(), await top()]
+  await text.evaluate((text) => { text.scrollTop = 200 })
+  await drag(200, 400, 500)
+  check('a finger on a text that is scrolled down scrolls it, and pulls nothing', await line.count() === 0 && await text.evaluate((text) => text.scrollTop) < 200)
+  await touch('touchEnd')
+  await text.evaluate((text) => { text.scrollTop = 0 })
+
+  await drag(200, 400, 450)
+  await shot('pull')
+  await touch('touchEnd')
+  await line.waitFor({ state: 'detached' })
+  fake.delay('GET', /^\/projects$/)
+  const [x, y] = await middle(page.getByRole('navigation', { name: 'Drawers' }).getByRole('button', { name: /^Doing/ }))
+  await drag(x, y, y + 250)
+  await page.getByText('Let go to read again').waitFor()
+  await shot('pull-far-enough')
+  check('the page follows the finger, but not all the way', await top() > place + 64 && await top() < place + 200)
+  check('the page itself stays put, so that nothing scrolls', await page.evaluate(() => scrollY === 0 && document.documentElement.scrollHeight === innerHeight))
+  await touch('touchEnd')
+  await page.getByText('Reading the drawers…').waitFor()
+  await shot('reading-again')
+  check('the page stays down a little until it is read', Math.abs(await top() - place - 56) < 1)
+  const box = await line.boundingBox()
+  check('the typed line is above the drawer fronts', box.y >= 0 && box.y + box.height <= await top() + 1)
+  fake.release()
+  await line.waitFor({ state: 'detached' })
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)))
+  check('then it is back in its place', await top() === place)
+  check('one pull read once, and did not open the drawer under the finger', reads() === before + 1 && await page.getByText('Oil the wooden cutting boards.').first().isVisible())
+  await page.evaluate(() => { window.matchMedia = window.askedBrowser })
+  await chrome.detach()
+  await drawer('Open')
+  await page.getByRole('button', { name: 'Turn', exact: true }).click()
+  await page.getByRole('list', { name: 'Pencil notes' }).waitFor()
+}
+
+/** Checks how far above the edge the bottom bar ends, with the strips an iPhone keeps for its status bar and home indicator. */
+async function checkBarReachesDown(page, check) {
+  const chrome = await page.context().newCDPSession(page)
+  await chrome.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } })
+  const { below, above } = await page.evaluate(() => ({
+    below: window.innerHeight - document.querySelector('.bottom-bar').getBoundingClientRect().bottom,
+    above: document.querySelector('.drawers').getBoundingClientRect().top,
+  }))
+  check('the page keeps clear of the status bar, so that the next check sees the strips', above >= 59)
+  check(`the bottom bar ends 18 px above the edge (not: ${below})`, below === 18)
+  await chrome.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0 } })
+  check('the strips are gone again', await page.locator('.drawers').evaluate((drawers) => drawers.getBoundingClientRect().top) === 4)
+  await chrome.detach()
 }
 
 /** Where the parts of the front on view are. Tests run without a layout, so only a browser can tell. */
