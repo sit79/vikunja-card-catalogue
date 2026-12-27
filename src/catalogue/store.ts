@@ -137,13 +137,25 @@ export function shownDrawers({ drawers, found }: Pick<CatalogueReady, 'drawers' 
   return drawers.map((d) => ({ ...d, cards: d.cards.filter((c) => found.cardIds.has(c.id)) }))
 }
 
+/** The cards in these drawers that match, and what is kept of them while only they are shown; a label has the name it has on them now. */
+function findIn(drawers: Drawer[], query: FindQuery): { cards: Card[]; found: NonNullable<CatalogueReady['found']> } {
+  const cards = finder(drawers.flatMap((d) => d.cards))(query)
+  const label = cards[0]?.labels.find((l) => l.id === query.label?.id) ?? query.label
+  return { cards, found: { query: { ...query, label }, cardIds: new Set(cards.map((c) => c.id)) } }
+}
+
+/** All cards are shown again, with the same one on view. */
+function withAllShown(s: CatalogueReady): CatalogueReady {
+  return { ...s, cardId: onView(s).card?.id ?? s.cardId, found: null }
+}
+
 /** What finding cards leads to: the state with only them shown, or, for a single one, with it on view among all cards. Null if there is none. */
 export function afterFinding(s: CatalogueReady, query: FindQuery): CatalogueReady | null {
   const drawers = s.drawers ?? []
-  const cards = finder(drawers.flatMap((d) => d.cards))(query)
+  const { cards, found } = findIn(drawers, query)
   const { drawer, card } = onView(s)
   const start = startOfFind(drawers, cards, query, { drawerId: drawer?.id ?? null, cardId: card?.id ?? null })
-  return start && { ...s, ...start, found: cards.length > 1 ? { query, cardIds: new Set(cards.map((c) => c.id)) } : null }
+  return start && { ...s, ...start, found: cards.length > 1 ? found : null }
 }
 
 /** The open drawer and the card on view, with the card's position among those shown in the drawer. */
@@ -201,8 +213,8 @@ function withReadAgain(s: CatalogueReady, { buckets, ...read }: Read): Catalogue
   const fresh = { ...s, ...read, cabinetDrawers: { ...s.cabinetDrawers, ...read.cabinetDrawers }, pencilNoteSaves: s.pencilNoteSaves + 1, timesRead: s.timesRead + 1 }
   if (read.cabinet?.id !== s.cabinet?.id) return openedAt(fresh, buckets)
   const all = withBuckets({ ...fresh, found: null }, buckets)
-  const cards = s.found ? finder(all.drawers!.flatMap((d) => d.cards))(s.found.query) : []
-  const ready = { ...all, found: s.found && cards.length ? { ...s.found, cardIds: new Set(cards.map((c) => c.id)) } : null }
+  const again = s.found && findIn(all.drawers!, s.found.query)
+  const ready = { ...all, found: again?.cards.length ? again.found : null }
   const { drawer: before, card: was } = onView(s)
   // The card's place among the cards shown from now on: all of them once the filter has ended.
   const cardsBefore = (ready.found ? before : s.drawers?.find((d) => d.id === before?.id))?.cards ?? []
@@ -440,7 +452,7 @@ export function useCatalogue(
 
   const find = useCallback((query: FindQuery) => update((s) => afterFinding(s, query) ?? s), [update])
 
-  const showAll = useCallback(() => update((s) => ({ ...s, found: null })), [update])
+  const showAll = useCallback(() => update(withAllShown), [update])
 
   const openDrawer = useCallback(
     (id: number) => update((s) => ({ ...s, ...atDrawer(shownDrawers(s)?.find((d) => d.id === id)) })),
@@ -770,7 +782,10 @@ export function useCatalogue(
           const drawer = buckets?.find(holdsCard)
           const outcome = `Card #${task.index} typed${drawer ? ` and filed in ${drawer.title}` : ''}`
           return {
-            apply: (s) => (buckets && drawer && s.cabinet?.id === cabinet.id ? { ...withBuckets(s, buckets), drawerId: drawer.id, cardId: task.id, found: null } : s),
+            apply: (s) => {
+              if (s.cabinet?.id !== cabinet.id) return s
+              return buckets && drawer ? { ...withBuckets(s, buckets), drawerId: drawer.id, cardId: task.id, found: null } : withAllShown(s)
+            },
             slip: problems.length ? slip('error', `${outcome}, but ${problems.join('; ')}.`) : slip('confirmation', `${outcome}.`),
           }
         },

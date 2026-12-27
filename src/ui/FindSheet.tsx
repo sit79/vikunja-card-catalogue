@@ -21,7 +21,7 @@ export function FindSheet({ cards, query, onFind, onShowAll, onClose, sheetRef }
   const id = useId()
   const [typed, setTyped] = useState(query ?? NOTHING)
   const find = useMemo(() => finder(cards), [cards])
-  const labels = useMemo(() => labelsOn(cards), [cards])
+  const labels = useMemo(() => labelsOn(cards, query?.label), [cards, query])
   const found = find(typed)
   const words = useRef<HTMLInputElement>(null)
   // Once the sheet is open: it gives the focus to its first control itself. In the same go as the tap, or an iPhone keeps its keyboard shut.

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { TEXT_FIELD } from './usePull'
+import { TEXT_FIELD } from './textField'
 
 /** Calls `onSlash` when / is pressed, unless the user is typing or `active` is false. */
 export function useSlashKey(active: boolean, onSlash: () => void) {

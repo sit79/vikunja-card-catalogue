@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { TEXT_FIELD } from './textField'
 import { hasSelectedText } from './hasSelectedText'
 import { SLOP } from './useCardGestures'
 
@@ -12,7 +13,6 @@ const fingersWay = (down: number) => (down * FURTHEST) / (FURTHEST - down)
 
 /** Where a finger never pulls: the bottom bar, and the knob on its own. */
 const NOT_HERE = '.bottom-bar, .knob-alone'
-export const TEXT_FIELD = 'input:not([type="checkbox"]), textarea, [contenteditable="true"]'
 
 /** How far the page is pulled down: far enough for letting go to count, or not yet; null: it isn't. */
 export type Pulled = 'not far enough' | 'far enough' | null

@@ -52,13 +52,13 @@ export function FilingActions({ cabinets, where, withdrawalCabinetId, onRefile, 
       <button type="button" className="btn" disabled={disabled} onClick={onRetype}>
         {retypeLabel}
       </button>
-      <OtherCards onTypeNew={onTypeNew} onFind={onFind} disabled={disabled} />
+      <OtherActions onTypeNew={onTypeNew} onFind={onFind} disabled={disabled} />
     </>
   )
 }
 
 /** What doesn't concern the card on view: type a new one, find others. All that an empty drawer offers, as it has no card to file. */
-export function OtherCards({ onTypeNew, onFind, disabled }: Pick<Props, 'onTypeNew' | 'onFind' | 'disabled'>) {
+export function OtherActions({ onTypeNew, onFind, disabled }: Pick<Props, 'onTypeNew' | 'onFind' | 'disabled'>) {
   return (
     <>
       <button type="button" className="btn" disabled={disabled} onClick={onTypeNew}>

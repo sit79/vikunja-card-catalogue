@@ -695,7 +695,7 @@ export function foundLine({ text, label, lowestPriority }: FindQuery, count: num
   return `Found: ${by.join(', ')} · ${cardCount(count)}`
 }
 
-/** The labels on these cards, once each, by name. */
-export function labelsOn(cards: Card[]): CardLabel[] {
-  return [...new Map(cards.flatMap((c) => c.labels).map((l) => [l.id, l])).values()].sort((a, b) => a.name.localeCompare(b.name))
+/** The labels on these cards, once each, by name; also `chosen`, which may be on none of them any more. */
+export function labelsOn(cards: Card[], chosen: CardLabel | null = null): CardLabel[] {
+  return [...new Map([...(chosen ? [chosen] : []), ...cards.flatMap((c) => c.labels)].map((l) => [l.id, l])).values()].sort((a, b) => a.name.localeCompare(b.name))
 }

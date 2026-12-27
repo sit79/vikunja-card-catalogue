@@ -139,6 +139,46 @@ describe('a filter', () => {
     expect(card()).toHaveTextContent(FENCE)
   })
 
+  test('× leaves the user at a card that was refiled into the drawer they had gone on to', async () => {
+    const user = await withAntennas()
+    fake.delay('PUT', /\/buckets\/\d+\/tasks$/)
+    await user.click(button('Inbox'))
+    await user.click(drawer(/^Inbox/))
+    expect(screen.getByText('No card found in this drawer.')).toBeInTheDocument()
+    fake.release()
+    await waitFor(() => expect(card()).toHaveTextContent(ANTENNA))
+    await user.click(button('Show all cards'))
+    expect(tabs()).toEqual(['#1', '#2'])
+    expect(card()).toHaveTextContent(ANTENNA)
+  })
+
+  test('its line opens the Find sheet with the words selected, so that typing replaces them', async () => {
+    const user = await withAntennas()
+    await user.click(line()!)
+    await user.keyboard('fence')
+    expect(words()).toHaveValue('fence')
+  })
+
+  test('its label can be taken away in the Find sheet even if no card has it any more', async () => {
+    const user = await openCatalogue()
+    await user.click(button('Find a card'))
+    await user.selectOptions(sheet().getByRole('combobox', { name: 'Label' }), 'Home')
+    await user.click(show())
+    await user.click(button('Withdraw to “Dropped”'))
+    await waitFor(() => expect(line()).toHaveTextContent('· 1 card'))
+    fake.task(MAST).labelIds = []
+    // Any saved change brings the card as Vikunja has it now.
+    await user.selectOptions(within(card()).getByRole('combobox', { name: 'Priority' }), 'Low')
+    await screen.findByText('Priority set to Low.')
+
+    await user.click(line()!)
+    expect(sheet().getByRole('combobox', { name: 'Label' })).toHaveDisplayValue('Home')
+    expect(show()).toHaveTextContent('No card found')
+    await user.selectOptions(sheet().getByRole('combobox', { name: 'Label' }), 'Any label')
+    await user.type(words(), 'antenna')
+    expect(show()).toHaveTextContent('Show 3 cards')
+  })
+
   test('its line opens the Find sheet as it was filled in, to change it or to show all cards', async () => {
     const user = await openCatalogue()
     await user.click(button('Find a card'))
@@ -297,6 +337,19 @@ describe('what ends a filter', () => {
     expect(line()).not.toBeInTheDocument()
     expect(drawers()).toEqual(['Inbox2 cards', ...ALL.slice(1)])
   })
+
+  test('typing a new card, even if the drawers can’t be read afterwards', async () => {
+    const user = await withAntennas()
+    await user.click(button('Next card'))
+    await user.click(button('Type a new card'))
+    await user.type(await screen.findByRole('textbox', { name: 'Title' }), 'Water the ferns.')
+    fake.fail('GET', /\/buckets\/tasks$/, 500)
+    await user.click(button('Save card'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('typed, but the drawers couldn’t be read again')
+    expect(line()).not.toBeInTheDocument()
+    expect(card()).toHaveTextContent(MAST)
+  })
 })
 
 describe('reading again', () => {
@@ -361,6 +414,13 @@ describe('reading again', () => {
     await readAgain()
     expect(tabs()).toEqual(['#2', '#4'])
     expect(card()).toHaveTextContent(ANTENNA)
+  })
+
+  test('a label that was renamed has its new name in the line', async () => {
+    await withHome()
+    fake.labels.find((l) => l.title === 'Home')!.title = 'House'
+    await readAgain()
+    expect(line()).toHaveTextContent('Found: House · 2 cards')
   })
 
   test('once the filter has ended, the place of a card that is gone is counted among all cards', async () => {
@@ -488,5 +548,25 @@ describe('motion', () => {
     await find(user, '#4')
     await find(user, '#2')
     expect(document.querySelectorAll('.leaving-right')).toHaveLength(1)
+  })
+
+  test('so does one that the filter had hidden', async () => {
+    allowMotion()
+    const user = await openCatalogue()
+    await user.click(button('Find a card'))
+    await user.selectOptions(sheet().getByRole('combobox', { name: 'Label' }), 'Home')
+    await user.click(show())
+    await user.click(button('Find a card'))
+    await user.selectOptions(sheet().getByRole('combobox', { name: 'Label' }), 'Any label')
+    await user.type(words(), '#2{Enter}')
+    expect(document.querySelectorAll('.leaving-right')).toHaveLength(1)
+  })
+
+  test('the card of a drawer without found cards keeps saying so while it leaves', async () => {
+    allowMotion()
+    const user = await withAntennas()
+    await user.click(drawer(/^Inbox/))
+    await user.click(button('Show all cards'))
+    expect(document.querySelector('.leaving .empty-card')).toHaveTextContent('No card found in this drawer.')
   })
 })

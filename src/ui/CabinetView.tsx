@@ -7,7 +7,7 @@ import { CabinetSwitch } from './CabinetSwitch'
 import { CardBack, NO_DRAFT, type PencilNoteDraft } from './CardBack'
 import { CardFront, EmptyCard } from './CardFront'
 import { CardTabs } from './CardTabs'
-import { FilePanel, FilingActions, OtherCards } from './FilePanel'
+import { FilePanel, FilingActions, OtherActions } from './FilePanel'
 import { FindSheet } from './FindSheet'
 import { Knob } from './Knob'
 import { NotLoaded } from './NotLoaded'
@@ -40,6 +40,8 @@ interface OnDesk {
   drawer: Drawer
   card: Card | null
   turned: boolean
+  /** Only found cards were shown when it was laid there. */
+  filtered: boolean
 }
 const nameOnDesk = ({ drawer, card }: OnDesk) => (card ? `card ${card.id}` : `drawer ${drawer.id}`)
 
@@ -96,13 +98,14 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
   const turned = card !== null && turnedId === card.id
   // Forgotten once it is left, so that it is front up too when the user comes back to it.
   if (turnedId !== null && !turned) setTurnedId(null)
+  const filtered = state.found !== null
   /** The next or previous card, around the ends of the drawer; none for a drawer's only card. */
   const neighbour = (direction: Direction): (OnDesk & { card: Card }) | null => {
     if (!drawer || drawer.cards.length < 2) return null
     const { cards } = drawer
-    return { drawer, card: cards[(position + direction + cards.length) % cards.length], turned: false }
+    return { drawer, card: cards[(position + direction + cards.length) % cards.length], turned: false, filtered }
   }
-  const pile = usePile<OnDesk>({ top: drawer && { drawer, card, turned }, neighbour, idOf: nameOnDesk, otherwise: 1, covered: typing })
+  const pile = usePile<OnDesk>({ top: drawer && { drawer, card, turned, filtered }, neighbour, idOf: nameOnDesk, otherwise: 1, covered: typing })
   // The number pressed in a see-also goes away with its card: the focus goes to the card that comes on view,
   // unless the user has gone on meanwhile.
   const [lookingUp, setLookingUp] = useState(false)
@@ -197,10 +200,10 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
       disabled={waiting}
     />
   ) : (
-    <OtherCards onTypeNew={typeNew} onFind={openFindSheet} disabled={waiting} />
+    <OtherActions onTypeNew={typeNew} onFind={openFindSheet} disabled={waiting} />
   )
-  const drawOnDesk = ({ drawer, card, turned }: OnDesk, place: Place) => {
-    if (!card) return <EmptyCard drawerName={drawer.name} filtered={state.found !== null} />
+  const drawOnDesk = ({ drawer, card, turned, filtered }: OnDesk, place: Place) => {
+    if (!card) return <EmptyCard drawerName={drawer.name} filtered={filtered} />
     const onView = place === 'on view'
     if (!turned) {
       return (

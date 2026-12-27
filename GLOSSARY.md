@@ -90,7 +90,10 @@ _Avoid_: open, follow, jump to
 
 **Find**:
 Narrow the open cabinet to the cards that match a card number, words, a label or a lowest priority. Only the open cabinet is meant; going to a card named in a see-also is looking up.
-_Avoid_: search, filter
+_Avoid_: search
+
+**Filter**:
+What is on while the open cabinet shows only the found cards, until it is cleared or ends by itself. A single found card is just brought on view, without one.
 
 **Refile**:
 Move a card to another drawer, in the same cabinet or another one.
