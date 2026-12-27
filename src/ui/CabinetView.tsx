@@ -20,6 +20,7 @@ import { useHomeScreen, usePhone, useReducedMotion } from './useMedia'
 import { PullLine } from './PullLine'
 import { usePull } from './usePull'
 import { useSheet } from './useSheet'
+import { useSunlight } from './useSunlight'
 import { VersionLine } from './VersionLine'
 
 /** What is in the typewriter: the card on view (the Retype view), a new card, one of the card's pencil notes, or nothing. */
@@ -314,7 +315,6 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
     focusBackToKnob.current = knobFocused
     cabinetSheet.show()
   }
-  const knob = <Knob onOpen={openCabinetSheet} hadFocus={knobHadFocus} />
   const reducedMotion = useReducedMotion()
   const page = useRef<HTMLDivElement>(null)
   useKeepFocus(page, ready?.saving ?? false)
@@ -333,6 +333,12 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
     catalogue.readAgain()
   })
   const readingAgain = phone && ((ready?.readingAgain ?? false) || settling)
+  const sunlit = useSunlight(ready?.timesRead ?? 0, {
+    canShine: phone && !reducedMotion && inTypewriter === null && sheetElement === null && ready !== null && ready.drawers !== null,
+    reading: ready?.readingAgain ?? false,
+    pageHeldDown: pulled !== null || readingAgain,
+  })
+  const knob = <Knob onOpen={openCabinetSheet} hadFocus={knobHadFocus} sunlit={sunlit} />
   // The browser gives the focus back to the knob that opened the sheet, but by then another may have taken its place.
   useEffect(() => {
     if (cabinetSheet.open || !focusBackToKnob.current) return

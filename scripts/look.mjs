@@ -285,7 +285,7 @@ async function checkBottomBar(page, check) {
  * Pulls the page down to read again, as in the home-screen app, with touches that the browser itself handles: only so does it show
  * whether it scrolls, swipes or taps instead. Starts and ends on the back of the first card.
  */
-async function checkPull({ page, drawer, shot, touch, slide, homeScreen, check, fake }) {
+async function checkPull({ page, drawer, shot, shotAt, touch, slide, homeScreen, check, fake }) {
   await homeScreen(true)
   const line = page.locator('.pull-line')
   const top = () => page.locator('.drawers').evaluate((drawers) => drawers.getBoundingClientRect().top)
@@ -324,6 +324,11 @@ async function checkPull({ page, drawer, shot, touch, slide, homeScreen, check, 
   check('the typed line is above the drawer fronts', box.y >= 0 && box.y + box.height <= await top() + 1)
   fake.release()
   await line.waitFor({ state: 'detached' })
+  const knob = page.locator('.knob.sunlit')
+  await knob.waitFor()
+  await shotAt('sunlight', 700)
+  check('sunlight on the knob changes nothing about its size', await page.locator('.knob').evaluate((knob) => knob.offsetWidth === 52 && knob.scrollWidth <= knob.clientWidth))
+  await knob.waitFor({ state: 'detached' })
   await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)))
   check('then it is back in its place', await top() === place)
   check('one pull read once, and did not open the drawer under the finger', reads() === before + 1 && await page.getByText('Oil the wooden cutting boards.').first().isVisible())
