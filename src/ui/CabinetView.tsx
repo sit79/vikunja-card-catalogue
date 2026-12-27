@@ -333,9 +333,11 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
     catalogue.readAgain()
   })
   const readingAgain = phone && ((ready?.readingAgain ?? false) || settling)
+  // A sheet is also the only way to the typewriter here.
   const sunlit = useSunlight(ready?.timesRead ?? 0, {
-    canShine: phone && !reducedMotion && inTypewriter === null && sheetElement === null && !cabinetSheet.open && ready !== null && ready.drawers !== null,
-    pageAtRest: !pulled && !readingAgain,
+    canShine: phone && !reducedMotion && sheetElement === null && ready !== null && ready.drawers !== null,
+    reading: ready?.readingAgain ?? false,
+    pageHeldDown: pulled !== null || readingAgain,
   })
   const knob = <Knob onOpen={openCabinetSheet} hadFocus={knobHadFocus} sunlit={sunlit} />
   // The browser gives the focus back to the knob that opened the sheet, but by then another may have taken its place.

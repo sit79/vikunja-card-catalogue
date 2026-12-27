@@ -123,6 +123,17 @@ describe('no sunlight', () => {
     expect(sunlit()).toBe(false)
   })
 
+  test('when the page is pulled down before it came, and that reading fails', async () => {
+    await openCatalogue()
+    expect(sunlit()).toBe(false)
+    fake.fail('GET', /^\/projects$/, 'network')
+    pull()
+    await screen.findByRole('alert')
+    await waitFor(() => expect(document.querySelector('.reading-again')).toBeNull())
+    await wait(AMPLE)
+    expect(sunlit()).toBe(false)
+  })
+
   test('when the catalogue couldn’t be loaded, but once trying again worked', async () => {
     fake.fail('GET', /^\/projects$/, 'network')
     render(<App />)

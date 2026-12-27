@@ -34,8 +34,8 @@ export function StarsOfLeo() {
   )
 }
 
-/** When the beam in the styles (`beam`, 1.1 s from edge to edge) reaches this far across the knob, in ms; a glint is brightest a little later. */
-const reachedAt = (x: number) => Math.round(150 + x * 12.6)
+/** When the beam in the styles (`beam`, 1.1 s) reaches a star, in ms: it goes from left to right, and leans, so that its lower end comes later. */
+const reachedAt = (x: number, y: number) => Math.round(150 + (x + (y - 26) * Math.tan((24 * Math.PI) / 180)) * 12.6)
 
 /** The stars lighting up one after the other while the beam of sunlight passes over them. */
 export function StarGlints() {
@@ -47,7 +47,7 @@ export function StarGlints() {
           <path
             key={name}
             className="glint"
-            style={{ animationDelay: `${reachedAt(x)}ms` }}
+            style={{ animationDelay: `${reachedAt(x, y)}ms` }}
             d={`M${x} ${y - far}L${x + near} ${y - near}L${x + far} ${y}L${x + near} ${y + near}L${x} ${y + far}L${x - near} ${y + near}L${x - far} ${y}L${x - near} ${y - near}Z`}
           />
         )

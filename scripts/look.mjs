@@ -327,7 +327,7 @@ async function checkPull({ page, drawer, shot, shotAt, touch, slide, homeScreen,
   const knob = page.locator('.knob.sunlit')
   await knob.waitFor()
   await shotAt('sunlight', 700)
-  check('sunlight on the knob changes nothing about its size or the bar', await page.locator('.knob').evaluate((knob) => knob.offsetWidth === 52 && knob.scrollWidth <= knob.clientWidth))
+  check('sunlight on the knob changes nothing about its size', await page.locator('.knob').evaluate((knob) => knob.offsetWidth === 52 && knob.scrollWidth <= knob.clientWidth))
   await knob.waitFor({ state: 'detached' })
   await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)))
   check('then it is back in its place', await top() === place)
