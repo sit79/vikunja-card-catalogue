@@ -8,7 +8,7 @@ export const fakeVisualViewport = visiblePart as unknown as VisualViewport
 
 /**
  * What an iPhone does when the on-screen keyboard opens or the page is then scrolled: the page keeps its size, `offsetTop` of it is
- * pushed off the top of the screen, and `height` is left to see. Read in the CSSOM View specification; tests can't tell what a real iPhone does.
+ * pushed off the top of the screen, and `height` is left to see. An assumption: only a real iPhone can confirm it.
  */
 export function showOnly({ offsetTop, height }: { offsetTop: number; height: number }) {
   act(() => {
