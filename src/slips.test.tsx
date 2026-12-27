@@ -80,14 +80,14 @@ describe.each([
     await screen.findByRole('article')
     for (const name of opensRetype) await user.click(button(name))
     await user.clear(await screen.findByRole('textbox', { name: 'Title' }))
-    showOnly(260, 500)
+    showOnly({ offsetTop: 260, height: 500 })
     await user.click(button('Save card'))
 
     const slip = await screen.findByRole('alert')
     expect(slip).toHaveTextContent('Card not retyped: the title is empty.')
     expect(slipsLieIn(slip)).toEqual({ top: '260px', height: '500px' })
 
-    showOnly(120, 500)
+    showOnly({ offsetTop: 120, height: 500 })
     expect(slipsLieIn(slip)).toEqual({ top: '120px', height: '500px' })
 
     showWhole()
