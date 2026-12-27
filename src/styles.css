@@ -5,6 +5,8 @@
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
+  /* What can be seen of the page; other in the iPhone's home-screen app (below). */
+  --screen-height: 100dvh;
   --wood: #3a281b;
   --drawer: #5a3e29;
   --drawer-open: #8a6340;
@@ -310,7 +312,7 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .link-refused { flex: 1 0 100%; color: #7a2219; font-size: 13px; }
 .link-field .btn { white-space: nowrap; }
 .link-field .field { flex: 1 1 160px; width: auto; min-width: 0; }
-.typed-page.description { flex: 1 1 auto; min-height: 154px; max-height: max(220px, calc(100dvh - 520px)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; margin: 0; padding: 10px 8px; background: rgba(255,255,255,0.55); border: 1px solid #a8977a; border-radius: 3px; font-size: 16px; }
+.typed-page.description { flex: 1 1 auto; min-height: 154px; max-height: max(220px, calc(var(--screen-height) - 520px)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; margin: 0; padding: 10px 8px; background: rgba(255,255,255,0.55); border: 1px solid #a8977a; border-radius: 3px; font-size: 16px; }
 .typed-page:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
 .typed-page ul[data-type="taskList"] > li { display: flex; align-items: flex-start; min-height: 44px; }
 /* The label around the box is what a finger hits. */
@@ -342,8 +344,20 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .btn-plain { background: transparent; box-shadow: none; border-color: #a8977a; }
 @keyframes sheetIn { from { transform: translateY(100%); } to { transform: none; } }
 
-/* The iPhone layout: the page is the screen, the card takes the room that is left, the buttons sit within thumb reach. */
-.phone { height: 100dvh; box-sizing: border-box; overflow: hidden; gap: 12px; padding: calc(var(--safe-top) + 4px) 16px max(12px, var(--safe-bottom)); }
+/* The iPhone layout: the page is the screen, the card takes the room that is left, the buttons sit within thumb reach. They reach into
+   the strip iOS keeps for the home indicator, as low as its line and the screen's round corners allow. */
+.phone { height: var(--screen-height); box-sizing: border-box; overflow: hidden; gap: 12px; padding: calc(var(--safe-top) + 4px) 16px clamp(12px, var(--safe-bottom), 18px); }
+/* Opened from the home screen, iOS says a dvh that is short by the status bar until the on-screen keyboard has been open once;
+   lvh is right from the start, and without Safari's bars it is the whole screen (measured on an iPhone, 2026-12-27). */
+.phone.home-screen { --screen-height: 100lvh; }
+/* Pulled down to read again: everything on the page but the slips and sheets follows the finger by --pulled, and the bare wood above
+   holds a typed line. The page itself stays put, because what is fixed inside something moved would move along. */
+.pull-line { position: absolute; top: calc(var(--safe-top) + 4px); left: 0; right: 0; height: var(--pulled); margin: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; font-family: var(--typewriter); font-size: 15px; line-height: 22px; color: #e6d9ba; }
+.phone { --pulled: 0px; }
+.phone.reading-again { --pulled: 56px; }
+.phone:is(.pulled, .reading-again) > :not(.pull-line, .slip-holder, .sheet) { transform: translateY(var(--pulled)); }
+.phone.motion:not(.pulled) > :not(.pull-line, .slip-holder, .sheet) { transition: transform 380ms cubic-bezier(.4,0,.2,1); }
+.phone.motion:not(.pulled) > .pull-line { transition: height 380ms cubic-bezier(.4,0,.2,1); }
 /* The iPhone has no header: the cabinet's name, the drawer and the card are only read out. */
 .only-read-out { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .phone .drw-label { padding: 1px 6px; font-size: 13px; line-height: 17px; }

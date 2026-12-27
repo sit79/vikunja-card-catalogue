@@ -4,7 +4,7 @@ import { hasSelectedText } from './hasSelectedText'
 /** A finger put down on these is theirs: it never swipes the card. */
 const CONTROLS = 'a, button, input, select, option, textarea, label, summary, [role="button"]'
 /** A finger that moves less than this isn't going anywhere yet. */
-const SLOP = 10
+export const SLOP = 10
 /** A drag has to go further than this to switch cards. */
 const SWIPE_DISTANCE = 70
 /** How many points of drag tilt the card by one degree. */
@@ -48,7 +48,7 @@ const shareOf = (card: HTMLElement, dx: number) => (card.offsetWidth ? Math.min(
 /**
  * Handlers for a card that is used with a finger: it follows a sideways drag and tilts, and the card
  * behind straightens by `--away`, the share of the way the card on view has gone. Scrolling up
- * and down is the browser's (`touch-action` in the styles), and so is a drag while text on the card is
+ * and down is the browser's (`touch-action` in the styles), or pulls the page down (`usePull`), and so is a drag while text on the card is
  * selected: it changes the selection. The mouse doesn't swipe.
  */
 export function useCardGestures({ onUncover, onLetBack, onSwipe }: Swiping) {

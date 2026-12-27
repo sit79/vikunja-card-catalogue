@@ -47,7 +47,7 @@ Both screens stack the same regions from top to bottom; they differ in where the
 | Filing | “File this card” panel beside the card; wraps below it on narrow screens | “File” sheet that slides up from the bottom |
 | Confirmation | Paper slip at the bottom centre | Paper slip at the top, below the status bar; on top of an open sheet |
 
-The iPhone layout reserves 59 pt at the top for the status bar and Dynamic Island and 34 pt at the bottom for the home indicator. The real app should take these from `env(safe-area-inset-*)` with `viewport-fit=cover`, and set `apple-mobile-web-app-capable`, a black-translucent status bar, a dark wood `theme-color` and an apple-touch-icon.
+The iPhone layout reserves 59 pt at the top for the status bar and Dynamic Island and 34 pt at the bottom for the home indicator, into which the real app's bottom bar reaches: it ends 18 pt above the edge. The real app should take these from `env(safe-area-inset-*)` with `viewport-fit=cover`, and set `apple-mobile-web-app-capable`, a black-translucent status bar, a dark wood `theme-color` and an apple-touch-icon.
 
 ## Card anatomy
 
@@ -88,6 +88,7 @@ Moving, retyping, priority changes and new notes show a confirmation slip for 2.
 | Change priority | Dropdown on the card | Same | “Priority set to X”; clip and stamp update |
 | Tick a checklist item | Checkbox or its text | Same | X typed in the box, item struck through, progress updates |
 | Add a comment | Pencil notes → field on the back | Same | Note appears on the back; the front and the card tab show the pencil asterisk |
+| Read everything again | Reload in the browser | Pull the page down (home-screen app) | “Pull to read again”, “Let go to read again”, “Reading the drawers…”; the same card stays on view |
 | Edit title and description | Retype title & description | File → Retype card | “Retyped”; empty titles are not saved |
 
 On the iPhone the card follows your finger and tilts while dragging, and the next or previous card shows behind it. A drag over 70 pt switches cards; a shorter one springs back. Tapping the card doesn’t turn it. The drawer button for the card’s current column is shown as “X · here” and does nothing.

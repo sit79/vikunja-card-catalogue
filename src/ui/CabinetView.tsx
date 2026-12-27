@@ -16,7 +16,9 @@ import { Sheet, type SheetRef } from './Sheet'
 import { Slips } from './Slips'
 import type { Direction, Swiping } from './useCardGestures'
 import { cardOnView, useKeepFocus } from './useKeepFocus'
-import { usePhone, useReducedMotion } from './useMedia'
+import { useHomeScreen, usePhone, useReducedMotion } from './useMedia'
+import { PullLine } from './PullLine'
+import { usePull } from './usePull'
 import { useSheet } from './useSheet'
 import { VersionLine } from './VersionLine'
 
@@ -281,6 +283,9 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
   )
 }
 
+/** How long the page stays down after a pull at least: time to come to rest and be read. */
+const SETTLING_MS = 800
+
 /** A cabinet: name plate, drawer fronts, card tabs and the card on view. */
 export function CabinetView({ catalogue, onLogout, version }: Props) {
   const { state } = catalogue
@@ -313,6 +318,21 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
   const reducedMotion = useReducedMotion()
   const page = useRef<HTMLDivElement>(null)
   useKeepFocus(page, ready?.saving ?? false)
+  const homeScreen = useHomeScreen()
+  // In Safari the page has a pull of its own. A cabinet that is being opened is being read anyway.
+  const canPull = phone && homeScreen && ready !== null && ready.drawers !== null && !ready.saving && inTypewriter === null && sheetElement === null
+  // Vikunja can answer before the page has settled: it stays down for a moment all the same, or it would jerk up.
+  const [settling, setSettling] = useState(false)
+  useEffect(() => {
+    if (!settling) return
+    const timer = setTimeout(() => setSettling(false), SETTLING_MS)
+    return () => clearTimeout(timer)
+  }, [settling])
+  const pulled = usePull(page, canPull && !settling, () => {
+    if (!reducedMotion) setSettling(true)
+    catalogue.readAgain()
+  })
+  const readingAgain = phone && ((ready?.readingAgain ?? false) || settling)
   // The browser gives the focus back to the knob that opened the sheet, but by then another may have taken its place.
   useEffect(() => {
     if (cabinetSheet.open || !focusBackToKnob.current) return
@@ -327,7 +347,8 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
     wasTyping.current = typing
   }, [typing])
   return (
-    <div ref={page} className={['page', phone && 'phone', !reducedMotion && 'motion'].filter(Boolean).join(' ')}>
+    <div ref={page} className={['page', phone && 'phone', homeScreen && 'home-screen', !reducedMotion && 'motion', pulled && 'pulled', readingAgain && 'reading-again'].filter(Boolean).join(' ')}>
+      {phone && <PullLine text={readingAgain ? 'Reading the drawers…' : pulled && (pulled === 'far enough' ? 'Let go to read again' : 'Pull to read again')} />}
       <Header state={ready} catalogue={catalogue} phone={phone} typing={typing} onLogout={logOut} />
       {state.status === 'loading' && <p className="status" role="status">Opening the catalogue…</p>}
       {state.status === 'failed' && <NotLoaded onTryAgain={catalogue.tryAgain} />}

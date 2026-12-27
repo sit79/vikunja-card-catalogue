@@ -12,7 +12,7 @@ export interface CatalogueReady {
   cabinets: Cabinet[]
   /** The user's withdrawal cabinet, by project id; null when they have none. */
   withdrawalCabinetId: number | null
-  /** Every cabinet's drawers by cabinet id, as read at the start: where a card can be filed. */
+  /** Every cabinet's drawers by cabinet id, as last read: where a card can be filed. */
   cabinetDrawers: Record<number, { id: number; name: string }[]>
   cabinet: Cabinet | null
   /** The cabinet's buckets with their tasks as Vikunja last returned them; null while they are being read. */
@@ -24,7 +24,9 @@ export interface CatalogueReady {
   cardId: number | null
   /** A change is on its way to Vikunja; the card stays as it is until Vikunja accepts it. */
   saving: boolean
-  /** Goes up whenever a pencil note was saved, so that a back in view reads its pencil notes again. */
+  /** Everything is being read again, which the user asked for; `saving` is set too, so that the controls wait. */
+  readingAgain: boolean
+  /** Goes up whenever a pencil note was saved or everything was read again, so that a back in view reads its pencil notes again. */
   pencilNoteSaves: number
   slip: Slip | null
 }
@@ -53,6 +55,8 @@ export interface Catalogue {
   state: CatalogueState
   /** Reads the catalogue again after it couldn't be loaded. */
   tryAgain(): void
+  /** Reads the cabinets, drawers and cards again, and stays at the card on view; if that fails, everything stays as it was. */
+  readAgain(): void
   /** Opens a cabinet at its first drawer; if it can't be read, the card that was on view comes back. */
   openCabinet(id: number): void
   openDrawer(id: number): void
@@ -155,7 +159,26 @@ function withBuckets(s: CatalogueReady, buckets: Bucket[]): CatalogueReady {
   }
 }
 
-/** Every cabinet with its drawers, for the File panel; a cabinet whose drawers couldn't be read has none. */
+/** What is read from Vikunja at the start, and again when the user asks for it. */
+type Read = Pick<CatalogueReady, 'userId' | 'cabinets' | 'withdrawalCabinetId' | 'cabinetDrawers' | 'cabinet'> & { buckets: Bucket[] }
+
+/**
+ * The state with everything read again, at the same drawer and card. A card that is no longer in the
+ * drawer makes room for the one that now lies in its place, or the last one; a drawer or cabinet that is gone, for the first one.
+ */
+function withReadAgain(s: CatalogueReady, { buckets, ...read }: Read): CatalogueReady {
+  // A cabinet whose drawers couldn't be listed this time keeps the ones known.
+  const fresh = { ...s, ...read, cabinetDrawers: { ...s.cabinetDrawers, ...read.cabinetDrawers }, pencilNoteSaves: s.pencilNoteSaves + 1 }
+  if (read.cabinet?.id !== s.cabinet?.id) return openedAt(fresh, buckets)
+  const { drawer: before, position } = onView(s)
+  const ready = withBuckets(fresh, buckets)
+  const drawer = ready.drawers!.find((d) => d.id === before?.id)
+  if (!drawer) return { ...ready, ...atDrawer(ready.drawers![0]) }
+  const card = drawer.cards.find((c) => c.id === s.cardId) ?? drawer.cards[Math.min(position, drawer.cards.length - 1)]
+  return { ...ready, drawerId: drawer.id, cardId: card?.id ?? null }
+}
+
+/** Every cabinet with its drawers, for the File panel; a cabinet whose drawers could never be read has none. */
 export function filingCabinets(state: CatalogueReady): CabinetWithDrawers[] {
   return state.cabinets.map((c) => ({ id: c.id, name: c.name, drawers: state.cabinetDrawers[c.id] ?? [] }))
 }
@@ -225,39 +248,50 @@ export function useCatalogue(
     [onSessionEnded],
   )
 
-  useEffect(() => {
-    live.current = true
-    ;(async () => {
+  /** Reads everything, with the cards of the cabinet with this id, or of the first one if there is none. */
+  const readEverything = useCallback(
+    async (cabinetId?: number): Promise<Read> => {
       const [projects, user] = await Promise.all([client.listProjects(), client.currentUser()])
       const withdrawalCabinetId = await withdrawalCabinet(user.username)
       const cabinets: Cabinet[] = projects.filter(isCabinet).map((p) => {
         const { id, default_bucket_id, done_bucket_id } = kanbanView(p)!
         return { id: p.id, name: p.title, view: { id, default_bucket_id, done_bucket_id } }
       })
-      const cabinet = cabinets[0] ?? null
+      const cabinet = cabinets.find((c) => c.id === cabinetId) ?? cabinets[0] ?? null
       const [buckets, drawerLists] = await Promise.all([
         cabinet ? client.bucketsWithTasks(cabinet.id, cabinet.view.id) : [],
-        // A cabinet whose drawers can't be listed is simply not offered in the File panel.
+        // A cabinet whose drawers can't be listed is simply not offered in the File panel, or keeps the ones known from before.
         Promise.all(
           cabinets.map((c) =>
             client.buckets(c.id, c.view.id).catch((error: unknown) => {
               if (error instanceof SessionEndedError) throw error
-              return []
+              return null
             }),
           ),
         ),
       ])
+      const cabinetDrawers = Object.fromEntries(cabinets.flatMap((c, i) => {
+        const buckets = drawerLists[i]
+        return buckets ? [[c.id, buckets.map((b) => ({ id: b.id, name: b.title }))]] : []
+      }))
+      return { userId: user.id, cabinets, withdrawalCabinetId, cabinetDrawers, cabinet, buckets }
+    },
+    [client, withdrawalCabinet],
+  )
+
+  useEffect(() => {
+    live.current = true
+    readEverything().then(({ buckets, ...read }) => {
       if (!live.current) return
-      const cabinetDrawers = Object.fromEntries(cabinets.map((c, i) => [c.id, drawerLists[i].map((b) => ({ id: b.id, name: b.title }))]))
       const empty: CatalogueReady = {
-        status: 'ready', userId: user.id, cabinets, withdrawalCabinetId, cabinetDrawers, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null, saving: false, pencilNoteSaves: 0, slip: null,
+        status: 'ready', ...read, buckets: null, drawers: null, drawerId: null, cardId: null, saving: false, readingAgain: false, pencilNoteSaves: 0, slip: null,
       }
       setState(openedAt(empty, buckets))
-    })().catch(fail)
+    }).catch(fail)
     return () => {
       live.current = false
     }
-  }, [attempt, client, fail, withdrawalCabinet])
+  }, [attempt, fail, readEverything])
 
   const tryAgain = useCallback(() => {
     setState({ status: 'loading' })
@@ -298,6 +332,22 @@ export function useCatalogue(
     },
     [onSessionEnded, state, update],
   )
+
+  const readAgain = useCallback(() => {
+    // While a cabinet is being opened, its drawers are being read anyway.
+    if (state.status !== 'ready' || state.saving || !state.drawers) return
+    update((s) => ({ ...s, saving: true, readingAgain: true }))
+    const done = { saving: false, readingAgain: false }
+    readEverything(state.cabinet?.id).then(
+      (read) => {
+        if (live.current) update((s) => ({ ...withReadAgain(s, read), ...done }))
+      },
+      (error: unknown) => {
+        if (!live.current || onSessionEnded(error)) return
+        update((s) => ({ ...s, ...done, slip: slip('error', `Drawers not read again: ${failureReason(error, 'cabinet', 'open')}.`) }))
+      },
+    )
+  }, [onSessionEnded, readEverything, state, update])
 
   const openCabinet = useCallback(
     (id: number) => {
@@ -777,5 +827,5 @@ export function useCatalogue(
     [client, savePencilNote, update],
   )
 
-  return { state, tryAgain, openCabinet, openDrawer, next, previous, goTo, lookUp, refile, withdraw, setPriority, toggleChecklistItem, retype, typeNewCard, loadLabels, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut, editPencilNote }
+  return { state, tryAgain, readAgain, openCabinet, openDrawer, next, previous, goTo, lookUp, refile, withdraw, setPriority, toggleChecklistItem, retype, typeNewCard, loadLabels, loadAttachment, loadPencilNotes, addPencilNote, toggleCrossedOut, editPencilNote }
 }
