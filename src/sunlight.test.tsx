@@ -29,7 +29,7 @@ beforeEach(() => {
   onHomeScreen()
   allowMotion()
   fake.clearProjects()
-  fake.addProject({ title: 'Board', buckets: [{ title: 'Open', tasks: [OIL, 'Mulch the roses.'] }] })
+  fake.addProject({ title: 'Board', buckets: [{ title: 'Open', tasks: [{ title: OIL, comments: [{ comment: '<p>use walnut oil</p>', created: '2026-05-10T12:00:00Z' }] }, 'Mulch the roses.'] }] })
   fake.addProject({ title: 'Garden', buckets: [{ title: 'Beds', tasks: ['Prune the hedge.'] }] })
 })
 
@@ -184,13 +184,13 @@ describe('no sunlight', () => {
     expect(sunlit()).toBe(false)
   })
 
-  test('after the typewriter was used meanwhile', async () => {
+  test('any more after a pencil note was in the typewriter', async () => {
     const { user } = await openCatalogue()
     await sunlight()
-    await user.click(button('File'))
-    await user.click(button('Retype card'))
+    await user.click(button('Turn'))
+    await user.click(await screen.findByRole('button', { name: /^Edit/ }))
     await user.click(button('Cancel'))
-    await wait(AMPLE)
+    expect(knob()).toBeInTheDocument()
     expect(sunlit()).toBe(false)
   })
 

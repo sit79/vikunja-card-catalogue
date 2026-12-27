@@ -333,9 +333,8 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
     catalogue.readAgain()
   })
   const readingAgain = phone && ((ready?.readingAgain ?? false) || settling)
-  // A sheet is also the only way to the typewriter here.
   const sunlit = useSunlight(ready?.timesRead ?? 0, {
-    canShine: phone && !reducedMotion && sheetElement === null && ready !== null && ready.drawers !== null,
+    canShine: phone && !reducedMotion && inTypewriter === null && sheetElement === null && ready !== null && ready.drawers !== null,
     reading: ready?.readingAgain ?? false,
     pageHeldDown: pulled !== null || readingAgain,
   })
