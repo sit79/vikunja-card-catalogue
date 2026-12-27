@@ -159,6 +159,7 @@ What was decided for the Vikunja Card Catalogue beyond the design spec (`Vikunja
     - **Only once everything is in place:** the first card (or, without one, what the cabinet shows instead) after opening, and the page slid back after reading again. So the light also says that all is up to date.
     - **Not if it failed:** no shimmer when the catalogue couldn't be loaded or reading again ended in an error slip.
     - **It never gets in the way:** the knob works meanwhile. A sheet or the typewriter ends the shimmer, and it isn't made up for later. With Reduce Motion there is none. A screen reader doesn't mention it.
+    - Tried on a real iPhone (2026-12-27), after logging in and after a pull: both look right.
     - Turned down, after trying each: a narrow beam without glinting stars, and a warm light that swells and wanders over the dome, which washed out the stars.
   - **Without a bar** (the catalogue is opening or couldn't be loaded, there are no cabinets, or a cabinet has no drawers) the knob sits alone at the bottom, and its sheet shows what there is, at least Log out. Until the app knows whether the user is logged in, there is no knob either.
   - **While something is in the typewriter** there is no knob, so Log out waits too and nothing typed is lost.
