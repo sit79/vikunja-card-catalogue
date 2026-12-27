@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { StarsOfLeo } from './StarsOfLeo'
 
 /** What a screen reader calls the knob and its sheet. */
 export const KNOB_NAME = 'Cabinets and log out'
@@ -18,5 +19,9 @@ export function Knob({ onOpen, hadFocus }: { onOpen(focused: boolean): void; had
       hadFocus.current = document.activeElement === knob
     }
   }, [hadFocus])
-  return <button ref={button} type="button" className="knob" aria-label={KNOB_NAME} aria-haspopup="dialog" onClick={() => onOpen(document.activeElement === button.current)} />
+  return (
+    <button ref={button} type="button" className="knob" aria-label={KNOB_NAME} aria-haspopup="dialog" onClick={() => onOpen(document.activeElement === button.current)}>
+      <StarsOfLeo />
+    </button>
+  )
 }

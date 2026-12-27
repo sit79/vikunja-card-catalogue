@@ -253,7 +253,7 @@ async function checkSlipAboveKeyboard({ page, button, shot, gone, check, layout 
   await gone(slip)
 }
 
-/** Checks that the bottom bar's labels fit and its buttons are large enough, also on the narrowest iPhone. */
+/** Checks that the bottom bar's labels fit, its buttons are large enough and the knob's stars lie well on it, also on the narrowest iPhone. */
 async function checkBottomBar(page, check) {
   const size = page.viewportSize()
   for (const width of [size.width, 320]) {
@@ -261,6 +261,21 @@ async function checkBottomBar(page, check) {
     const wrong = await page.locator('.bottom-bar button').evaluateAll((buttons) => buttons
       .filter((b) => b.scrollWidth > b.clientWidth || b.offsetWidth < 44 || b.offsetHeight < 44)
       .map((b) => b.getAttribute('aria-label') ?? b.textContent))
+    const stars = await page.locator('.knob').evaluate((knob) => {
+      const middle = (box) => [box.left + box.width / 2, box.top + box.height / 2]
+      const round = knob.getBoundingClientRect()
+      const [x, y] = middle(round)
+      return [...knob.querySelectorAll('.star')].map((star) => {
+        const box = star.getBoundingClientRect()
+        const [starX, starY] = middle(box)
+        return { fromEdge: round.width / 2 - Math.hypot(starX - x, starY - y) - box.width / 2, x: (starX - x) / round.width }
+      })
+    })
+    // The rim is 4 px: the border and the shadow inside it.
+    check(`the knob's stars lie on its dome, clear of its rim, at ${width} px`, stars.length === 9 && stars.every(({ fromEdge }) => fromEdge > 4))
+    // From Denebola's to Epsilon's middle in StarsOfLeo.tsx, each with its lip, as shares of the knob's width from its middle.
+    const [left, right] = [Math.min(...stars.map((s) => s.x)), Math.max(...stars.map((s) => s.x))]
+    check(`the knob's stars take up the same share of it at ${width} px as at any other (not: ${left.toFixed(2)} to ${right.toFixed(2)})`, Math.abs(left + 0.32) < 0.02 && Math.abs(right - 0.32) < 0.02)
     check(`the bottom bar's buttons are large enough for a finger and their labels at ${width} px (not: ${wrong.join(', ')})`, wrong.length === 0)
   }
   await page.setViewportSize(size)

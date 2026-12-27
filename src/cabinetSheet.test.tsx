@@ -42,6 +42,15 @@ describe('the knob', () => {
     expect(screen.getByText('Open drawer · Card 1 of 1')).toBeInTheDocument()
   })
 
+  test('has the nine stars of Leo punched into it, which a screen reader doesn’t mention', async () => {
+    await openCatalogue()
+
+    const stars = knob().querySelector('svg')!
+    expect(stars).toHaveAttribute('aria-hidden', 'true')
+    expect(stars.querySelectorAll('.star')).toHaveLength(9)
+    expect(knob()).toHaveAccessibleName('Cabinets and log out')
+  })
+
   test('isn’t there on the desktop, where the header has the cabinets and Log out', async () => {
     onItsSide()
     await openCatalogue()
