@@ -271,9 +271,11 @@ async function checkBottomBar(page, check) {
         return { fromEdge: round.width / 2 - Math.hypot(starX - x, starY - y) - box.width / 2, x: (starX - x) / round.width }
       })
     })
-    check(`the knob's stars lie on its dome, clear of its rim, at ${width} px`, stars.length === 9 && stars.every(({ fromEdge }) => fromEdge > 3))
+    // The rim is 4 px: the border and the shadow inside it.
+    check(`the knob's stars lie on its dome, clear of its rim, at ${width} px`, stars.length === 9 && stars.every(({ fromEdge }) => fromEdge > 4))
+    // From Denebola's to Epsilon's middle in StarsOfLeo.tsx, as shares of the knob's width from its middle.
     const [left, right] = [Math.min(...stars.map((s) => s.x)), Math.max(...stars.map((s) => s.x))]
-    check(`the knob's stars take up as much of it at ${width} px (not: ${left.toFixed(2)} to ${right.toFixed(2)})`, Math.abs(left + 0.34) < 0.02 && Math.abs(right - 0.32) < 0.02)
+    check(`the knob's stars take up the same share of it at ${width} px as at any other (not: ${left.toFixed(2)} to ${right.toFixed(2)})`, Math.abs(left + 0.34) < 0.02 && Math.abs(right - 0.32) < 0.02)
     check(`the bottom bar's buttons are large enough for a finger and their labels at ${width} px (not: ${wrong.join(', ')})`, wrong.length === 0)
   }
   await page.setViewportSize(size)

@@ -1,6 +1,7 @@
 /**
  * Leo's nine main stars as seen in the sky, on the knob's 52 by 52: their catalogue coordinates (J2000) on a flat map around the
- * figure's middle, 1.17 to a degree. The radius goes with the brightness. `uneven` and `turn` say how far from round the punch hit.
+ * figure's middle, 1.17 to a degree. The radius goes with the brightness. The punch left ovals: `uneven` says
+ * how far from round, `turn` at which angle, in degrees.
  */
 const STARS = [
   { name: 'Rasalas', x: 40.7, y: 17, radius: 1.1, uneven: 0.08, turn: 70 },
@@ -16,6 +17,7 @@ const STARS = [
 
 /** The stars of Leo, punched into the brass knob by hand. Only decoration. */
 export function StarsOfLeo() {
+  // The light comes from the upper left, so the lip and what shows of the floor lie a little to the lower right of the hole.
   return (
     <svg viewBox="0 0 52 52" aria-hidden="true">
       {STARS.map(({ name, x, y, radius, uneven, turn }) => {
