@@ -127,6 +127,9 @@ async function tour({ page, logIn, button, drawer, shot, finger, check, fake, la
   if (phone) {
     await shot('file-sheet')
     await button('Close').click()
+    for (const opens of ['File', 'Cabinets and log out']) await checkSheetSlidesUp(button(opens), check)
+    await file()
+    await button('Close').click()
     await checkSlipOnSheet(page, button, shot, check, fake)
   }
   await button(phone ? 'Retype card' : 'Retype title & description').click()
@@ -156,6 +159,30 @@ async function tour({ page, logIn, button, drawer, shot, finger, check, fake, la
   await logIn()
   await button('Try again').waitFor()
   await shot('not-loaded')
+}
+
+/** Opens a sheet and puts it away again; checks, frame by frame, that its paper comes up from below and never goes past its place. */
+async function checkSheetSlidesUp(opens, check) {
+  const tops = await opens.evaluate(async (opens) => {
+    const tops = []
+    const paperTop = () => document.querySelector('.sheet-content').getBoundingClientRect().top
+    opens.click()
+    // One frame first: the sheet is on the page only once React has drawn it.
+    await new Promise(requestAnimationFrame)
+    let done = false
+    const moving = Promise.allSettled(document.getAnimations().map((a) => a.finished)).then(() => { done = true })
+    while (!done) {
+      tops.push(paperTop())
+      await new Promise(requestAnimationFrame)
+    }
+    await moving
+    tops.push(paperTop())
+    document.querySelector('.sheet .btn-plain').click()
+    return tops
+  })
+  const place = tops.at(-1)
+  check('a sheet comes up from below', tops[0] > place + 50)
+  check('a sheet never goes past its place', tops.every((top) => top >= place - 1))
 }
 
 /** Checks that a slip lies at the top, on the File sheet opened while the change was saved, which stays open. */
