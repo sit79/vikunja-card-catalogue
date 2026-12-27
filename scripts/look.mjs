@@ -135,6 +135,7 @@ async function tour({ page, logIn, button, drawer, shot, finger, check, fake, la
   await button(phone ? 'Retype card' : 'Retype title & description').click()
   await page.getByRole('textbox', { name: 'Description' }).waitFor()
   await shot('retype')
+  await checkSlipAboveKeyboard(page, button, shot, check, phone)
   await button('Cancel').click()
   fake.fail('PUT', /\/buckets\/\d+\/tasks$/, 412)
   await file()
@@ -204,6 +205,35 @@ async function checkSlipOnSheet(page, button, shot, check, fake) {
   })
   check('the slip lies on top of the sheet and its shade', onTop)
   check('the slip is at the top of the screen', top >= 0 && top <= 12 && top < sheetTop)
+  await slip.waitFor({ state: 'detached' })
+}
+
+/**
+ * Checks that an error slip lies in the part of the screen that the on-screen keyboard leaves. Chrome has no such keyboard here, so
+ * the page is told what an iPhone would report: the page pushed up by 260 px, 300 px of it left to see. Only a real iPhone shows whether it does.
+ */
+async function checkSlipAboveKeyboard(page, button, shot, check, phone) {
+  const [visibleTop, visibleBottom] = [260, 560]
+  await page.evaluate(([offsetTop, height]) => {
+    Object.defineProperties(window.visualViewport, { offsetTop: { value: offsetTop, configurable: true }, height: { value: height, configurable: true } })
+    window.visualViewport.dispatchEvent(new Event('resize'))
+  }, [visibleTop, visibleBottom - visibleTop])
+  await page.getByRole('textbox', { name: 'Title' }).fill('')
+  await button('Save card').click()
+  const slip = page.getByRole('alert')
+  await slip.waitFor()
+  await shot('slip-above-keyboard')
+  const { top, bottom } = await slip.evaluate((slip) => { const { top, bottom } = slip.getBoundingClientRect(); return { top, bottom } })
+  check('the slip lies in the part of the screen that the keyboard leaves', top >= visibleTop && bottom <= visibleBottom)
+  check('it lies at the top of that part on the iPhone, otherwise at its bottom', phone ? top <= visibleTop + 12 : bottom >= visibleBottom - 30)
+  await page.evaluate(() => {
+    delete window.visualViewport.offsetTop
+    delete window.visualViewport.height
+    window.visualViewport.dispatchEvent(new Event('resize'))
+  })
+  const back = await slip.evaluate((slip) => { const { top, bottom } = slip.getBoundingClientRect(); return { top, fromBottom: window.innerHeight - bottom } })
+  check('the slip is back at its usual place once the keyboard is put away', phone ? back.top >= 0 && back.top <= 12 : back.fromBottom === 24)
+  // It would lie over what comes next.
   await slip.waitFor({ state: 'detached' })
 }
 

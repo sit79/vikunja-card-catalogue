@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
 import { logIn } from './test/logIn'
-import { onPhone } from './test/media'
+import { onItsSide, onPhone } from './test/media'
+import { showOnly, showWhole } from './test/visiblePart'
 
 const button = (name: string) => screen.getByRole('button', { name })
 /** An open sheet keeps the rest of the page from being seen clearly and read out, so a slip has to be inside it. */
@@ -60,4 +61,39 @@ test('a slip that already shows moves onto the sheet that is opened', async () =
 
   await user.click(button('File'))
   expect(sheet().getByRole('status')).toHaveTextContent('Priority set to High.')
+})
+
+/** The part of the page that slips lie in, at its top or bottom; `npm run look` checks where that puts them. */
+const slipsLieIn = (slip: HTMLElement) => {
+  const { top, height } = getComputedStyle(slip.parentElement!)
+  return { top, height }
+}
+
+describe.each([
+  ['iPhone', onPhone, ['File', 'Retype card']],
+  ['desktop', onItsSide, ['Retype title & description']],
+] as const)('with the on-screen keyboard open in the %s layout', (_, layout, opensRetype) => {
+  test('an error slip lies in the part of the page that is still visible, and follows it', async () => {
+    layout()
+    render(<App />)
+    const user = await logIn()
+    await screen.findByRole('article')
+    for (const name of opensRetype) await user.click(button(name))
+    await user.clear(await screen.findByRole('textbox', { name: 'Title' }))
+    showOnly(260, 500)
+    await user.click(button('Save card'))
+
+    const slip = await screen.findByRole('alert')
+    expect(slip).toHaveTextContent('Card not retyped: the title is empty.')
+    expect(slipsLieIn(slip)).toEqual({ top: '260px', height: '500px' })
+
+    showOnly(120, 500)
+    expect(slipsLieIn(slip)).toEqual({ top: '120px', height: '500px' })
+
+    showWhole()
+    expect(slipsLieIn(slip)).toEqual({ top: '0px', height: '852px' })
+    // The same slip all along: a new one would slide in and be read out again.
+    expect(screen.getByRole('alert')).toBe(slip)
+    expect(fake.writes).toEqual([])
+  })
 })
