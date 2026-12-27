@@ -114,8 +114,9 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .priority-frame:has(:focus-visible)::before { outline: 3px solid var(--focus); }
 .priority-select:disabled { cursor: progress; opacity: 0.7; }
 
-/* The paper slip: confirmations and errors, bottom centre; on the iPhone at the top (below) */
-.slip-holder { position: fixed; left: 0; right: 0; bottom: max(24px, var(--safe-bottom)); z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 24px; pointer-events: none; }
+/* The paper slip: confirmations and errors, bottom centre; on the iPhone at the top (below). The holder is as high as the part of the
+   page that can be seen, and useVisiblePart keeps it there when the on-screen keyboard is open. */
+.slip-holder { position: fixed; left: 0; right: 0; top: 0; height: 100%; box-sizing: border-box; z-index: 10; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; padding: 0 24px max(24px, var(--safe-bottom)); pointer-events: none; }
 .slip { margin: 0; max-width: 520px; padding: 12px 18px; background: var(--card); color: var(--text); border: 1px solid #8a6d2c; border-radius: 4px; box-shadow: 0 8px 20px rgba(0,0,0,0.5); font-family: var(--typewriter); font-size: 15px; line-height: 20px; }
 .motion .slip:not(.slip-arrived) { animation: slipIn .25s ease-out; }
 .slip-error { border: 2px solid #a3352b; color: #7a2219; }
@@ -370,6 +371,6 @@ a { color: #f0c75e; } a:hover { color: #ffe29a; }
 .sheet .name-plate { align-self: center; max-width: 100%; box-sizing: border-box; }
 .sheet .name-plate h2 { min-width: 0; font-size: 22px; line-height: 28px; overflow-wrap: anywhere; text-align: center; }
 .cabinet-choice { display: flex; flex-direction: column; gap: 8px; }
-.phone .slip-holder { top: calc(var(--safe-top) + 4px); bottom: auto; padding: 0 16px; }
+.phone .slip-holder { justify-content: flex-start; padding: calc(var(--safe-top) + 4px) 16px 0; }
 .phone.motion .slip:not(.slip-arrived) { animation: slipInFromAbove .25s ease-out; }
 @keyframes slipInFromAbove { from { transform: translateY(-16px); opacity: 0 } to { transform: none; opacity: 1 } }
