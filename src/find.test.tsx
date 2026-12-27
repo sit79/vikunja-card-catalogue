@@ -152,6 +152,19 @@ describe('a filter', () => {
     expect(card()).toHaveTextContent(ANTENNA)
   })
 
+  test('× in a drawer whose last found card was withdrawn shows the card that lay behind it', async () => {
+    // “paint” finds #3 in Open and #5 in Doing.
+    fake.task(COAX).title = 'Buy paint.'
+    const user = await openCatalogue()
+    await find(user, 'paint')
+    expect(card()).toHaveTextContent(FENCE)
+    await user.click(button('Withdraw to “Dropped”'))
+    expect(await screen.findByText('No card found in this drawer.')).toBeInTheDocument()
+    await user.click(button('Show all cards'))
+    expect(tabs()).toEqual(['#2', '#4'])
+    expect(card()).toHaveTextContent(MAST)
+  })
+
   test('its line opens the Find sheet with the words selected, so that typing replaces them', async () => {
     const user = await withAntennas()
     await user.click(line()!)
