@@ -1,6 +1,7 @@
 import { failureReason } from '../catalogue/failures'
 import { cardCount, foundLine } from '../catalogue/mapping'
-import { afterFinding, ERROR_MS, filingCabinets, onView, shownDrawers, slip, type Catalogue, type CatalogueReady, type Slip } from '../catalogue/store'
+import { afterFinding, filingCabinets, onView, shownDrawers, type CatalogueReady, type Slip } from '../catalogue/state'
+import { ERROR_MS, slip, type Catalogue } from '../catalogue/store'
 import type { Card, Drawer, FindQuery, PencilNote, RelatedCard } from '../catalogue/types'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { CabinetSheet } from './CabinetSheet'

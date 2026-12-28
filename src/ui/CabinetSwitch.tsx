@@ -1,4 +1,4 @@
-import type { CatalogueReady } from '../catalogue/store'
+import type { CatalogueReady } from '../catalogue/state'
 
 const LOOKS = {
   /** Side by side, in the desktop header. */
