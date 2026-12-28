@@ -52,7 +52,7 @@ export function createOpening(client: VikunjaClient, withdrawalCabinet: Withdraw
   // The last place whose drawers were read: where the user returns to if another cabinet can't be opened.
   let lastPlace: Pick<CatalogueReady, 'cabinet' | 'buckets' | 'drawers' | 'drawerId' | 'cardId' | 'found'> | null = null
   // Counts the cabinets left for another, so that only the answer for the last one picked counts.
-  let timesLeft = 0
+  let departures = 0
 
   /**
    * Leaves the cabinet on view for one that has to be read first, and opens it at a card if one is given. If it
@@ -65,15 +65,15 @@ export function createOpening(client: VikunjaClient, withdrawalCabinet: Withdraw
       const { buckets, drawers, drawerId, cardId, found } = state
       lastPlace = { cabinet: state.cabinet, buckets, drawers, drawerId, cardId, found }
     }
-    const time = ++timesLeft
+    const departure = ++departures
     update((s) => ({ ...s, cabinet, buckets: null, drawers: null, drawerId: null, cardId: null, found: null }))
     void whenAnswered(
       read(),
       ({ cabinet, buckets }) => {
-        if (time === timesLeft) update((s) => openedAt({ ...s, cabinet }, buckets, atCardId))
+        if (departure === departures) update((s) => openedAt({ ...s, cabinet }, buckets, atCardId))
       },
       (error) => {
-        if (time === timesLeft) update((s) => ({ ...s, ...lastPlace, slip: slip('error', failure(error)) }))
+        if (departure === departures) update((s) => ({ ...s, ...lastPlace, slip: slip('error', failure(error)) }))
       },
     )
   }

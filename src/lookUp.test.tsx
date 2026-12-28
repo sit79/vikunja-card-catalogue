@@ -234,4 +234,22 @@ describe('a related card that can’t be looked up', () => {
     expect(cabinet()).toHaveTextContent('Dropped')
     expect(card()).toHaveTextContent('Paint the fence.')
   })
+
+  test('another cabinet opened meanwhile, and the look-up fails: the user stays there, without a slip', async () => {
+    const user = await atTheLamp()
+    const garden = new RegExp(`^/projects/${fake.projects.find((p) => p.title === 'Garden')!.id}/`)
+    fake.delay('GET', garden)
+    await user.click(related(`Garden #3: ${ROSES}`))
+    await user.click(within(screen.getByRole('group', { name: 'Cabinets' })).getByRole('button', { name: 'Dropped' }))
+    expect(await screen.findByRole('article')).toHaveTextContent('Paint the fence.')
+
+    fake.fail('GET', garden, 500)
+    fake.release()
+    // The refusal for Garden has come by the time a later call is answered.
+    await user.selectOptions(within(card()).getByRole('combobox', { name: 'Priority' }), 'Low')
+    await screen.findByText('Priority set to Low.')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(cabinet()).toHaveTextContent('Dropped')
+    expect(card()).toHaveTextContent('Paint the fence.')
+  })
 })

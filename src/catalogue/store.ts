@@ -11,7 +11,6 @@ import { afterFinding, atDrawer, onView, shownDrawers, withAllShown, withBuckets
 import { createTypewriter } from './typewriter'
 import type { CardLabel, FindQuery, PencilNote, Place, RelatedCard } from './types'
 
-export { ERROR_MS, slip } from './changes'
 export { noWithdrawalCabinet, type WithdrawalCabinetSetting } from './opening'
 
 export interface Catalogue {
