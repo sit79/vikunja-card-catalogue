@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { continuationCards, failureReason, formatStampDate, isCrossedOut, isLongPencilNote, replyQuote, typedPencilNote } from '../catalogue/mapping'
+import { failureReason } from '../catalogue/failures'
+import { continuationCards, formatStampDate, isCrossedOut, isLongPencilNote, replyQuote, typedPencilNote } from '../catalogue/mapping'
 import type { LoadAttachment } from '../catalogue/store'
 import type { Card, PencilNote } from '../catalogue/types'
 import { Description } from './Description'

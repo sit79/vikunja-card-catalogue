@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, completeChecklistItem, imprint, isCabinet, priorityInfo, shortForm, stampDate, stampWord, seeAlso, tabTitle, titleCutter, titleParts, toDrawer, toggleChecklistItem, vikunjaAttachment, failureReason, trying, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, wouldOverwrite, holdsFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine, finder, startOfFind, foundLine, priorityAndAbove, labelsOn, type Attempt } from './mapping'
+import { callNumber, checklist, completeChecklistItem, imprint, isCabinet, priorityInfo, shortForm, stampDate, stampWord, seeAlso, tabTitle, titleCutter, titleParts, toDrawer, toggleChecklistItem, vikunjaAttachment, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, wouldOverwrite, holdsFields, labelChange, labelSuggestions, linkAddress, imageAddress, versionLine, finder, startOfFind, foundLine, priorityAndAbove, labelsOn } from './mapping'
+import { ChangedMeanwhileError, failureReason, NoSuchLabelError, trying, type Attempt } from './failures'
 import { SessionEndedError, VikunjaError } from '../vikunja/client'
 import type { Card, Drawer, FindQuery } from './types'
 

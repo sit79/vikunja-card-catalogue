@@ -1,8 +1,9 @@
 /** The catalogue store: app state and actions on top of the Vikunja client and the mapping. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { SessionEndedError, VikunjaError, type TaskChanges, type VikunjaClient } from '../vikunja/client'
+import { VikunjaError, type TaskChanges, type VikunjaClient } from '../vikunja/client'
 import type { AttachmentRef, Bucket, Comment, Label, Task } from '../vikunja/types'
-import { CardNotFoundError, cardAfterRefile, ChangedMeanwhileError, checklist, crossOut, editedPencilNote, failureReason, finder, holdsFields, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, labelChange, labelNamed, NoSuchLabelError, PRIORITY_NAMES, retypedFields, startOfFind, toCardLabel, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, trying, uncross, wouldOverwrite, type Retyped, type TypedLabel } from './mapping'
+import { CardNotFoundError, ChangedMeanwhileError, failureReason, halfDone, NoSuchLabelError, trying, unlessItFails } from './failures'
+import { cardAfterRefile, checklist, crossOut, editedPencilNote, finder, holdsFields, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, labelChange, labelNamed, PRIORITY_NAMES, retypedFields, startOfFind, toCardLabel, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, wouldOverwrite, type Retyped, type TypedLabel } from './mapping'
 import type { Cabinet, CabinetWithDrawers, Card, CardLabel, Drawer, FindQuery, PencilNote, Place, RelatedCard } from './types'
 
 export interface CatalogueReady {
@@ -277,6 +278,8 @@ interface Accepted {
 
 let slipCount = 0
 export const slip = (kind: Slip['kind'], text: string): Slip => ({ id: ++slipCount, kind, text })
+/** The error slip for a change that is only half done; none if nothing is missing from it. */
+const halfDoneSlip = (text: string | null) => (text === null ? undefined : slip('error', text))
 
 export function useCatalogue(
   client: VikunjaClient,
@@ -308,14 +311,7 @@ export function useCatalogue(
       const [buckets, drawerLists] = await Promise.all([
         cabinet ? client.bucketsWithTasks(cabinet.id, cabinet.view.id) : [],
         // A cabinet whose drawers can't be listed is simply not offered in the File panel, or keeps the ones known from before.
-        Promise.all(
-          cabinets.map((c) =>
-            client.buckets(c.id, c.view.id).catch((error: unknown) => {
-              if (error instanceof SessionEndedError) throw error
-              return null
-            }),
-          ),
-        ),
+        Promise.all(cabinets.map((c) => unlessItFails(() => client.buckets(c.id, c.view.id)))),
       ])
       const cabinetDrawers = Object.fromEntries(cabinets.flatMap((c, i) => {
         const buckets = drawerLists[i]
@@ -554,46 +550,34 @@ export function useCatalogue(
       const target = drawer ?? landing
       void changeCard(
         async (card) => {
-          let notInto = ''
+          const progress = halfDone()
+          let filedIn = target
           if (to.id === cabinet.id) {
             await trying('change this card', client.moveToBucket(cabinet.id, cabinet.view.id, target.id, card.id))
           } else {
             await trying('change this card', client.patchTask(card.id, { project_id: to.id }))
-            if (target.id !== landing.id) {
-              try {
-                await trying('change this card', client.moveToBucket(to.id, to.view.id, target.id, card.id))
-              } catch (error) {
-                if (onSessionEnded(error)) throw error
-                notInto = `, but not into ${target.name}: ${failureReason(error)}`
-              }
-            }
+            const move = () => trying('change this card', client.moveToBucket(to.id, to.view.id, target.id, card.id))
+            if (target.id !== landing.id && !(await progress.attempt(`not into ${target.name}`, move))) filedIn = landing
           }
-          const outcome = `${verb} to ${placeName(notInto ? landing : target)}${notInto}`
           // The next one shown, or, after the last found card in the drawer, the one that lies behind it once all are shown again.
           const next = cardAfterRefile(from.cards, card.id) ?? cardAfterRefile(state.drawers?.find((d) => d.id === from.id)?.cards ?? [], card.id)
           // Read the drawers again so that counts, order and done are Vikunja's.
-          let buckets: Bucket[]
-          try {
-            buckets = await trying('open this cabinet', client.bucketsWithTasks(cabinet.id, cabinet.view.id))
-          } catch (error) {
-            if (onSessionEnded(error)) throw error
-            return { apply: (s) => s, slip: slip('error', `${outcome}${notInto ? '; ' : ', but '}the drawers couldn’t be read again: ${failureReason(error)}.`) }
-          }
+          const read = await progress.attempt('the drawers couldn’t be read again', () => trying('open this cabinet', client.bucketsWithTasks(cabinet.id, cabinet.view.id)))
           return {
             apply: (s) => {
-              if (s.cabinet?.id !== cabinet.id) return s
+              if (!read || s.cabinet?.id !== cabinet.id) return s
               // Bring the next card forward only if the refiled card is still on view; if the user moved
               // on meanwhile (another card or drawer), they stay where they went.
               const stillOnIt = s.drawerId === from.id && s.cardId === card.id
-              return { ...withBuckets(s, buckets), cardId: stillOnIt ? next : s.cardId }
+              return { ...withBuckets(s, read.answer), cardId: stillOnIt ? next : s.cardId }
             },
-            slip: notInto ? slip('error', `${outcome}.`) : undefined,
+            slip: halfDoneSlip(progress.slipText(`${verb} to ${placeName(filedIn)}`)),
           }
         },
         { confirmation: `${verb} to ${placeName(target)}.`, failure },
       )
     },
-    [changeCard, client, onSessionEnded, state],
+    [changeCard, client, state],
   )
 
   const refile = useCallback(
@@ -696,35 +680,31 @@ export function useCatalogue(
             steps.push({ done: `${fields} retyped`, missing: `${fields} not retyped`, send: () => trying('change this card', client.patchTask(card.id, changes)) })
           }
           const done = putOn?.created ? [`New label “${putOn.label.title}” created`] : []
-          let partialSlip: Slip | undefined
-          let onlyFieldsMissing = false
+          const progress = halfDone()
+          let notDone: typeof steps = []
           for (const [i, step] of steps.entries()) {
-            try {
-              task = await step.send()
-              done.push(step.done)
-            } catch (error) {
-              if (done.length === 0 || onSessionEnded(error)) throw error
-              const missing = steps.slice(i).map((s) => s.missing)
-              onlyFieldsMissing = fieldsChanged && missing.length === 1
-              partialSlip = slip('error', `${done.join(', ')}, but ${missing.join(', ')}: ${failureReason(error)}.`)
+            // As long as nothing is done, a failure is one of the whole change.
+            const sent = done.length ? await progress.attempt(steps.slice(i).map((s) => s.missing).join(', '), step.send) : { answer: await step.send() }
+            if (!sent) {
+              notDone = steps.slice(i)
               break
             }
+            task = sent.answer
+            done.push(step.done)
           }
           // Label calls don't return the card: read it again for its dates. If that fails, the label is saved all the same.
-          if (partialSlip || !fieldsChanged) {
-            task = await client.task(card.id).catch((error: unknown) => {
-              if (onSessionEnded(error)) throw error
-              return task
-            })
-          }
+          if (notDone.length || !fieldsChanged) task = (await unlessItFails(() => client.task(card.id))) ?? task
           // Vikunja took the title and description after all; only its reply was lost.
-          if (onlyFieldsMissing && holdsFields(task, changes)) partialSlip = undefined
-          return { apply: (s) => (s.buckets ? withBuckets(s, withTask(s.buckets, task)) : s), slip: partialSlip }
+          const onlyReplyLost = fieldsChanged && notDone.length === 1 && holdsFields(task, changes)
+          return {
+            apply: (s) => (s.buckets ? withBuckets(s, withTask(s.buckets, task)) : s),
+            slip: onlyReplyLost ? undefined : halfDoneSlip(progress.slipText(done.join(', '))),
+          }
         },
         { confirmation: 'Retyped.', failure: 'Card not retyped' },
       )
     },
-    [changeCard, client, labelToPutOn, onSessionEnded, state, update],
+    [changeCard, client, labelToPutOn, state, update],
   )
 
   const typeNewCard = useCallback(
@@ -741,27 +721,17 @@ export function useCatalogue(
           // The label first: if it can't be had, nothing is saved yet and the card can stay in the typewriter.
           const label = labelChange([], typed.label)?.putOn
           const putOn = label ? await labelToPutOn(label) : null
-          let task: Task
-          try {
-            task = await trying('change this cabinet', client.createTask(cabinet.id, { title: typed.title.trim(), ...(typed.description ? { description: typed.description } : {}) }))
-          } catch (error) {
-            if (!putOn?.created || onSessionEnded(error)) throw error
-            return { apply: (s) => s, slip: slip('error', `New label “${putOn.label.title}” created, but card not typed: ${failureReason(error)}.`) }
-          }
+          const progress = halfDone()
+          const create = () =>
+            trying('change this cabinet', client.createTask(cabinet.id, { title: typed.title.trim(), ...(typed.description ? { description: typed.description } : {}) }))
+          const created = putOn?.created ? await progress.attempt('card not typed', create) : { answer: await create() }
+          if (!created) return { apply: (s) => s, slip: halfDoneSlip(progress.slipText(`New label “${putOn!.label.title}” created`)) }
+          const task = created.answer
           exists = true
 
           // From here on the card is in Vikunja: whatever fails is named in the slip, and the rest still goes ahead.
-          const problems: string[] = []
-          const attempt = async <T,>(missing: string, send: () => Promise<T>): Promise<T | null> => {
-            try {
-              return await send()
-            } catch (error) {
-              if (onSessionEnded(error)) throw error
-              problems.push(`${missing}: ${failureReason(error)}`)
-              return null
-            }
-          }
-          const readDrawers = () => attempt('the drawers couldn’t be read again', () => trying('open this cabinet', client.bucketsWithTasks(cabinet.id, cabinet.view.id)))
+          const readDrawers = async () =>
+            (await progress.attempt('the drawers couldn’t be read again', () => trying('open this cabinet', client.bucketsWithTasks(cabinet.id, cabinet.view.id))))?.answer ?? null
           const holdsCard = (b: Bucket) => b.tasks?.some((t) => t.id === task.id) ?? false
 
           // Vikunja's reply doesn't say which drawer the card is in, so the drawers do.
@@ -769,12 +739,9 @@ export function useCatalogue(
           let buckets = first
           const target = first?.find((b) => b.id === cabinet.view.default_bucket_id)
           const elsewhere = target && !holdsCard(target)
-          let refiled = false
-          if (elsewhere) await attempt(`not refiled to ${target.title}`, async () => {
-            await trying('change this card', client.moveToBucket(cabinet.id, cabinet.view.id, target.id, task.id))
-            refiled = true
-          })
-          if (putOn) await attempt(`“${putOn.label.title}” not put on`, () => trying('change this card', client.addLabelToTask(task.id, putOn.label.id)))
+          const move = (to: Bucket) => trying('change this card', client.moveToBucket(cabinet.id, cabinet.view.id, to.id, task.id))
+          const refiled = elsewhere && (await progress.attempt(`not refiled to ${target.title}`, () => move(target))) !== null
+          if (putOn) await progress.attempt(`“${putOn.label.title}” not put on`, () => trying('change this card', client.addLabelToTask(task.id, putOn.label.id)))
           // If they can't be read a second time, the first reading still shows the card, unless it was refiled since.
           if (first && (elsewhere || putOn)) buckets = (await readDrawers()) ?? (refiled ? null : first)
 
@@ -785,14 +752,14 @@ export function useCatalogue(
               if (s.cabinet?.id !== cabinet.id) return s
               return buckets && drawer ? { ...withBuckets(s, buckets), drawerId: drawer.id, cardId: task.id, found: null } : withAllShown(s)
             },
-            slip: problems.length ? slip('error', `${outcome}, but ${problems.join('; ')}.`) : slip('confirmation', `${outcome}.`),
+            slip: halfDoneSlip(progress.slipText(outcome)) ?? slip('confirmation', `${outcome}.`),
           }
         },
         { failure: 'Card not typed' },
       )
       return exists
     },
-    [change, client, labelToPutOn, onSessionEnded, state, update],
+    [change, client, labelToPutOn, state, update],
   )
 
   /** A read for the screen to show: if it fails because the session ended, the user is sent to log in. */
@@ -820,11 +787,8 @@ export function useCatalogue(
     (send: (card: Card) => Promise<Comment>, slips: SlipTexts) =>
       changeCard(async (card) => {
         const comment = await send(card)
-        const task = await client.task(card.id).catch((error: unknown) => {
-          // The pencil note is saved all the same; the card's dates catch up when the drawers are next read.
-          if (onSessionEnded(error)) throw error
-          return null
-        })
+        // If this fails, the pencil note is saved all the same; the card's dates catch up when the drawers are next read.
+        const task = await unlessItFails(() => client.task(card.id))
         return {
           apply: (s) => ({
             ...(s.buckets ? withBuckets(s, withComment(task ? withTask(s.buckets, task) : s.buckets, card.id, comment)) : s),
@@ -832,7 +796,7 @@ export function useCatalogue(
           }),
         }
       }, slips),
-    [changeCard, client, onSessionEnded],
+    [changeCard, client],
   )
 
   const cardNumber = state.status === 'ready' ? onView(state).card?.number : undefined
