@@ -1,23 +1,13 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn as logInAsAda } from './test/logIn'
+import { card, drawer, drawers, logIn, openCatalogue, tabs } from './test/driver'
 
-async function logIn() {
-  const user = await logInAsAda()
-  await screen.findByRole('heading', { level: 1 })
-  return user
-}
-
-const card = () => screen.getByRole('article')
 const panel = () => within(screen.getByRole('complementary', { name: 'File this card' }))
 const group = (heading: string) => within(panel().getByRole('group', { name: heading }))
-const drawers = () => within(screen.getByRole('navigation', { name: 'Drawers' }))
 const where = () => screen.getByTestId('where')
 /** The names of the date stamps on the back, without their dates. */
 const dateStamps = () => within(within(card()).getByRole('list', { name: 'Date stamps' })).getAllByRole('listitem').map((li) => li.textContent!.replace(/\d.*/, ''))
-const tabs = () => within(screen.getByRole('navigation', { name: 'Cards in this drawer' }))
 
 let dropped: { id: number }
 const withDropped = (username: string) => (username === 'ada' ? dropped.id : null)
@@ -46,13 +36,12 @@ async function openCabinet(user: Awaited<ReturnType<typeof logIn>>, name: string
 }
 
 async function openDrawer(user: Awaited<ReturnType<typeof logIn>>, name: string) {
-  await user.click(drawers().getByRole('button', { name: new RegExp(`^${name}`) }))
+  await user.click(drawer(name))
 }
 
 describe('the File panel across cabinets', () => {
   test('lists this cabinet’s drawers first, then the other cabinets’; the withdrawal cabinet only as Withdraw', async () => {
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
     await openDrawer(user, 'Open')
 
     expect(panel().getAllByRole('group')).toEqual([
@@ -66,8 +55,7 @@ describe('the File panel across cabinets', () => {
   })
 
   test('without a withdrawal cabinet there is no Withdraw button, and Dropped is a cabinet like any other', async () => {
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     expect(panel().queryByRole('button', { name: /Withdraw/ })).not.toBeInTheDocument()
     expect(group('Refile to a drawer in “Dropped”').getAllByRole('button').map((b) => b.textContent)).toEqual(['Dropped ideas'])
@@ -78,8 +66,7 @@ describe('when drawers can’t be read', () => {
   test('a cabinet whose drawers can’t be read at the start is left out of the File panel; the rest works', async () => {
     const garden = fake.addProject({ title: 'Allotment', buckets: [{ title: 'Plot', tasks: [] }] })
     fake.fail('GET', new RegExp(`/projects/${garden.id}/views/\\d+/buckets$`), 403)
-    render(<App withdrawalCabinet={withDropped} />)
-    await logIn()
+    await openCatalogue({ withdrawalCabinet: withDropped })
 
     expect(panel().queryByRole('group', { name: 'Refile to a drawer in “Allotment”' })).not.toBeInTheDocument()
     expect(panel().getByRole('group', { name: 'Refile to a drawer in “Garden”' })).toBeInTheDocument()
@@ -87,8 +74,7 @@ describe('when drawers can’t be read', () => {
 
   test('refiling within the cabinet on view uses the drawers just read, even if the start couldn’t list them', async () => {
     fake.fail('GET', /\/projects\/\d+\/views\/\d+\/buckets$/, 500)
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
 
     await user.click(group('Refile to a drawer in “Board”').getByRole('button', { name: 'Doing' }))
 
@@ -99,8 +85,7 @@ describe('when drawers can’t be read', () => {
 
 describe('refiling to another cabinet', () => {
   test('into its default drawer: the card changes cabinet, gets a new card number, and the next card comes forward', async () => {
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
     await openDrawer(user, 'Open')
 
     await user.click(group('Refile to a drawer in “Garden”').getByRole('button', { name: 'Beds' }))
@@ -112,15 +97,14 @@ describe('refiling to another cabinet', () => {
     expect(fake.writes.map((w) => [w.method, w.body])).toEqual([['PATCH', { project_id: expect.any(Number) }]])
 
     await openCabinet(user, 'Garden', 'Beds')
-    expect(drawers().getByRole('button', { name: /^Beds/ })).toHaveTextContent('2 cards')
+    expect(drawer('Beds')).toHaveTextContent('2 cards')
     await user.click(tabs().getByRole('button', { name: /Replace the silicone/ }))
     expect(card()).toHaveAccessibleName('Card #2')
     expect(within(card()).getByText(/^GEN 2 /)).toBeInTheDocument()
   })
 
   test('into another drawer: the card changes cabinet, then drawer', async () => {
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
     await openDrawer(user, 'Open')
 
     await user.click(group('Refile to a drawer in “Garden”').getByRole('button', { name: 'Shed' }))
@@ -135,8 +119,7 @@ describe('refiling to another cabinet', () => {
     [403, 'you don’t have permission to change this card'],
   ])('if the drawer can’t be changed after the cabinet (%i), the slip says where the card is', async (status, reason) => {
     fake.fail('PUT', /\/buckets\/\d+\/tasks$/, status)
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
     await openDrawer(user, 'Open')
 
     await user.click(group('Refile to a drawer in “Garden”').getByRole('button', { name: 'Shed' }))
@@ -149,8 +132,7 @@ describe('refiling to another cabinet', () => {
 
 describe('withdrawing', () => {
   test('withdrawing a card puts it in the withdrawal cabinet’s drawer and stamps it WITHDRAWN', async () => {
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
     await openDrawer(user, 'Open')
 
     await user.click(panel().getByRole('button', { name: 'Withdraw to “Dropped”' }))
@@ -160,7 +142,7 @@ describe('withdrawing', () => {
     expect(fake.whereIs('Replace the silicone seal.')).toEqual({ project: 'Dropped', bucket: 'Dropped ideas', index: 3, done: false })
 
     await openCabinet(user, 'Dropped', 'Dropped ideas')
-    expect(drawers().getByRole('button', { name: /^Dropped ideas/ })).toHaveTextContent('3 cards')
+    expect(drawer('Dropped ideas')).toHaveTextContent('3 cards')
     await user.click(tabs().getByRole('button', { name: /Replace the silicone/ }))
     expect(card()).toHaveTextContent('Replace the silicone seal.')
     expect(card()).toHaveAccessibleName('Card #3')
@@ -172,10 +154,9 @@ describe('withdrawing', () => {
   test.each([
     ['a card that isn’t done has no Completed date stamp once it is withdrawn', 'Open', 'Replace the silicone seal.', ['Received', 'Last changed']],
     ['a done card keeps its Completed date stamp', 'Done', 'Descale the kettle.', ['Received', 'Last changed', 'Completed']],
-  ])('%s', async (_, drawer, title, stamps) => {
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
-    await openDrawer(user, drawer)
+  ])('%s', async (_, drawerName, title, stamps) => {
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
+    await openDrawer(user, drawerName)
     await user.click(panel().getByRole('button', { name: 'Withdraw to “Dropped”' }))
     await screen.findByText('Withdrawn to Dropped.')
     expect(fake.task(title).done_at).not.toMatch(/^0001-/)
@@ -188,8 +169,7 @@ describe('withdrawing', () => {
   })
 
   test('nor has it one once it is restored, although Vikunja keeps the date', async () => {
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
     await openDrawer(user, 'Open')
     await user.click(panel().getByRole('button', { name: 'Withdraw to “Dropped”' }))
     await screen.findByText('Withdrawn to Dropped.')
@@ -208,8 +188,7 @@ describe('withdrawing', () => {
   })
 
   test('a done card stays done when it is withdrawn, as Vikunja keeps it', async () => {
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
     await openDrawer(user, 'Done')
 
     await user.click(panel().getByRole('button', { name: 'Withdraw to “Dropped”' }))
@@ -220,8 +199,7 @@ describe('withdrawing', () => {
 
   test('while the card is on its way, the File panel waits', async () => {
     fake.delay('PATCH', /\/tasks\/\d+$/)
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
 
     await user.click(panel().getByRole('button', { name: 'Withdraw to “Dropped”' }))
     expect(panel().getByRole('button', { name: 'Withdraw to “Dropped”' })).toBeDisabled()
@@ -235,8 +213,7 @@ describe('withdrawing', () => {
 
   test('when Vikunja refuses, an error slip says why and the card stays', async () => {
     fake.fail('PATCH', /\/tasks\/\d+$/, 403)
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
 
     await user.click(panel().getByRole('button', { name: 'Withdraw to “Dropped”' }))
 
@@ -248,8 +225,7 @@ describe('withdrawing', () => {
 
 describe('when a card changes cabinet but not everything else works', () => {
   test('the slip names both the drawer it isn’t in and the drawers that couldn’t be read again', async () => {
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
     await openCabinet(user, 'Dropped', 'Dropped ideas')
     fake.fail('PUT', /\/buckets\/\d+\/tasks$/, 412)
     fake.fail('GET', /\/buckets\/tasks$/, 'network')
@@ -262,8 +238,7 @@ describe('when a card changes cabinet but not everything else works', () => {
 })
 
 test('when the session ends halfway through a change, the login card comes instead of a slip', async () => {
-  render(<App withdrawalCabinet={withDropped} />)
-  const user = await logIn()
+  const user = await openCatalogue({ withdrawalCabinet: withDropped })
   await openCabinet(user, 'Dropped', 'Dropped ideas')
   fake.delay('PUT', /\/buckets\/\d+\/tasks$/)
   await user.click(group('Restore to a drawer in “Board”').getByRole('button', { name: 'Open' }))
@@ -278,8 +253,7 @@ test('when the session ends halfway through a change, the login card comes inste
 
 describe('restoring a done card', () => {
   test('into the default drawer: Vikunja puts it in the done drawer, so it is refiled on and is no longer done', async () => {
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
     await openCabinet(user, 'Dropped', 'Dropped ideas')
     await user.click(tabs().getByRole('button', { name: /Paint the fence/ }))
 
@@ -291,8 +265,7 @@ describe('restoring a done card', () => {
   })
 
   test('into the done drawer: changing cabinet is enough, and it stays done', async () => {
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
     await openCabinet(user, 'Dropped', 'Dropped ideas')
     await user.click(tabs().getByRole('button', { name: /Paint the fence/ }))
 
@@ -306,8 +279,7 @@ describe('restoring a done card', () => {
 
 describe('restoring', () => {
   test('a withdrawn card offers the drawers of all other cabinets and no Withdraw', async () => {
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
     await openCabinet(user, 'Dropped', 'Dropped ideas')
 
     expect(panel().getAllByRole('group')).toEqual([
@@ -319,8 +291,7 @@ describe('restoring', () => {
   })
 
   test('restoring a card puts it back in the chosen drawer with a new card number', async () => {
-    render(<App withdrawalCabinet={withDropped} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: withDropped })
     await openCabinet(user, 'Dropped', 'Dropped ideas')
 
     await user.click(group('Restore to a drawer in “Board”').getByRole('button', { name: 'Open' }))
@@ -331,7 +302,7 @@ describe('restoring', () => {
 
     await openCabinet(user, 'Board', 'Inbox')
     await openDrawer(user, 'Open')
-    expect(drawers().getByRole('button', { name: /^Open/ })).toHaveTextContent('3 cards')
+    expect(drawer('Open')).toHaveTextContent('3 cards')
     await user.click(tabs().getByRole('button', { name: /Learn to juggle/ }))
     expect(card()).toHaveTextContent('Learn to juggle three balls.')
     expect(card()).toHaveAccessibleName('Card #5')

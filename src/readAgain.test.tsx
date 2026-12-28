@@ -1,13 +1,11 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn as logInAsAda } from './test/logIn'
+import { card, drawer, findCard, logIn, openCatalogue } from './test/driver'
 import { allowMotion, onHomeScreen, onItsSide, onPhone, resetMedia } from './test/media'
 
-const card = () => screen.getByRole('article')
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
-const drawer = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Drawers' })).getByRole('button', { name })
 const where = () => screen.getByTestId('where').textContent
 const page = () => document.querySelector<HTMLElement>('.page')!
 
@@ -36,10 +34,8 @@ function moveInVikunja(title: string, drawer: string) {
 
 /** The app in the Open drawer, at the card with this title. */
 async function openAt(title = CABLES) {
-  render(<App />)
-  const user = await logInAsAda()
-  await screen.findByRole('article')
-  await user.click(drawer(/^Open/))
+  const user = await openCatalogue()
+  await user.click(drawer('Open'))
   while (!card().textContent!.includes(title)) await user.click(button('Next card'))
   return user
 }
@@ -125,9 +121,9 @@ describe('pulling the page down', () => {
   test('starts on a drawer front too, which stays closed; not on the bottom bar', async () => {
     await openAt()
     const before = readings()
-    drag(drawer(/^Doing/), FAR)
+    drag(drawer('Doing'), FAR)
     // Not prevented, the browser would take it for a tap.
-    expect(letGo(drawer(/^Doing/))).toBe(false)
+    expect(letGo(drawer('Doing'))).toBe(false)
     await readAgain()
     expect(readings()).toBe(before + 1)
     expect(where()).toContain('Open drawer')
@@ -274,21 +270,21 @@ describe('pulling the page down', () => {
 
   test('works on an empty drawer', async () => {
     const user = await openAt()
-    await user.click(drawer(/^Doing/))
+    await user.click(drawer('Doing'))
     moveInVikunja('Call the plumber.', 'Doing')
     pull(screen.getByText('This drawer is empty.'))
-    expect(await screen.findByRole('article')).toHaveTextContent('Call the plumber.')
+    expect(await findCard()).toHaveTextContent('Call the plumber.')
     expect(where()).toContain('Doing drawer · Card 1 of 1')
   })
 
   test('works without any cabinets', async () => {
     fake.clearProjects()
     render(<App />)
-    await logInAsAda()
+    await logIn()
     await screen.findByText(/You have no cabinets yet/)
     fake.addProject({ title: 'Attic', buckets: [{ title: 'Boxes', tasks: ['Look for the lamp.'] }] })
     pull(page())
-    expect(await screen.findByRole('article')).toHaveTextContent('Look for the lamp.')
+    expect(await findCard()).toHaveTextContent('Look for the lamp.')
   })
 })
 

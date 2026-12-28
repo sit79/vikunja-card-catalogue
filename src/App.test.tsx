@@ -1,9 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { App } from './App'
 import { http } from 'msw'
 import { fake, server } from './test/fakeVikunja'
-import { logIn } from './test/logIn'
+import { catalogueRead, drawer, drawers, logIn } from './test/driver'
 
 describe('logging in', () => {
   test('after logging in, the first cabinet shows its name plate and drawers with card counts', async () => {
@@ -11,8 +11,8 @@ describe('logging in', () => {
     await logIn()
 
     expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument()
-    const drawers = within(screen.getByRole('navigation', { name: 'Drawers' })).getAllByRole('button')
-    expect(drawers.map((d) => d.textContent)).toEqual(['Inbox1 card', 'Open3 cards', 'Doing2 cards', 'Done0 cards'])
+    const fronts = drawers().getAllByRole('button')
+    expect(fronts.map((d) => d.textContent)).toEqual(['Inbox1 card', 'Open3 cards', 'Doing2 cards', 'Done0 cards'])
   })
 
   test('wrong credentials show a clear message and keep the login card', async () => {
@@ -56,7 +56,7 @@ describe('the session', () => {
   test('a reload keeps the user logged in through the refresh token', async () => {
     const first = render(<App />)
     await logIn()
-    await screen.findByRole('heading', { name: 'Board' })
+    await catalogueRead()
     first.unmount()
 
     render(<App />)
@@ -92,7 +92,7 @@ describe('the session', () => {
   test('logging out returns to the login card, and a reload stays logged out', async () => {
     const first = render(<App />)
     const user = await logIn()
-    await screen.findByRole('heading', { name: 'Board' })
+    await catalogueRead()
 
     await user.click(screen.getByRole('button', { name: 'Log out' }))
     expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
@@ -125,7 +125,7 @@ describe('cabinets', () => {
     await logIn()
 
     expect(await screen.findByRole('heading', { name: 'Workshop' })).toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: 'Drawers' })).getByRole('button', { name: /Bench/ })).toHaveTextContent('1 card')
+    expect(drawer('Bench')).toHaveTextContent('1 card')
   })
 
   test('a project shared with the user is a cabinet', async () => {

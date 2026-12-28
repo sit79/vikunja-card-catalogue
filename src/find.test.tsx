@@ -1,9 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn as logInAsAda } from './test/logIn'
+import { card, drawer, drawers, openCatalogue, tabs } from './test/driver'
 import { allowMotion, onHomeScreen, onPhone } from './test/media'
 
 const PLUMBER = 'Call the plumber.'
@@ -13,12 +12,10 @@ const MAST = 'Oil the antenna mast.'
 const COAX = 'Buy coax.'
 const KETTLE = 'Descale the kettle.'
 
-const card = () => screen.getByRole('article')
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const where = () => screen.getByTestId('where').textContent
-const drawers = () => within(screen.getByRole('navigation', { name: 'Drawers' })).getAllByRole('button').map((b) => b.textContent)
-const drawer = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Drawers' })).getByRole('button', { name })
-const tabs = () => within(screen.getByRole('navigation', { name: 'Cards in this drawer' })).queryAllByRole('button').map((b) => b.textContent!.match(/#\d+/)![0])
+const drawerFronts = () => drawers().getAllByRole('button').map((b) => b.textContent)
+const tabNumbers = () => tabs().queryAllByRole('button').map((b) => b.textContent!.match(/#\d+/)![0])
 const sheet = () => within(screen.getByRole('dialog', { name: 'Find a card' }))
 const words = () => sheet().getByRole('textbox', { name: 'Card number or words' })
 const show = () => sheet().getByRole('button', { name: /^(Show (\d|card)|No card found)/ })
@@ -44,12 +41,7 @@ beforeEach(() => {
 })
 
 /** The app at card #1, the only one in the Inbox drawer. */
-async function openCatalogue() {
-  render(<App withdrawalCabinet={() => dropped.id} />)
-  const user = await logInAsAda()
-  await screen.findByRole('article')
-  return user
-}
+const openWithDropped = () => openCatalogue({ withdrawalCabinet: () => dropped.id })
 
 /** Opens the Find sheet, types into it and presses Enter. */
 async function find(user: UserEvent, text: string) {
@@ -60,7 +52,7 @@ async function find(user: UserEvent, text: string) {
 
 /** The app with a filter on: “antenna” finds #2 and #4 in Open and #5 in Doing. */
 async function withAntennas() {
-  const user = await openCatalogue()
+  const user = await openWithDropped()
   await find(user, 'antenna')
   expect(line()).toHaveTextContent('Found: “antenna” · 3 cards')
   return user
@@ -68,7 +60,7 @@ async function withAntennas() {
 
 describe('a single match', () => {
   test('comes on view in its drawer, with the whole cabinet around it, without asking Vikunja', async () => {
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     const asked = fake.requests.length
     await user.click(button('Find a card'))
     expect(words()).toHaveFocus()
@@ -80,7 +72,7 @@ describe('a single match', () => {
     expect(card()).toHaveTextContent(MAST)
     expect(card()).toHaveFocus()
     expect(where()).toBe('Open drawer · Card 3 of 3')
-    expect(drawers()).toEqual(ALL)
+    expect(drawerFronts()).toEqual(ALL)
     expect(line()).not.toBeInTheDocument()
     expect(fake.requests).toHaveLength(asked)
   })
@@ -93,22 +85,22 @@ describe('a filter', () => {
     expect(card()).toHaveTextContent(ANTENNA)
     expect(card()).toHaveFocus()
     expect(where()).toBe('Open drawer · Card 1 of 2')
-    expect(drawers()).toEqual(['Inbox0 cards', 'Open2 cards', 'Doing1 card', 'Empty0 cards', 'Done0 cards'])
-    expect(tabs()).toEqual(['#2', '#4'])
+    expect(drawerFronts()).toEqual(['Inbox0 cards', 'Open2 cards', 'Doing1 card', 'Empty0 cards', 'Done0 cards'])
+    expect(tabNumbers()).toEqual(['#2', '#4'])
     await user.click(button('Next card'))
     expect(card()).toHaveTextContent(MAST)
     await user.click(button('Next card'))
     expect(card()).toHaveTextContent(ANTENNA)
-    await user.click(drawer(/^Doing/))
+    await user.click(drawer('Doing'))
     expect(card()).toHaveTextContent(COAX)
   })
 
   test('a drawer without any is dimmed and says so, and can still be opened', async () => {
     const user = await withAntennas()
-    expect(drawer(/^Inbox/)).toHaveClass('drw-none-found')
-    expect(drawer(/^Open/)).not.toHaveClass('drw-none-found')
+    expect(drawer('Inbox')).toHaveClass('drw-none-found')
+    expect(drawer('Open')).not.toHaveClass('drw-none-found')
 
-    await user.click(drawer(/^Inbox/))
+    await user.click(drawer('Inbox'))
     expect(screen.getByText('No card found in this drawer.')).toBeInTheDocument()
     expect(where()).toBe('Inbox drawer · No card found')
     expect(button('Find a card')).toBeEnabled()
@@ -123,17 +115,17 @@ describe('a filter', () => {
     expect(card()).toHaveTextContent(MAST)
     expect(card()).toHaveFocus()
     expect(where()).toBe('Open drawer · Card 3 of 3')
-    expect(drawers()).toEqual(ALL)
-    expect(drawer(/^Empty/)).not.toHaveClass('drw-none-found')
+    expect(drawerFronts()).toEqual(ALL)
+    expect(drawer('Empty')).not.toHaveClass('drw-none-found')
   })
 
   test('a drawer opened again is at its first found card, where × leaves the user', async () => {
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     await user.click(button('Find a card'))
     await user.selectOptions(sheet().getByRole('combobox', { name: 'Label' }), 'Home')
     await user.click(show())
-    await user.click(drawer(/^Inbox/))
-    await user.click(drawer(/^Open/))
+    await user.click(drawer('Inbox'))
+    await user.click(drawer('Open'))
     expect(card()).toHaveTextContent(FENCE)
     await user.click(button('Show all cards'))
     expect(card()).toHaveTextContent(FENCE)
@@ -143,25 +135,25 @@ describe('a filter', () => {
     const user = await withAntennas()
     fake.delay('PUT', /\/buckets\/\d+\/tasks$/)
     await user.click(button('Inbox'))
-    await user.click(drawer(/^Inbox/))
+    await user.click(drawer('Inbox'))
     expect(screen.getByText('No card found in this drawer.')).toBeInTheDocument()
     fake.release()
     await waitFor(() => expect(card()).toHaveTextContent(ANTENNA))
     await user.click(button('Show all cards'))
-    expect(tabs()).toEqual(['#1', '#2'])
+    expect(tabNumbers()).toEqual(['#1', '#2'])
     expect(card()).toHaveTextContent(ANTENNA)
   })
 
   test('× in a drawer whose last found card was withdrawn shows the card that lay behind it', async () => {
     // “paint” finds #3 in Open and #5 in Doing.
     fake.task(COAX).title = 'Buy paint.'
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     await find(user, 'paint')
     expect(card()).toHaveTextContent(FENCE)
     await user.click(button('Withdraw to “Dropped”'))
     expect(await screen.findByText('No card found in this drawer.')).toBeInTheDocument()
     await user.click(button('Show all cards'))
-    expect(tabs()).toEqual(['#2', '#4'])
+    expect(tabNumbers()).toEqual(['#2', '#4'])
     expect(card()).toHaveTextContent(MAST)
   })
 
@@ -173,7 +165,7 @@ describe('a filter', () => {
   })
 
   test('its label can be taken away in the Find sheet even if no card has it any more', async () => {
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     await user.click(button('Find a card'))
     await user.selectOptions(sheet().getByRole('combobox', { name: 'Label' }), 'Home')
     await user.click(show())
@@ -193,7 +185,7 @@ describe('a filter', () => {
   })
 
   test('its line opens the Find sheet as it was filled in, to change it or to show all cards', async () => {
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     await user.click(button('Find a card'))
     expect(sheet().queryByRole('button', { name: 'Show all cards' })).not.toBeInTheDocument()
     await user.type(words(), 'antenna')
@@ -216,7 +208,7 @@ describe('a filter', () => {
     await user.click(line()!)
     await user.click(sheet().getByRole('button', { name: 'Show all cards' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(drawers()).toEqual(ALL)
+    expect(drawerFronts()).toEqual(ALL)
     expect(card()).toHaveFocus()
     await user.click(button('Find a card'))
     expect(words()).toHaveValue('')
@@ -239,7 +231,7 @@ describe('a filter', () => {
     await find(user, '#6')
     expect(line()).not.toBeInTheDocument()
     expect(card()).toHaveTextContent(KETTLE)
-    expect(drawers()).toEqual(ALL)
+    expect(drawerFronts()).toEqual(ALL)
   })
 
   test('waits like the other buttons while a change is saved', async () => {
@@ -254,7 +246,7 @@ describe('a filter', () => {
 
 describe('changing found cards', () => {
   test('a card that no longer matches stays', async () => {
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     await user.click(button('Find a card'))
     await user.selectOptions(sheet().getByRole('combobox', { name: 'Priority' }), 'High and above')
     await user.click(show())
@@ -263,7 +255,7 @@ describe('changing found cards', () => {
     expect(await screen.findByText('Priority set to Low.')).toBeInTheDocument()
     expect(fake.task(ANTENNA).priority).toBe(1)
     expect(card()).toHaveTextContent(ANTENNA)
-    expect(tabs()).toEqual(['#2', '#3', '#4'])
+    expect(tabNumbers()).toEqual(['#2', '#3', '#4'])
   })
 
   test('a refiled card stays found in its new drawer, and the next found card comes forward', async () => {
@@ -272,16 +264,16 @@ describe('changing found cards', () => {
 
     expect(await screen.findByText('Refiled to Inbox.')).toBeInTheDocument()
     expect(card()).toHaveTextContent(MAST)
-    expect(drawers()).toEqual(['Inbox1 card', 'Open1 card', 'Doing1 card', 'Empty0 cards', 'Done0 cards'])
+    expect(drawerFronts()).toEqual(['Inbox1 card', 'Open1 card', 'Doing1 card', 'Empty0 cards', 'Done0 cards'])
   })
 
   test('withdrawn cards leave it; without any left it ends, at the card that lay behind the last one', async () => {
     const user = await withAntennas()
-    await user.click(drawer(/^Doing/))
+    await user.click(drawer('Doing'))
     await user.click(button('Withdraw to “Dropped”'))
     await waitFor(() => expect(line()).toHaveTextContent('· 2 cards'))
     expect(screen.getByText('No card found in this drawer.')).toBeInTheDocument()
-    await user.click(drawer(/^Open/))
+    await user.click(drawer('Open'))
     await user.click(button('Next card'))
     await user.click(button('Withdraw to “Dropped”'))
     await waitFor(() => expect(line()).toHaveTextContent('· 1 card'))
@@ -302,14 +294,14 @@ describe('what ends a filter', () => {
     await user.click(button('Garden'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Cabinet “Garden” not opened')
     expect(line()).toHaveTextContent('· 3 cards')
-    expect(tabs()).toEqual(['#2', '#4'])
+    expect(tabNumbers()).toEqual(['#2', '#4'])
 
     fake.stopFailing()
     await user.click(button('Garden'))
     expect(await screen.findByText('Mulch around the antenna.', { selector: '.card-title' })).toBeInTheDocument()
     expect(line()).not.toBeInTheDocument()
     await user.click(button('Board'))
-    await waitFor(() => expect(drawers()).toEqual(ALL))
+    await waitFor(() => expect(drawerFronts()).toEqual(ALL))
   })
 
   test('looking up a card that isn’t among the found ones, but not one that is', async () => {
@@ -323,7 +315,7 @@ describe('what ends a filter', () => {
     await user.click(within(card()).getByRole('button', { name: `#6: ${KETTLE}` }))
     expect(card()).toHaveTextContent(KETTLE)
     expect(line()).not.toBeInTheDocument()
-    expect(drawers()).toEqual(ALL)
+    expect(drawerFronts()).toEqual(ALL)
   })
 
   test('looking up a card that was moved into this cabinet meanwhile', async () => {
@@ -348,7 +340,7 @@ describe('what ends a filter', () => {
 
     await waitFor(() => expect(card()).toHaveTextContent('Water the ferns.'))
     expect(line()).not.toBeInTheDocument()
-    expect(drawers()).toEqual(['Inbox2 cards', ...ALL.slice(1)])
+    expect(drawerFronts()).toEqual(['Inbox2 cards', ...ALL.slice(1)])
   })
 
   test('typing a new card, even if the drawers can’t be read afterwards', async () => {
@@ -380,7 +372,7 @@ describe('reading again', () => {
   }
   async function withAntennasOnPhone() {
     onHomeScreen()
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     await user.click(button('File'))
     await find(user, 'antenna')
     return user
@@ -394,7 +386,7 @@ describe('reading again', () => {
 
     expect(card()).toHaveTextContent(MAST)
     expect(line()).toHaveTextContent('· 3 cards')
-    expect(drawers()).toEqual(['Inbox1 card', 'Open1 card', 'Doing1 card', 'Empty0 cards', 'Done0 cards'])
+    expect(drawerFronts()).toEqual(['Inbox1 card', 'Open1 card', 'Doing1 card', 'Empty0 cards', 'Done0 cards'])
   })
 
   test('the user stays at a card that is still found, wherever it now lies in the drawer', async () => {
@@ -404,14 +396,14 @@ describe('reading again', () => {
     fake.task(ANTENNA).title = 'Repair the aerial.'
     fake.task(COAX).bucket_id = fake.task(MAST).bucket_id
     await readAgain()
-    expect(tabs()).toEqual(['#4', '#5'])
+    expect(tabNumbers()).toEqual(['#4', '#5'])
     expect(card()).toHaveTextContent(MAST)
   })
 
   /** Only the cards labelled Home: #3 and #4. */
   async function withHome() {
     onHomeScreen()
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     await user.click(button('File'))
     await user.click(button('Find a card'))
     await user.selectOptions(sheet().getByRole('combobox', { name: 'Label' }), 'Home')
@@ -425,7 +417,7 @@ describe('reading again', () => {
     fake.task(FENCE).labelIds = []
     fake.task(ANTENNA).labelIds = home
     await readAgain()
-    expect(tabs()).toEqual(['#2', '#4'])
+    expect(tabNumbers()).toEqual(['#2', '#4'])
     expect(card()).toHaveTextContent(ANTENNA)
   })
 
@@ -445,7 +437,7 @@ describe('reading again', () => {
     fake.task(COAX).bucket_id = fake.task(FENCE).bucket_id
     await readAgain()
     expect(line()).not.toBeInTheDocument()
-    expect(tabs()).toEqual(['#2', '#3', '#5'])
+    expect(tabNumbers()).toEqual(['#2', '#3', '#5'])
     expect(card()).toHaveTextContent(COAX)
   })
 
@@ -468,7 +460,7 @@ describe('reading again', () => {
 describe('on the iPhone', () => {
   test('the Find sheet takes the File sheet’s place', async () => {
     onPhone()
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     await user.click(button('File'))
     await user.click(button('Find a card'))
 
@@ -481,7 +473,7 @@ describe('on the iPhone', () => {
 
   test('/ does nothing', async () => {
     onPhone()
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     await user.keyboard('/')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -489,7 +481,7 @@ describe('on the iPhone', () => {
 
 describe('the / key', () => {
   test('opens the Find sheet, without typing a / into it', async () => {
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     await user.keyboard('/')
     expect(words()).toHaveFocus()
     expect(words()).toHaveValue('')
@@ -501,7 +493,7 @@ describe('the / key', () => {
 
   test('opens it in an empty drawer, from the priority dropdown and from a checklist box too', async () => {
     fake.task(PLUMBER).description = '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Find the number</p></div></li></ul>'
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     within(card()).getByRole('checkbox').focus()
     await user.keyboard('/')
     expect(words()).toHaveFocus()
@@ -510,13 +502,13 @@ describe('the / key', () => {
     await user.keyboard('/')
     expect(words()).toHaveFocus()
     await user.click(sheet().getByRole('button', { name: 'Close' }))
-    await user.click(drawer(/^Empty/))
+    await user.click(drawer('Empty'))
     await user.keyboard('/')
     expect(words()).toHaveFocus()
   })
 
   test('not from a dialog that is open, wherever the focus is', async () => {
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     await user.keyboard('/')
     await user.type(words(), 'antenna')
     sheet().getByRole('button', { name: 'Close' }).focus()
@@ -525,13 +517,13 @@ describe('the / key', () => {
   })
 
   test('not with Control or Command', async () => {
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     await user.keyboard('{Control>}/{/Control}{Meta>}/{/Meta}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   test('not while typing a pencil note, nor while a card is in the typewriter', async () => {
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     await user.click(button('Turn'))
     await user.type(await screen.findByRole('textbox', { name: /pencil note/i }), 'and/or')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -544,7 +536,7 @@ describe('the / key', () => {
   })
 
   test('not while a change is saved', async () => {
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     fake.delay('PATCH', /^\/tasks\/\d+$/)
     await user.selectOptions(within(card()).getByRole('combobox', { name: 'Priority' }), 'Low')
     await user.keyboard('/')
@@ -557,7 +549,7 @@ describe('the / key', () => {
 describe('motion', () => {
   test('a found card further left in the drawer comes on view as when going back', async () => {
     allowMotion()
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     await find(user, '#4')
     await find(user, '#2')
     expect(document.querySelectorAll('.leaving-right')).toHaveLength(1)
@@ -565,7 +557,7 @@ describe('motion', () => {
 
   test('so does one that the filter had hidden', async () => {
     allowMotion()
-    const user = await openCatalogue()
+    const user = await openWithDropped()
     await user.click(button('Find a card'))
     await user.selectOptions(sheet().getByRole('combobox', { name: 'Label' }), 'Home')
     await user.click(show())
@@ -578,7 +570,7 @@ describe('motion', () => {
   test('the card of a drawer without found cards keeps saying so while it leaves', async () => {
     allowMotion()
     const user = await withAntennas()
-    await user.click(drawer(/^Inbox/))
+    await user.click(drawer('Inbox'))
     await user.click(button('Show all cards'))
     expect(document.querySelector('.leaving .empty-card')).toHaveTextContent('No card found in this drawer.')
   })

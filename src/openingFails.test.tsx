@@ -3,12 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn } from './test/logIn'
+import { card, catalogueRead, drawer, logIn, openCatalogue } from './test/driver'
 
 type User = Awaited<ReturnType<typeof logIn>>
 
 const DRAWERS = /\/buckets\/tasks/
-const nav = (name: string) => within(screen.getByRole('navigation', { name }))
 const pickCabinet = (user: User, name: string) =>
   user.click(within(screen.getByRole('group', { name: 'Cabinets' })).getByRole('button', { name }))
 
@@ -30,18 +29,17 @@ beforeEach(() => {
 
 /** Logs in and goes to the second card of the second drawer. */
 async function atSecondCardOfOpen() {
-  const user = await logIn()
-  await screen.findByRole('heading', { name: 'Board' })
-  await user.click(nav('Drawers').getByRole('button', { name: /^Open/ }))
+  const user = await openCatalogue()
+  await user.click(drawer('Open'))
   await user.click(screen.getByRole('button', { name: 'Next card' }))
-  expect(screen.getByRole('article')).toHaveTextContent('Oil the cutting boards.')
+  expect(card()).toHaveTextContent('Oil the cutting boards.')
   return user
 }
 
 function expectBackAtSecondCardOfOpen() {
   expect(screen.getByRole('heading', { name: 'Board' })).toBeInTheDocument()
-  expect(nav('Drawers').getByRole('button', { name: /^Open/ })).toHaveAttribute('aria-current', 'true')
-  expect(screen.getByRole('article')).toHaveTextContent('Oil the cutting boards.')
+  expect(drawer('Open')).toHaveAttribute('aria-current', 'true')
+  expect(card()).toHaveTextContent('Oil the cutting boards.')
 }
 
 describe('when another cabinet can’t be opened', () => {
@@ -49,7 +47,6 @@ describe('when another cabinet can’t be opened', () => {
     ['the network is down', 'network' as const, 'Cabinet “Garden” not opened: Vikunja can’t be reached.'],
     ['without permission', 403, 'Cabinet “Garden” not opened: you don’t have permission to open this cabinet.'],
   ])('%s: an error slip says why, and the card that was on view is still there', async (_, how, says) => {
-    render(<App />)
     const user = await atSecondCardOfOpen()
     fake.fail('GET', DRAWERS, how)
 
@@ -60,7 +57,6 @@ describe('when another cabinet can’t be opened', () => {
   })
 
   test('it opens once Vikunja answers again', async () => {
-    render(<App />)
     const user = await atSecondCardOfOpen()
     fake.fail('GET', DRAWERS, 'network')
     await pickCabinet(user, 'Garden')
@@ -73,7 +69,6 @@ describe('when another cabinet can’t be opened', () => {
   })
 
   test('nor the one picked while it was opening: back to the last card on view', async () => {
-    render(<App />)
     const user = await atSecondCardOfOpen()
     fake.delay('GET', new RegExp(`/projects/${garden.id}/views/\\d+/buckets/tasks`))
     fake.fail('GET', new RegExp(`/projects/${attic.id}/views/\\d+/buckets/tasks`), 'network')
@@ -87,7 +82,6 @@ describe('when another cabinet can’t be opened', () => {
   })
 
   test('because the session has ended: the login card comes back', async () => {
-    render(<App />)
     const user = await atSecondCardOfOpen()
     fake.expireAccessTokens()
     fake.expireSession()
@@ -107,7 +101,7 @@ describe('when Vikunja can’t say whether there still is a session', () => {
   ])('%s: a reload offers Try again rather than the login card, and needs no password', async (_, how) => {
     const first = render(<App />)
     await logIn()
-    await screen.findByRole('heading', { name: 'Board' })
+    await catalogueRead()
     first.unmount()
     fake.fail('POST', REFRESH, how)
     render(<App />)
@@ -124,7 +118,6 @@ describe('when Vikunja can’t say whether there still is a session', () => {
   })
 
   test('with a card on view: the change fails with a slip, and the card stays', async () => {
-    render(<App />)
     const user = await atSecondCardOfOpen()
     fake.expireAccessTokens()
     fake.fail('POST', REFRESH, 502)

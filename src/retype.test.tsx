@@ -1,24 +1,15 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn as logInAsAda } from './test/logIn'
+import { card, openCatalogue } from './test/driver'
 import { putCursorAfter, selectText } from './test/typing'
 
-async function logIn() {
-  const user = await logInAsAda()
-  await screen.findByRole('heading', { level: 1, name: 'Board' })
-  return user
-}
-
 async function openRetype() {
-  render(<App />)
-  const user = await logIn()
+  const user = await openCatalogue()
   await user.click(screen.getByRole('button', { name: 'Retype title & description' }))
   return user
 }
 
-const card = () => screen.getByRole('article')
 const title = () => within(card()).getByRole('textbox', { name: 'Title' })
 const description = () => within(card()).getByRole('textbox', { name: 'Description' })
 const key = (name: string) => within(within(card()).getByRole('toolbar', { name: 'Formatting' })).getByRole('button', { name })
@@ -304,8 +295,7 @@ describe('images in the description', () => {
 
   test('an image attached in Vikunja is shown on the front and in the Retype view', async () => {
     fake.tasks[0].description = image(fake.addAttachment(fake.tasks[0].id, 'bath.png'))
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await waitFor(() => expect(within(card()).getByRole('img', { name: 'the bath' })).toHaveAttribute('src', expect.stringMatching(/^blob:/)))
 
     await user.click(screen.getByRole('button', { name: 'Retype title & description' }))

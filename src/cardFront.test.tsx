@@ -1,18 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn as logInAsAda } from './test/logIn'
-
-async function logIn() {
-  const user = await logInAsAda()
-  await screen.findByRole('heading', { level: 1 })
-  return user
-}
-
-const card = () => screen.getByRole('article')
-const drawers = () => within(screen.getByRole('navigation', { name: 'Drawers' }))
-const tabs = () => within(screen.getByRole('navigation', { name: 'Cards in this drawer' }))
+import { card, drawers, openCatalogue, tabs } from './test/driver'
 
 const taskItem = (text: string, checked: boolean) =>
   `<li data-checked="${checked}" data-task-id="x${text.length}" data-type="taskItem"><label><input type="checkbox"${checked ? ' checked="checked"' : ''}><span></span></label><div><p>${text}</p></div></li>`
@@ -55,15 +44,13 @@ beforeEach(() => {
 
 describe('the full front of a card', () => {
   test('the imprint line shows cabinet › drawer, the year received and checklist progress', async () => {
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     expect(card()).toHaveTextContent('Board › Inbox, 2025. Checklist 1/3.')
   })
 
   test('the description is shown with its formatting', async () => {
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     const front = within(card())
     expect(front.getByText('forty').tagName).toBe('STRONG')
@@ -76,8 +63,7 @@ describe('the full front of a card', () => {
   })
 
   test('links in a description open in a new tab', async () => {
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     const link = within(card()).getByRole('link', { name: 'the FLAC docs' })
     expect(link).toHaveAttribute('target', '_blank')
@@ -85,8 +71,7 @@ describe('the full front of a card', () => {
   })
 
   test('checklist items show as checkboxes, ticked or not', async () => {
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     const front = within(card())
     expect(front.getByRole('checkbox', { name: 'Jazz shelf' })).toBeChecked()
@@ -96,8 +81,7 @@ describe('the full front of a card', () => {
   test('the see-also stands between the top line and the title and names the related cards', async () => {
     fake.relate('Rip the remaining CDs to FLAC.', 'related', 'Oil the cutting boards.')
     fake.relate('Rip the remaining CDs to FLAC.', 'blocked', 'Renew the passport.')
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     // The top line: the call number, then the priority dropdown with all its options.
     expect(card()).toHaveTextContent(/MUSIC 1 R\d+\*Priority.*Cf\. #3, #4\.\s*Rip the remaining CDs/)
@@ -105,8 +89,7 @@ describe('the full front of a card', () => {
   })
 
   test('a card without related cards has no see-also, and its labels show only in the call number', async () => {
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     expect(card()).toHaveTextContent(/MUSIC 1 R\d\d/)
     expect(card()).not.toHaveTextContent(/Cf\.|Archive|I\. Title/)
@@ -115,8 +98,7 @@ describe('the full front of a card', () => {
 
   test('a change to the card brings its see-also up to date', async () => {
     fake.relate('Rip the remaining CDs to FLAC.', 'related', 'Oil the cutting boards.')
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     expect(card()).toHaveTextContent('Cf. #4.')
     // Meanwhile, in Vikunja's own frontend.
     fake.relate('Rip the remaining CDs to FLAC.', 'related', 'Renew the passport.')
@@ -129,8 +111,7 @@ describe('the full front of a card', () => {
 
   test('a related card that is withdrawn is named with its new number and a dagger', async () => {
     fake.relate('Rip the remaining CDs to FLAC.', 'related', 'Renew the passport.')
-    render(<App withdrawalCabinet={(username) => (username === 'ada' ? dropped.id : null)} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: (username) => (username === 'ada' ? dropped.id : null) })
     await user.click(tabs().getByRole('button', { name: /Renew the passport/ }))
     expect(card()).toHaveTextContent('Cf. #1.')
 
@@ -144,8 +125,7 @@ describe('the full front of a card', () => {
   })
 
   test('a card with pencil notes has a pencil asterisk after its call number, and doesn’t show what they say', async () => {
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     const asterisk = within(card()).getByRole('img', { name: 'Has pencil notes' })
     expect(asterisk).toHaveTextContent(/^\*$/)
@@ -155,8 +135,7 @@ describe('the full front of a card', () => {
   })
 
   test('a card without pencil notes has no pencil asterisk', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.click(tabs().getByRole('button', { name: /Sort the drawer/ }))
 
@@ -164,8 +143,7 @@ describe('the full front of a card', () => {
   })
 
   test('the tab of a card with pencil notes has the pencil asterisk after the card number, other tabs don’t', async () => {
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     const tab = tabs().getByRole('button', { name: /Rip the remaining/ })
     expect(tab).toHaveTextContent(/^#1\*Rip/)
@@ -174,8 +152,7 @@ describe('the full front of a card', () => {
   })
 
   test('Urgent shows a red signal clip on the card and its tab', async () => {
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     expect(within(card()).getByRole('img', { name: 'Signal clip: Urgent' })).toHaveStyle({ background: '#c0392b' })
     const tab = tabs().getByRole('button', { name: /Rip the remaining/ })
@@ -184,8 +161,7 @@ describe('the full front of a card', () => {
   })
 
   test('High shows an orange signal clip', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.click(tabs().getByRole('button', { name: /Sort the drawer/ }))
 
@@ -193,8 +169,7 @@ describe('the full front of a card', () => {
   })
 
   test('DO NOW shows a red signal clip and the DO NOW stamp', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.click(tabs().getByRole('button', { name: /Renew the passport/ }))
 
@@ -203,8 +178,7 @@ describe('the full front of a card', () => {
   })
 
   test('a priority Vikunja does not know shows no signal clip', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.click(tabs().getByRole('button', { name: /Oil the cutting/ }))
 
@@ -213,8 +187,7 @@ describe('the full front of a card', () => {
   })
 
   test('cards in the withdrawal cabinet show the red WITHDRAWN stamp', async () => {
-    render(<App withdrawalCabinet={(username) => (username === 'ada' ? dropped.id : null)} />)
-    const user = await logIn()
+    const user = await openCatalogue({ withdrawalCabinet: (username) => (username === 'ada' ? dropped.id : null) })
 
     expect(screen.getByTestId('stamp')).not.toHaveClass('stamp-withdrawn')
     await user.click(within(screen.getByRole('group', { name: 'Cabinets' })).getByRole('button', { name: 'Dropped' }))
@@ -225,8 +198,7 @@ describe('the full front of a card', () => {
   })
 
   test('without a withdrawal cabinet no card is stamped Withdrawn', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.click(within(screen.getByRole('group', { name: 'Cabinets' })).getByRole('button', { name: 'Dropped' }))
     await drawers().findByRole('button', { name: /Dropped/ })
@@ -242,8 +214,7 @@ describe('description safety and images', () => {
       '<li data-checked="true" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Ticked</p></div></li>' +
       '<li data-checked="false" data-type="taskItem"><label><input type="checkbox" checked="checked"><span></span></label><div><p>Open</p></div></li>' +
       '</ul>'
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     expect(within(card()).getByRole('checkbox', { name: 'Ticked' })).toBeChecked()
     expect(within(card()).getByRole('checkbox', { name: 'Open' })).not.toBeChecked()
@@ -252,8 +223,7 @@ describe('description safety and images', () => {
   test('scripts and event handlers in a description are removed', async () => {
     fake.task('Rip the remaining CDs to FLAC.').description =
       '<p>hello</p><img src="https://example.org/x.png" alt="x" onerror="window.__hacked = 1"><script>window.__hacked = 2</script>'
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     expect(card().querySelector('script')).toBeNull()
     expect(within(card()).getByRole('img', { name: 'x' })).not.toHaveAttribute('onerror')
@@ -262,16 +232,14 @@ describe('description safety and images', () => {
 
   test('inline styles in a description are removed', async () => {
     fake.task('Rip the remaining CDs to FLAC.').description = '<p style="position: fixed; inset: 0">covering everything</p>'
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     expect(within(card()).getByText('covering everything')).not.toHaveAttribute('style')
   })
 
   test('an image from the web is shown as it is', async () => {
     fake.task('Rip the remaining CDs to FLAC.').description = '<p><img src="https://example.org/shelf.png" alt="The shelf"></p>'
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     expect(within(card()).getByRole('img', { name: 'The shelf' })).toHaveAttribute('src', 'https://example.org/shelf.png')
   })
@@ -280,8 +248,7 @@ describe('description safety and images', () => {
     const task = fake.task('Rip the remaining CDs to FLAC.')
     const attachment = fake.addAttachment(task.id, 'shelf.png')
     task.description = `<p><img src="http://vikunja.example:3456/api/v2/tasks/${task.id}/attachments/${attachment}" alt="The shelf"></p>`
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     const img = within(card()).getByRole('img', { name: 'The shelf' })
     await waitFor(() => expect(img.getAttribute('src')).toMatch(/^blob:/))

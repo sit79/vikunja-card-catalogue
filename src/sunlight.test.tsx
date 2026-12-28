@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn } from './test/logIn'
+import { card, catalogueRead, findCard, logIn, openCatalogue } from './test/driver'
 import { allowMotion, onHomeScreen, reduceMotion } from './test/media'
 
 const button = (name: string) => screen.getByRole('button', { name })
@@ -38,21 +38,13 @@ afterEach(() => {
   document.head.replaceChildren()
 })
 
-/** The app just after logging in, at the first card. */
-async function openCatalogue() {
-  const app = render(<App />)
-  const user = await logIn()
-  await screen.findByRole('article')
-  return { user, app }
-}
-
 /** Pulls the page down far enough and lets go. */
 function pull() {
-  const card = screen.getByRole('article')
+  const pulled = card()
   const at = (y: number) => ({ touches: [{ identifier: 1, clientX: 100, clientY: y }] })
-  fireEvent.touchStart(card, at(100))
-  for (const y of [110, 160, 300]) fireEvent.touchMove(card, at(y))
-  fireEvent.touchEnd(card, { touches: [] })
+  fireEvent.touchStart(pulled, at(100))
+  for (const y of [110, 160, 300]) fireEvent.touchMove(pulled, at(y))
+  fireEvent.touchEnd(pulled, { touches: [] })
 }
 
 describe('sunlight hits the knob', () => {
@@ -65,7 +57,7 @@ describe('sunlight hits the knob', () => {
     expect(sunlit()).toBe(false)
 
     act(() => fake.release())
-    await screen.findByRole('article')
+    await findCard()
     await sunlight()
     expect(getComputedStyle(knob().querySelector('.beam')!).animation).toContain('beam')
     expect(knob().querySelectorAll('.glint')).toHaveLength(9)
@@ -76,10 +68,12 @@ describe('sunlight hits the knob', () => {
   })
 
   test('when the app is opened by a user who is still logged in', async () => {
-    const { app } = await openCatalogue()
+    const app = render(<App />)
+    await logIn()
+    await catalogueRead()
     app.unmount()
     render(<App />)
-    await screen.findByRole('article')
+    await findCard()
     await sunlight()
   })
 
@@ -143,17 +137,17 @@ describe('no sunlight', () => {
     expect(sunlit()).toBe(false)
     fake.stopFailing()
     fireEvent.click(tryAgain)
-    await screen.findByRole('article')
+    await findCard()
     await sunlight()
   })
 
   test('when another cabinet is opened', async () => {
-    const { user } = await openCatalogue()
+    const user = await openCatalogue()
     await sunlight()
     await sunlightOver()
     await user.click(knob())
     await user.click(button('Garden'))
-    await waitFor(() => expect(screen.getByRole('article')).toHaveTextContent('Prune the hedge.'))
+    await waitFor(() => expect(card()).toHaveTextContent('Prune the hedge.'))
     await wait(AMPLE)
     expect(sunlit()).toBe(false)
   })
@@ -166,7 +160,7 @@ describe('no sunlight', () => {
   })
 
   test.each(['File', 'Cabinets and log out'])('any more once the sheet of “%s” is opened, nor when it is closed', async (opens) => {
-    const { user } = await openCatalogue()
+    const user = await openCatalogue()
     await sunlight()
     await user.click(button(opens))
     expect(sunlit()).toBe(false)
@@ -176,7 +170,7 @@ describe('no sunlight', () => {
   })
 
   test('later if a sheet was open when it was due', async () => {
-    const { user } = await openCatalogue()
+    const user = await openCatalogue()
     await user.click(button('File'))
     await wait(AMPLE)
     await user.click(button('Close'))
@@ -185,7 +179,7 @@ describe('no sunlight', () => {
   })
 
   test('any more after a pencil note was in the typewriter', async () => {
-    const { user } = await openCatalogue()
+    const user = await openCatalogue()
     await sunlight()
     await user.click(button('Turn'))
     await user.click(await screen.findByRole('button', { name: /^Edit/ }))
@@ -196,11 +190,11 @@ describe('no sunlight', () => {
 
   test('any more when a related card leads to another cabinet', async () => {
     fake.relate(OIL, 'related', 'Prune the hedge.')
-    const { user } = await openCatalogue()
+    const user = await openCatalogue()
     await sunlight()
     await user.click(screen.getByRole('button', { name: /Prune the hedge|Garden/ }))
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Garden' })).toBeInTheDocument())
-    await waitFor(() => expect(screen.getByRole('article')).toHaveTextContent('Prune the hedge.'))
+    await waitFor(() => expect(card()).toHaveTextContent('Prune the hedge.'))
     expect(sunlit()).toBe(false)
   })
 })

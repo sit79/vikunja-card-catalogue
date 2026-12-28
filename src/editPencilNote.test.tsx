@@ -1,14 +1,12 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn } from './test/logIn'
+import { card, openCatalogue } from './test/driver'
 import { selectText } from './test/typing'
 
 const LAMP = 'Replace the balcony lamp.'
 const NOTE = '<p>measure the <strong>socket</strong></p>'
 
-const card = () => screen.getByRole('article')
 const pencilNotes = () => within(screen.getByRole('list', { name: 'Pencil notes' })).getAllByRole('listitem')
 const pencilNoteWith = (text: string) => pencilNotes().find((li) => li.textContent?.includes(text))!
 const edit = (text = 'measure') => within(pencilNoteWith(text)).getByRole('button', { name: 'Edit' })
@@ -20,9 +18,8 @@ const stored = () => fake.task(LAMP).comments[0].comment
 
 /** Logs in and turns over the lamp's card, whose pencil notes are read. */
 async function atTheLampsBack() {
-  render(<App />)
-  const user = await logIn()
-  await user.click(await screen.findByRole('button', { name: 'Turn' }))
+  const user = await openCatalogue()
+  await user.click(screen.getByRole('button', { name: 'Turn' }))
   await screen.findByRole('list', { name: 'Pencil notes' })
   return user
 }

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn } from './test/logIn'
+import { card, catalogueRead, logIn, openCatalogue } from './test/driver'
 import type { VikunjaClient } from './vikunja/client'
 
 type User = Awaited<ReturnType<typeof logIn>>
@@ -26,7 +26,6 @@ interface Row {
 const LAMP = 'Fix the balcony lamp.'
 const NOTE = 'ask the neighbours first'
 
-const card = () => within(screen.getByRole('article'))
 const press = (user: User, name: string) => user.click(screen.getByRole('button', { name }))
 const pick = (user: User, field: string, option: string) => user.selectOptions(screen.getByRole('combobox', { name: field }), option)
 
@@ -38,8 +37,8 @@ async function turnOver(user: User) {
 async function saveWithLabel(user: User, typed: string, option: string) {
   await press(user, 'Retype title & description')
   await press(user, 'Take the label “Home” off')
-  await user.type(card().getByRole('combobox', { name: 'Label' }), typed)
-  await user.click(await card().findByRole('option', { name: option }))
+  await user.type(within(card()).getByRole('combobox', { name: 'Label' }), typed)
+  await user.click(await within(card()).findByRole('option', { name: option }))
   await press(user, 'Save card')
 }
 
@@ -72,7 +71,7 @@ const rows: Record<keyof VikunjaClient, Row> = {
     // The image's alt text stands in for it.
     shows: async () => {
       await waitFor(() => expect(fake.requests.some((r) => r.path.includes('/attachments/'))).toBe(true))
-      expect(card().getByRole('img', { name: 'The lamp' })).not.toHaveAttribute('src')
+      expect(within(card()).getByRole('img', { name: 'The lamp' })).not.toHaveAttribute('src')
     },
   },
   patchTask: { fails: ['PATCH', /^\/tasks\/\d+$/], act: (user) => pick(user, 'Priority', 'Medium'), says: (reason) => `Priority not changed: ${reason}.` },
@@ -86,7 +85,7 @@ const rows: Record<keyof VikunjaClient, Row> = {
     fails: ['POST', /^\/projects\/\d+\/tasks$/],
     act: async (user) => {
       await press(user, 'Type a new card')
-      await user.type(card().getByRole('textbox', { name: 'Title' }), 'Descale the kettle.')
+      await user.type(within(card()).getByRole('textbox', { name: 'Title' }), 'Descale the kettle.')
       await press(user, 'Save card')
     },
     says: (reason) => `Card not typed: ${reason}.`,
@@ -187,7 +186,7 @@ describe('a call that fails while the catalogue opens', () => {
       // Only a session from before is renewed at the start.
       const before = render(<App />)
       await logIn()
-      await screen.findByRole('heading', { name: 'Board' })
+      await catalogueRead()
       before.unmount()
     }
     const [method, path] = row.fails
@@ -207,9 +206,7 @@ describe('a call that fails while the catalogue opens', () => {
 
 describe('a call that fails from a card', () => {
   test.each(cases.filter(([, , , , row]) => !row.opening))('%s, %s: the user sees it, and the card is still on view', async (_, __, how, reason, row) => {
-    render(<App />)
-    const user = await logIn()
-    await screen.findByRole('heading', { name: 'Board' })
+    const user = await openCatalogue()
     const [method, path] = row.fails
     fake.fail(method, path, how)
     // Not the drawer's first card, which would also come on view if the place were lost.
@@ -225,7 +222,7 @@ describe('a call that fails from a card', () => {
     if (cancel) await user.click(cancel)
     const front = screen.queryByRole('button', { name: 'Front' })
     if (front) await user.click(front)
-    expect(card().getByText(LAMP)).toBeInTheDocument()
+    expect(within(card()).getByText(LAMP)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Doing' })).toBeEnabled()
   })
 })

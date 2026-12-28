@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
+import { card, catalogueRead, drawer } from './test/driver'
 
-const card = () => screen.getByRole('article')
 const button = (name: string) => screen.getByRole('button', { name })
 const box = (name: string) => within(card()).getByRole('checkbox', { name })
 const item = (text: string) => `<li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>${text}</p></div></li>`
@@ -72,7 +72,7 @@ async function openCatalogue() {
   await user.keyboard('ada')
   await tabTo(user, () => screen.getByLabelText('Password'))
   await user.keyboard('correct horse{Enter}')
-  await screen.findByRole('heading', { level: 1 })
+  await catalogueRead()
   return user
 }
 
@@ -160,7 +160,7 @@ describe('the focus stays where the user is working', () => {
 
   test('typing a new card in an empty drawer: the focus goes to the new card', async () => {
     const user = await openCatalogue()
-    await press(user, () => within(screen.getByRole('navigation', { name: 'Drawers' })).getByRole('button', { name: /^Doing/ }))
+    await press(user, () => drawer('Doing'))
     await press(user, () => button('Type a new card'))
     await user.keyboard('Buy a lamp.{Enter}')
     await waitFor(() => expect(card()).toHaveAccessibleName('Card #3'))

@@ -1,16 +1,8 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn as logInAsAda } from './test/logIn'
+import { card, openCatalogue } from './test/driver'
 
-async function logIn() {
-  const user = await logInAsAda()
-  await screen.findByRole('heading', { level: 1 })
-  return user
-}
-
-const card = () => screen.getByRole('article')
 const box = (name: string) => within(card()).getByRole('checkbox', { name })
 
 // As Vikunja's editor stores it, plus an entity another client might have written: a parser would rewrite it.
@@ -33,8 +25,7 @@ beforeEach(() => {
 
 describe('ticking checklist items', () => {
   test('clicking a box ticks the item in Vikunja, changing nothing else in the description', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.click(box('Export the browser bookmarks'))
 
@@ -59,8 +50,7 @@ describe('ticking checklist items', () => {
     beforeEach(() => { fake.task(TITLE).description = bare })
 
     test('every item has its box, named after it', async () => {
-      render(<App />)
-      await logIn()
+      await openCatalogue()
       expect(box('Sharpen the plan')).toBeChecked()
       expect(box('Read the terms - twice')).not.toBeChecked()
       expect(box('Take notes')).not.toBeChecked()
@@ -69,8 +59,7 @@ describe('ticking checklist items', () => {
     })
 
     test('ticking changes only the item’s data-checked; no box is written', async () => {
-      render(<App />)
-      const user = await logIn()
+      const user = await openCatalogue()
       await user.click(box('Read the terms - twice'))
 
       expect(await screen.findByText('Ticked “Read the terms - twice”.')).toBeInTheDocument()
@@ -80,8 +69,7 @@ describe('ticking checklist items', () => {
     })
 
     test('clicking an item’s text ticks that item', async () => {
-      render(<App />)
-      const user = await logIn()
+      const user = await openCatalogue()
       await user.click(within(card()).getByText('Take notes'))
 
       expect(await screen.findByText('Ticked “Take notes”.')).toBeInTheDocument()
@@ -91,8 +79,7 @@ describe('ticking checklist items', () => {
   })
 
   test('clicking the item’s text ticks it too', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.click(within(card()).getByText('Wipe the disk properly'))
 
@@ -102,8 +89,7 @@ describe('ticking checklist items', () => {
   })
 
   test('clicking a ticked item unticks it', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.click(box('Copy the home folder to the NAS'))
 
@@ -117,8 +103,7 @@ describe('ticking checklist items', () => {
 
   test('the box changes only once Vikunja has accepted the change, and waits meanwhile', async () => {
     fake.delay('PATCH', /^\/tasks\/\d+$/)
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.click(box('Wipe the disk properly'))
 
@@ -140,8 +125,7 @@ describe('ticking checklist items', () => {
       '<ul data-type="taskList"><li data-checked="false" data-task-id="p" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Sell the laptop</p>' +
       '<ul data-type="taskList"><li data-checked="false" data-task-id="c" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Take photos</p></div></li></ul>' +
       '</div></li></ul>'
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.click(within(card()).getByText('Take photos'))
 
@@ -153,8 +137,7 @@ describe('ticking checklist items', () => {
   test('a checklist the catalogue can’t tick safely is left alone, with an error slip', async () => {
     fake.task(TITLE).description =
       '<ul data-type="taskList"><li title="a>b" data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Odd one</p></div></li></ul>'
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.click(box('Odd one'))
 
@@ -164,8 +147,7 @@ describe('ticking checklist items', () => {
 
   test('a save does not redraw the description: the clicked box stays on screen, disabled', async () => {
     fake.delay('PATCH', /^\/tasks\/\d+$/)
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     const exportBox = box('Export the browser bookmarks')
 
     await user.click(exportBox)
@@ -181,8 +163,7 @@ describe('ticking checklist items', () => {
     fake.task(TITLE).description =
       '<svg><foreignObject><ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Hidden</p></div></li></ul></foreignObject></svg>' +
       '<ul data-type="taskList"><li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Visible</p></div></li></ul>'
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.click(box('Visible'))
 
@@ -192,8 +173,7 @@ describe('ticking checklist items', () => {
 
   test('a link inside an item opens without ticking it', async () => {
     fake.task(TITLE).description = before.replace('Wipe the disk properly', 'Wipe it, see <a href="https://example.org/wipe">how</a>')
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     const link = within(card()).getByRole('link', { name: 'how' })
     link.addEventListener('click', (e) => e.preventDefault())
@@ -206,8 +186,7 @@ describe('ticking checklist items', () => {
 describe('when Vikunja refuses a tick', () => {
   test('an error slip shows and the box stays as Vikunja has it', async () => {
     fake.fail('PATCH', /^\/tasks\/\d+$/, 403)
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.click(box('Export the browser bookmarks'))
 
