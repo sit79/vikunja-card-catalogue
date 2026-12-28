@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn } from './test/logIn'
+import { findCard, logIn } from './test/driver'
 import { onPhone } from './test/media'
 
 const LINE = 'Version 1.0.0+3 · abc1234'
@@ -15,7 +15,7 @@ describe('on the desktop', () => {
 
     await logIn()
 
-    await screen.findByRole('article')
+    await findCard()
     expect(screen.getByText(LINE)).toBeInTheDocument()
   })
 
@@ -47,7 +47,7 @@ describe('on the iPhone', () => {
 
     const user = await logIn()
 
-    await screen.findByRole('article')
+    await findCard()
     expect(screen.queryByText(LINE)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'File' }))
     expect(screen.queryByText(LINE)).not.toBeInTheDocument()

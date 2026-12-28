@@ -1,8 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn as logInAsAda } from './test/logIn'
+import { card, findCard, openCatalogue } from './test/driver'
 
 const LAMP = 'Fix the balcony lamp.'
 const SEAL = 'Replace the silicone seal.'
@@ -10,7 +9,6 @@ const BOARDS = 'Oil the cutting boards.'
 const ROSES = 'Mulch the roses.'
 const JUGGLE = 'Learn to juggle three balls.'
 
-const card = () => screen.getByRole('article')
 const where = () => screen.getByTestId('where')
 const cabinet = () => screen.getByRole('heading', { level: 1 })
 const related = (name: string) => within(card()).getByRole('button', { name })
@@ -36,9 +34,7 @@ beforeEach(() => {
 
 /** Logs in and goes to the lamp's card, which isn't the first in its drawer. */
 async function atTheLamp() {
-  render(<App withdrawalCabinet={(username) => (username === 'ada' ? dropped.id : null)} />)
-  const user = await logInAsAda()
-  await screen.findByRole('heading', { level: 1 })
+  const user = await openCatalogue({ withdrawalCabinet: (username) => (username === 'ada' ? dropped.id : null) })
   await user.click(screen.getByRole('button', { name: 'Next card' }))
   expect(card()).toHaveTextContent('Cf. #4, Garden #3, #2†.')
   return user
@@ -72,13 +68,13 @@ describe('looking up a related card', () => {
     const user = await atTheLamp()
 
     await user.click(related(`Garden #3: ${ROSES}`))
-    expect(await screen.findByRole('article')).toHaveTextContent(ROSES)
+    expect(await findCard()).toHaveTextContent(ROSES)
     expect(cabinet()).toHaveTextContent('Garden')
     expect(where()).toHaveTextContent('Shed drawer · Card 2 of 2')
     await waitFor(() => expect(card()).toHaveFocus())
 
     await user.click(related(`Board #2: ${LAMP}`))
-    expect(await screen.findByRole('article')).toHaveTextContent(LAMP)
+    expect(await findCard()).toHaveTextContent(LAMP)
     expect(cabinet()).toHaveTextContent('Board')
     expect(where()).toHaveTextContent('Inbox drawer · Card 2 of 2')
   })
@@ -100,7 +96,7 @@ describe('looking up a related card', () => {
     const user = await atTheLamp()
 
     await user.click(related(`Dropped #2: ${JUGGLE}`))
-    expect(await screen.findByRole('article')).toHaveTextContent(JUGGLE)
+    expect(await findCard()).toHaveTextContent(JUGGLE)
     expect(cabinet()).toHaveTextContent('Dropped')
     expect(screen.getByTestId('stamp')).toHaveTextContent('Withdrawn')
   })
@@ -125,7 +121,7 @@ describe('a related card that was moved in Vikunja meanwhile', () => {
     await screen.findByText('Priority set to High.')
 
     await user.click(related(`#5: ${ROSES}`))
-    expect(await screen.findByRole('article')).toHaveTextContent(ROSES)
+    expect(await findCard()).toHaveTextContent(ROSES)
     expect(where()).toHaveTextContent('Open drawer · Card 3 of 3')
   })
 
@@ -136,7 +132,7 @@ describe('a related card that was moved in Vikunja meanwhile', () => {
     await screen.findByText('Priority set to High.')
 
     await user.click(related(`Garden #9: ${BOARDS}`))
-    expect(await screen.findByRole('article')).toHaveAccessibleName('Card #9')
+    expect(await findCard()).toHaveAccessibleName('Card #9')
     expect(cabinet()).toHaveTextContent('Garden')
     expect(card()).toHaveTextContent(BOARDS)
   })
@@ -147,7 +143,7 @@ describe('a related card that was moved in Vikunja meanwhile', () => {
     fake.fail('GET', new RegExp(`^/projects/${fake.projects.find((p) => p.title === 'Garden')!.id}/`), status)
 
     await user.click(related(`Garden #3: ${ROSES}`))
-    expect(await screen.findByRole('article')).toHaveTextContent(ROSES)
+    expect(await findCard()).toHaveTextContent(ROSES)
     expect(cabinet()).toHaveTextContent('Dropped')
   })
 
@@ -156,7 +152,7 @@ describe('a related card that was moved in Vikunja meanwhile', () => {
     moveInVikunja(ROSES, 'Dropped', 'Dropped', 3)
 
     await user.click(related(`Garden #3: ${ROSES}`))
-    expect(await screen.findByRole('article')).toHaveTextContent(ROSES)
+    expect(await findCard()).toHaveTextContent(ROSES)
     expect(cabinet()).toHaveTextContent('Dropped')
     expect(card()).toHaveAccessibleName('Card #3')
   })
@@ -166,7 +162,7 @@ describe('a related card that was moved in Vikunja meanwhile', () => {
     moveInVikunja(ROSES, 'Board', 'Open', 5)
 
     await user.click(related(`Garden #3: ${ROSES}`))
-    expect(await screen.findByRole('article')).toHaveTextContent(ROSES)
+    expect(await findCard()).toHaveTextContent(ROSES)
     expect(cabinet()).toHaveTextContent('Board')
     expect(where()).toHaveTextContent('Open drawer · Card 3 of 3')
   })
@@ -225,7 +221,7 @@ describe('a related card that can’t be looked up', () => {
     fake.delay('GET', new RegExp(`^/projects/${fake.projects.find((p) => p.title === 'Garden')!.id}/`))
     await user.click(related(`Garden #3: ${ROSES}`))
     await user.click(within(screen.getByRole('group', { name: 'Cabinets' })).getByRole('button', { name: 'Dropped' }))
-    expect(await screen.findByRole('article')).toHaveTextContent('Paint the fence.')
+    expect(await findCard()).toHaveTextContent('Paint the fence.')
 
     fake.release()
     // The answer for Garden has come by the time a later call is answered.
@@ -241,7 +237,7 @@ describe('a related card that can’t be looked up', () => {
     fake.delay('GET', garden)
     await user.click(related(`Garden #3: ${ROSES}`))
     await user.click(within(screen.getByRole('group', { name: 'Cabinets' })).getByRole('button', { name: 'Dropped' }))
-    expect(await screen.findByRole('article')).toHaveTextContent('Paint the fence.')
+    expect(await findCard()).toHaveTextContent('Paint the fence.')
 
     fake.fail('GET', garden, 500)
     fake.release()

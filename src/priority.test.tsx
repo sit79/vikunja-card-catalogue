@@ -1,18 +1,9 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn as logInAsAda } from './test/logIn'
+import { card, openCatalogue, tabs } from './test/driver'
 
-async function logIn() {
-  const user = await logInAsAda()
-  await screen.findByRole('heading', { level: 1 })
-  return user
-}
-
-const card = () => screen.getByRole('article')
 const priority = () => within(card()).getByRole('combobox', { name: 'Priority' })
-const tabs = () => within(screen.getByRole('navigation', { name: 'Cards in this drawer' }))
 
 beforeEach(() => {
   fake.clearProjects()
@@ -41,16 +32,14 @@ afterEach(() => {
 
 describe('setting the priority', () => {
   test('the dropdown on the front shows the card’s priority and offers all six', async () => {
-    render(<App />)
-    await logIn()
+    await openCatalogue()
 
     expect(priority()).toHaveDisplayValue('Low')
     expect(within(priority()).getAllByRole('option').map((o) => o.textContent)).toEqual(['Unset', 'Low', 'Medium', 'High', 'Urgent', 'DO NOW'])
   })
 
   test('choosing a priority saves it to Vikunja, then updates clip, tab and slip', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.selectOptions(priority(), 'Urgent')
 
@@ -65,8 +54,7 @@ describe('setting the priority', () => {
   })
 
   test('the card is rebuilt from the task Vikunja returns', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.selectOptions(priority(), 'DO NOW')
     await screen.findByText('Priority set to DO NOW.')
@@ -79,8 +67,7 @@ describe('setting the priority', () => {
 
   test('the card changes only once Vikunja has accepted the change', async () => {
     fake.delay('PATCH', /^\/tasks\/\d+$/)
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.selectOptions(priority(), 'High')
 
@@ -95,8 +82,7 @@ describe('setting the priority', () => {
   })
 
   test('the confirmation slip shows for 2.8 seconds', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     vi.useFakeTimers({ shouldAdvanceTime: true })
 
     await user.selectOptions(priority(), 'Medium')
@@ -109,8 +95,7 @@ describe('setting the priority', () => {
   })
 
   test('a slip that takes the place of another shows for its own 2.8 seconds', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     vi.useFakeTimers({ shouldAdvanceTime: true })
 
     await user.selectOptions(priority(), 'Medium')
@@ -126,8 +111,7 @@ describe('setting the priority', () => {
   })
 
   test('choosing a priority keeps the card on view (turning comes later; that ticket extends this test)', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.click(priority())
     await user.selectOptions(priority(), 'High')
@@ -141,8 +125,7 @@ describe('setting the priority', () => {
 describe('when Vikunja refuses', () => {
   test('without permission an error slip shows and the card stays as Vikunja has it', async () => {
     fake.fail('PATCH', /^\/tasks\/\d+$/, 403)
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.selectOptions(priority(), 'Urgent')
 
@@ -155,8 +138,7 @@ describe('when Vikunja refuses', () => {
 
   test('when the network is down an error slip shows and the card is unchanged', async () => {
     fake.fail('PATCH', /^\/tasks\/\d+$/, 'network')
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.selectOptions(priority(), 'DO NOW')
 

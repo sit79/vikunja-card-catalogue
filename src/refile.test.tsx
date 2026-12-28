@@ -1,18 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn as logInAsAda } from './test/logIn'
+import { card, drawer, logIn, openCatalogue, tabs } from './test/driver'
 
-async function logIn() {
-  const user = await logInAsAda()
-  await screen.findByRole('heading', { level: 1 })
-  return user
-}
-
-const card = () => screen.getByRole('article')
 const panel = () => within(screen.getByRole('complementary', { name: 'File this card' }))
-const drawers = () => within(screen.getByRole('navigation', { name: 'Drawers' }))
 const where = () => screen.getByTestId('where')
 
 beforeEach(() => {
@@ -29,13 +20,12 @@ beforeEach(() => {
 })
 
 async function openDrawer(user: Awaited<ReturnType<typeof logIn>>, name: string) {
-  await user.click(drawers().getByRole('button', { name: new RegExp(`^${name}`) }))
+  await user.click(drawer(name))
 }
 
 describe('refiling within a cabinet', () => {
   test('the File this card panel lists the cabinet’s drawers, the current one as “here”', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await openDrawer(user, 'Open')
 
     expect(panel().getByText('Refile to a drawer in “Board”')).toBeInTheDocument()
@@ -44,8 +34,7 @@ describe('refiling within a cabinet', () => {
   })
 
   test('the current drawer does nothing', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await openDrawer(user, 'Open')
 
     await user.click(panel().getByRole('button', { name: 'Open · here' }))
@@ -55,8 +44,7 @@ describe('refiling within a cabinet', () => {
   })
 
   test('refiling puts the card in the drawer in Vikunja, says so, brings the next card forward and updates the counts', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await openDrawer(user, 'Open')
     const seal = fake.task('Replace the silicone seal.')
 
@@ -71,13 +59,12 @@ describe('refiling within a cabinet', () => {
     expect(fake.task('Replace the silicone seal.').bucket_id).toBe(inbox.id)
     expect(card()).toHaveTextContent('Oil the cutting boards.')
     expect(where()).toHaveTextContent('Open drawer · Card 1 of 2')
-    expect(drawers().getByRole('button', { name: /^Inbox/ })).toHaveTextContent('1 card')
-    expect(drawers().getByRole('button', { name: /^Open/ })).toHaveTextContent('2 cards')
+    expect(drawer('Inbox')).toHaveTextContent('1 card')
+    expect(drawer('Open')).toHaveTextContent('2 cards')
   })
 
   test('refiling the last card brings the one before it forward', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await openDrawer(user, 'Open')
     await user.click(screen.getByRole('button', { name: 'Previous card' }))
     expect(card()).toHaveTextContent('Sort the old cables.')
@@ -90,8 +77,7 @@ describe('refiling within a cabinet', () => {
   })
 
   test('refiling the only card leaves the drawer empty', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await openDrawer(user, 'Doing')
 
     await user.click(panel().getByRole('button', { name: 'Open' }))
@@ -101,8 +87,7 @@ describe('refiling within a cabinet', () => {
   })
 
   test('refiling into the done drawer completes the card, as Vikunja does; the catalogue never sends done', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await openDrawer(user, 'Open')
 
     await user.click(panel().getByRole('button', { name: 'Done' }))
@@ -114,13 +99,12 @@ describe('refiling within a cabinet', () => {
       expect(w.body).not.toHaveProperty('done')
     }
     await openDrawer(user, 'Done')
-    await user.click(within(screen.getByRole('navigation', { name: 'Cards in this drawer' })).getByRole('button', { name: /Replace the silicone/ }))
+    await user.click(tabs().getByRole('button', { name: /Replace the silicone/ }))
     expect(screen.getByTestId('stamp')).toHaveTextContent('Completed')
   })
 
   test('refiling out of the done drawer makes the card not done again', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await openDrawer(user, 'Done')
 
     await user.click(panel().getByRole('button', { name: 'Open' }))
@@ -131,8 +115,7 @@ describe('refiling within a cabinet', () => {
 
   test('while the card is being refiled the panel waits and the card stays', async () => {
     fake.delay('PUT', /\/buckets\/\d+\/tasks$/)
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await openDrawer(user, 'Open')
 
     await user.click(panel().getByRole('button', { name: 'Inbox' }))
@@ -145,8 +128,7 @@ describe('refiling within a cabinet', () => {
   })
 
   test('a refiled card keeps its place in Vikunja’s order, so it can land at the front of its new drawer', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await openDrawer(user, 'Open')
 
     await user.click(panel().getByRole('button', { name: 'Done' }))
@@ -159,8 +141,7 @@ describe('refiling within a cabinet', () => {
 
   test('moving on while the refile is on its way: the card you went to stays on view', async () => {
     fake.delay('PUT', /\/buckets\/\d+\/tasks$/)
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await openDrawer(user, 'Open')
 
     await user.click(panel().getByRole('button', { name: 'Inbox' }))
@@ -176,8 +157,7 @@ describe('refiling within a cabinet', () => {
 
   test('opening another drawer while the refile is on its way: that drawer stays open', async () => {
     fake.delay('PUT', /\/buckets\/\d+\/tasks$/)
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await openDrawer(user, 'Open')
 
     await user.click(panel().getByRole('button', { name: 'Inbox' }))
@@ -192,8 +172,7 @@ describe('refiling within a cabinet', () => {
 
 describe('when the drawers can’t be read again after a refile', () => {
   test('the slip says the card was refiled, but the drawers couldn’t be read again', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await openDrawer(user, 'Open')
     fake.fail('GET', /\/buckets\/tasks$/, 'network')
 
@@ -208,8 +187,7 @@ describe('when the drawers can’t be read again after a refile', () => {
     [403, 'you don’t have permission to open this cabinet'],
     [404, 'Vikunja no longer has this cabinet'],
   ])('refused with %i, the slip speaks of the cabinet, not of the card', async (status, reason) => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await openDrawer(user, 'Open')
     fake.fail('GET', /\/buckets\/tasks$/, status)
 
@@ -221,8 +199,7 @@ describe('when the drawers can’t be read again after a refile', () => {
 
 describe('when Vikunja refuses a refile', () => {
   test('a full drawer shows an error slip and leaves the card in place', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await openDrawer(user, 'Open')
 
     await user.click(panel().getByRole('button', { name: 'Doing' }))

@@ -1,27 +1,17 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn } from './test/logIn'
+import { card, drawer, openCatalogue } from './test/driver'
 
 const LAMP = 'Find a replacement for the broken balcony lamp.'
 const SEAL = 'Replace the silicone seal around the bathtub.'
 const NEW = 'Descale the kettle.'
 
-const card = () => screen.getByRole('article')
 const title = () => within(card()).getByRole('textbox', { name: 'Title' })
 const description = () => within(card()).getByRole('textbox', { name: 'Description' })
 const save = () => within(card()).getByRole('button', { name: 'Save card' })
 const typeNew = () => screen.getByRole('button', { name: 'Type a new card' })
-const drawer = (name: string) => within(screen.getByRole('navigation', { name: 'Drawers' })).getByRole('button', { name: new RegExp(`^${name}`) })
 const writes = () => fake.writes.map(({ method, path, body }) => ({ method, path: path.replace('/api/v2', ''), body }))
-
-async function openCatalogue() {
-  render(<App />)
-  const user = await logIn()
-  await screen.findByRole('heading', { level: 1, name: 'Board' })
-  return user
-}
 
 /** Logs in and puts a blank card in the typewriter, with the Open drawer on view. */
 async function openBlank() {

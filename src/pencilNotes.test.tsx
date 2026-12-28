@@ -1,22 +1,14 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { App } from './App'
 import { formatStampDate } from './catalogue/mapping'
 import { fake } from './test/fakeVikunja'
-import { logIn as logInAsAda } from './test/logIn'
+import { card, openCatalogue, tabs } from './test/driver'
 
 const LAMP = 'Replace the balcony lamp.'
 const BOARDS = 'Oil the cutting boards.'
 
-async function logIn() {
-  const user = await logInAsAda()
-  await screen.findByRole('heading', { level: 1 })
-  return user
-}
-
-const card = () => screen.getByRole('article')
 /** A tab shows only the start of a title. */
-const tabOf = (title: string) => within(screen.getByRole('navigation', { name: 'Cards in this drawer' })).getByRole('button', { name: new RegExp(title.slice(0, 8)) })
+const tabOf = (title: string) => tabs().getByRole('button', { name: new RegExp(title.slice(0, 8)) })
 const field = () => within(card()).getByRole('textbox', { name: 'Add a pencil note' })
 const add = () => within(card()).getByRole('button', { name: 'Add' })
 const pencilNotes = () => within(screen.getByRole('list', { name: 'Pencil notes' })).getAllByRole('listitem')
@@ -28,8 +20,7 @@ const today = () => formatStampDate(new Date().toISOString())
 
 /** Logs in and turns over the lamp's card, whose pencil notes are read. */
 async function atTheLampsBack() {
-  render(<App />)
-  const user = await logIn()
+  const user = await openCatalogue()
   await user.click(screen.getByRole('button', { name: 'Turn' }))
   await screen.findByRole('list', { name: 'Pencil notes' })
   return user
@@ -77,8 +68,7 @@ describe('adding a pencil note', () => {
   })
 
   test('the first pencil note on a card brings the pencil asterisk to its front and its tab', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await user.click(tabOf(BOARDS))
     expect(within(card()).queryByRole('img', { name: 'Has pencil notes' })).not.toBeInTheDocument()
 
@@ -101,8 +91,7 @@ describe('adding a pencil note', () => {
   })
 
   test('the first pencil note on a card replaces “no notes yet”', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await user.click(screen.getByRole('button', { name: 'Next card' }))
     await user.click(screen.getByRole('button', { name: 'Turn' }))
     await screen.findByText('no notes yet')
@@ -195,8 +184,7 @@ describe('adding a pencil note', () => {
   })
 
   test('the field is only on the back itself, not on its continuation cards', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await user.click(screen.getByRole('button', { name: 'Previous card' }))
     await user.click(screen.getByRole('button', { name: 'Turn' }))
     await user.click(await screen.findByRole('button', { name: 'Next continuation card' }))
@@ -239,8 +227,7 @@ describe('replying to a pencil note', () => {
   })
 
   test('Reply on a continuation card goes to the back, where the field is', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await user.click(screen.getByRole('button', { name: 'Previous card' }))
     await user.click(screen.getByRole('button', { name: 'Turn' }))
     await user.click(await screen.findByRole('button', { name: 'Next continuation card' }))
@@ -309,8 +296,7 @@ describe('crossing out a pencil note', () => {
   })
 
   test('a card whose only pencil note is crossed out keeps its pencil asterisk', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await user.click(tabOf(BOARDS))
     await user.click(screen.getByRole('button', { name: 'Turn' }))
     await user.type(field(), 'use linseed oil{Enter}')
@@ -337,8 +323,7 @@ describe('crossing out a pencil note', () => {
 })
 
 test('when the pencil notes may not be read, the back says so and doesn’t speak of changing the card', async () => {
-  render(<App />)
-  const user = await logIn()
+  const user = await openCatalogue()
   fake.fail('GET', /\/comments$/, 403)
   await user.click(screen.getByRole('button', { name: 'Turn' }))
 
@@ -355,8 +340,7 @@ test('when a pencil note may not be read before it is crossed out, the slip spea
 })
 
 test('when the pencil notes couldn’t be read, adding one reads them again', async () => {
-  render(<App />)
-  const user = await logIn()
+  const user = await openCatalogue()
   fake.fail('GET', /\/comments$/, 500)
   await user.click(screen.getByRole('button', { name: 'Turn' }))
   await screen.findByText(/^The pencil notes couldn’t be read/)
@@ -369,8 +353,7 @@ test('when the pencil notes couldn’t be read, adding one reads them again', as
 })
 
 test('when the session has ended by the time a card is turned, the login card comes', async () => {
-  render(<App />)
-  const user = await logIn()
+  const user = await openCatalogue()
   fake.expireAccessTokens()
   fake.expireSession()
 

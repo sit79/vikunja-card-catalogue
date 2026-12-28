@@ -1,14 +1,12 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn } from './test/logIn'
+import { card, openCatalogue } from './test/driver'
 
 const SEAL = 'Replace the silicone seal around the bathtub.'
 const BOARDS = 'Oil the wooden cutting boards.'
 const CABLES = 'Sort the drawer of old cables.'
 
-const card = () => screen.getByRole('article')
 const labels = () => within(card()).getByRole('group', { name: 'Label' })
 const field = () => within(labels()).getByRole('combobox', { name: 'Label' })
 const suggestions = () => within(labels()).queryAllByRole('option').map((o) => o.textContent)
@@ -19,9 +17,7 @@ const writes = () => fake.writes.map(({ method, path, body }) => ({ method, path
 
 /** Logs in and puts the card with this title in the typewriter. */
 async function openRetype(title: string) {
-  render(<App />)
-  const user = await logIn()
-  await screen.findByRole('heading', { level: 1, name: 'Board' })
+  const user = await openCatalogue()
   const tab = screen.getByRole('button', { name: new RegExp(title.slice(0, 15)) })
   await user.click(tab)
   await user.click(screen.getByRole('button', { name: 'Retype title & description' }))

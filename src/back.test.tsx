@@ -1,22 +1,13 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn as logInAsAda } from './test/logIn'
+import { card, drawer, findCard, logIn, openCatalogue, tabs } from './test/driver'
 
-async function logIn() {
-  const user = await logInAsAda()
-  await screen.findByRole('heading', { level: 1 })
-  return user
-}
 type User = Awaited<ReturnType<typeof logIn>>
 
-const card = () => screen.getByRole('article')
 const pencilNotes = () => within(screen.getByRole('list', { name: 'Pencil notes' }))
 const signatures = (items: HTMLElement[]) => items.map((li) => within(li).getByTestId('pencil-note-signature').textContent)
 const texts = (items: HTMLElement[]) => items.map((li) => within(li).getByText(/^note \d+$/).textContent)
-const tabs = () => within(screen.getByRole('navigation', { name: 'Cards in this drawer' }))
-const drawers = () => within(screen.getByRole('navigation', { name: 'Drawers' }))
 /** The nth day of 2026 for the test's pencil notes, counting months of 28 days (enough for 60 days in order). */
 const day = (n: number) => `2026-0${1 + Math.floor((n - 1) / 28)}-${String(((n - 1) % 28) + 1).padStart(2, '0')}T12:00:00Z`
 
@@ -51,13 +42,12 @@ beforeEach(() => {
 
 async function turnOver(user: User) {
   await user.click(screen.getByRole('button', { name: 'Turn' }))
-  await screen.findByRole('article', { name: /, back$/ })
+  await findCard(/, back$/)
 }
 
 describe('turning the card over', () => {
   test('Turn shows the back, “Card #index”, and Front turns it back again', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await turnOver(user)
     expect(card()).toHaveAccessibleName('Card #1, back')
@@ -69,8 +59,7 @@ describe('turning the card over', () => {
   })
 
   test('neither a tap nor a mouse click on the card turns it, front or back', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
 
     await user.pointer({ keys: '[TouchA]', target: within(card()).getByText('Back up the old laptop.') })
     await user.click(within(card()).getByText('Back up the old laptop.'))
@@ -83,8 +72,7 @@ describe('turning the card over', () => {
   })
 
   test('going to another card shows its front', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await turnOver(user)
 
     await user.click(screen.getByRole('button', { name: 'Next card' }))
@@ -96,15 +84,14 @@ describe('turning the card over', () => {
 
 describe('the back', () => {
   test('shows the date stamps received and last changed; completed only once set', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await turnOver(user)
 
     const stamps = within(within(card()).getByRole('list', { name: 'Date stamps' }))
     expect(stamps.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Received14 MAR 2026', 'Last changed02 SEP 2026'])
 
     await user.click(screen.getByRole('button', { name: 'Front' }))
-    await user.click(drawers().getByRole('button', { name: /^Done/ }))
+    await user.click(drawer('Done'))
     await turnOver(user)
     expect(within(within(card()).getByRole('list', { name: 'Date stamps' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'Received05 JAN 2026',
@@ -114,8 +101,7 @@ describe('the back', () => {
   })
 
   test('shows every pencil note, newest first, handwritten and signed with its author and date, as safe HTML', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await turnOver(user)
 
     const items = await pencilNotes().findAllByRole('listitem')
@@ -135,8 +121,7 @@ describe('the back', () => {
     fake.clearProjects()
     const comment = '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Measure twice</p></li></ul>'
     fake.addProject({ title: 'Board', buckets: [{ title: 'Inbox', tasks: [{ title: 'Cut the shelf.', comments: [{ comment, created: day(1), author: 'bot-claude' }] }] }] })
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await turnOver(user)
 
     const box = await pencilNotes().findByRole('checkbox', { name: 'Measure twice' })
@@ -145,8 +130,7 @@ describe('the back', () => {
   })
 
   test('a long pencil note collapses with “read more”, and opens in full', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await turnOver(user)
 
     const longPencilNote = (await pencilNotes().findAllByRole('listitem'))[1]
@@ -160,8 +144,7 @@ describe('the back', () => {
   })
 
   test('a card without pencil notes says “no notes yet”', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await user.click(tabs().getByRole('button', { name: /Oil the cutting/ }))
     await turnOver(user)
 
@@ -170,8 +153,7 @@ describe('the back', () => {
   })
 
   test('pencil notes that don’t fit go on continuation cards, turned with ‹ › and “Card n of m”; all are read', async () => {
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await user.click(tabs().getByRole('button', { name: /Read every note/ }))
     await turnOver(user)
 
@@ -197,8 +179,7 @@ describe('the back', () => {
 
   test('if the pencil notes can’t be read, the back says so', async () => {
     fake.fail('GET', /\/tasks\/\d+\/comments/, 500)
-    render(<App />)
-    const user = await logIn()
+    const user = await openCatalogue()
     await turnOver(user)
 
     expect(await within(card()).findByText(/^The pencil notes couldn’t be read: Vikunja said: /)).toBeInTheDocument()

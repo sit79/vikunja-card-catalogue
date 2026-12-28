@@ -1,16 +1,8 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { beforeEach, expect, test } from 'vitest'
-import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn as logInAsAda } from './test/logIn'
+import { card, openCatalogue } from './test/driver'
 
-async function logIn() {
-  const user = await logInAsAda()
-  await screen.findByRole('heading', { level: 1 })
-  return user
-}
-
-const card = () => screen.getByRole('article')
 /** A mention as Vikunja's editor stores it: the name is only in an attribute. */
 const bob = '<mention-user data-id="bob" data-label="Bob B." data-mention-suggestion-char="@"></mention-user>'
 const description =
@@ -27,15 +19,13 @@ beforeEach(() => {
 })
 
 test('a mention shows the user’s name in the description', async () => {
-  render(<App />)
-  await logIn()
+  await openCatalogue()
 
   expect(within(card()).getByText(/^Ask/)).toHaveTextContent('Ask @Bob B. about it')
 })
 
 test('and in the pencil notes on the back and the quote of a reply', async () => {
-  render(<App />)
-  const user = await logIn()
+  const user = await openCatalogue()
   await user.click(screen.getByRole('button', { name: 'Turn' }))
 
   expect(await screen.findByRole('list', { name: 'Pencil notes' })).toHaveTextContent('@Bob B. has it')
@@ -48,8 +38,7 @@ test('and in the pencil notes on the back and the quote of a reply', async () =>
 })
 
 test('a checklist item with a mention can be ticked, and the mention stays as Vikunja stored it', async () => {
-  render(<App />)
-  const user = await logIn()
+  const user = await openCatalogue()
 
   await user.click(within(card()).getByRole('checkbox', { name: 'Call @Bob B.' }))
 
@@ -61,8 +50,7 @@ test('a checklist item with a mention can be ticked, and the mention stays as Vi
 
 test('markup in a mention’s name stays text', async () => {
   fake.task('Lend out the drill.').description = '<p>Ask <mention-user data-id="x" data-label="&lt;img src=x onerror=alert(1)&gt;" onclick="alert(1)"></mention-user></p>'
-  render(<App />)
-  await logIn()
+  await openCatalogue()
 
   expect(within(card()).getByText(/^@<img/)).toBeInTheDocument()
   expect(card().querySelector('.description img, .description [onclick]')).toBeNull()

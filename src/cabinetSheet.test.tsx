@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn } from './test/logIn'
+import { card, findCard, logIn, openCatalogue } from './test/driver'
 import { onItsSide, onPhone } from './test/media'
 
 const button = (name: string) => screen.getByRole('button', { name })
@@ -10,14 +10,6 @@ const knob = () => button('Cabinets and log out')
 const queryKnob = () => screen.queryByRole('button', { name: 'Cabinets and log out' })
 const sheet = () => within(screen.getByRole('dialog', { name: 'Cabinets and log out' }))
 const buttonsIn = (element: HTMLElement) => within(element).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
-
-/** The app on a phone, at card #1 of the cabinet Board. */
-async function openCatalogue() {
-  render(<App />)
-  const user = await logIn()
-  await screen.findByRole('article')
-  return user
-}
 
 beforeEach(() => {
   onPhone()
@@ -96,7 +88,7 @@ describe('the cabinet sheet', () => {
       await way()
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     }
-    expect(screen.getByRole('article')).toHaveAccessibleName('Card #1')
+    expect(card()).toHaveAccessibleName('Card #1')
   })
 
   test('another cabinet puts it away and opens that cabinet', async () => {
@@ -248,7 +240,7 @@ test('the focus goes back to the knob when the catalogue opened behind its sheet
   await user.keyboard('{Enter}')
   act(() => sheet().getByRole('button', { name: 'Close' }).focus())
   fake.release()
-  await screen.findByRole('article')
+  await findCard()
   await user.keyboard('{Enter}')
 
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

@@ -1,8 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { App } from './App'
 import { fake } from './test/fakeVikunja'
-import { logIn } from './test/logIn'
+import { openCatalogue } from './test/driver'
 import { onItsSide, onPhone } from './test/media'
 import { showOnly, showWhole } from './test/visiblePart'
 
@@ -20,9 +19,7 @@ beforeEach(() => {
 /** The priority is on its way to Vikunja, and the sheet that this button opens is open. */
 async function openSheetWhileSaving(opens: string) {
   fake.delay('PATCH', /^\/tasks\/\d+$/)
-  render(<App />)
-  const user = await logIn()
-  await screen.findByRole('article')
+  const user = await openCatalogue()
   await user.selectOptions(screen.getByRole('combobox', { name: 'Priority' }), 'High')
   await user.click(button(opens))
   return user
@@ -52,9 +49,7 @@ describe.each([['File sheet', 'File'], ['cabinet sheet', 'Cabinets and log out']
 })
 
 test('a slip that already shows moves onto the sheet that is opened', async () => {
-  render(<App />)
-  const user = await logIn()
-  await screen.findByRole('article')
+  const user = await openCatalogue()
   await user.selectOptions(screen.getByRole('combobox', { name: 'Priority' }), 'High')
   await screen.findByText('Priority set to High.')
   await waitFor(() => expect(screen.getByRole('combobox', { name: 'Priority' })).toBeEnabled())
@@ -75,9 +70,7 @@ describe.each([
 ] as const)('with the on-screen keyboard open in the %s layout', (_, layout, opensRetype) => {
   test('an error slip lies in the part of the page that is still visible, and follows it', async () => {
     layout()
-    render(<App />)
-    const user = await logIn()
-    await screen.findByRole('article')
+    const user = await openCatalogue()
     for (const name of opensRetype) await user.click(button(name))
     await user.clear(await screen.findByRole('textbox', { name: 'Title' }))
     showOnly({ offsetTop: 260, height: 500 })
