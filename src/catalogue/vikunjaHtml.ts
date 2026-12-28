@@ -210,6 +210,8 @@ export function vikunjaAttachment(src: string): AttachmentRef | null {
  * other than checklist boxes. Checklist boxes are read-only and named after their item, links
  * open in a new tab, and images that are Vikunja attachments wait for `loadAttachment`
  * (they need the login, so the browser must not fetch them on its own). Mentions show the user's name.
+ * The views find these by marks set here: a box by its class `tick` (`Description`, `useKeepFocus`),
+ * a waiting image by `data-attachment`, which holds its address (`Description`).
  */
 export function sanitiseDescription(html: string): string {
   const fragment = purify.sanitize(html, {

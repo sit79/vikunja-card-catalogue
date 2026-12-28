@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { checklistItemAt, sanitiseDescription } from '../catalogue/vikunjaHtml'
 import { hasSelectedText } from './hasSelectedText'
-import { useLoadAttachment } from './loadAttachment'
+import { useLoadAttachment } from './useLoadAttachment'
 import { showImage } from './showImage'
 
 /** A finger that stays down longer than this (ms) is a long press, not a tap. */

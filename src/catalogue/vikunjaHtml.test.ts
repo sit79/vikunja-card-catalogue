@@ -291,13 +291,14 @@ describe('vikunjaAttachment', () => {
 
 describe('checklistItemAt', () => {
   const shown = new DOMParser().parseFromString(
-    '<p id="outside">Before it goes:</p>' +
+    // Another card's checklist, which doesn't count.
+    '<ul data-type="taskList"><li data-type="taskItem">Elsewhere</li></ul><div id="shown"><p id="outside">Before it goes:</p>' +
       '<ul data-type="taskList"><li data-type="taskItem" data-checked="true">Export bookmarks</li>' +
       '<li data-type="taskItem"><label><input id="box" type="checkbox"></label><div><p>Ship <em id="word">it</em></p>' +
       '<ul data-type="taskList"><li data-type="taskItem"><div><p id="nested">Tests</p></div></li></ul></div></li></ul>' +
-      '<ul><li id="bullet">milk</li></ul>',
+      '<ul><li id="bullet">milk</li></ul></div>',
     'text/html',
-  ).body
+  ).querySelector('#shown')!
   test.each([
     ['the box of an item', 'box', { index: 1, text: 'Ship it' }],
     ['a word in an item', 'word', { index: 1, text: 'Ship it' }],

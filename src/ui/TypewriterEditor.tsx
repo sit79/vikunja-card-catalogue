@@ -3,7 +3,7 @@ import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { linkAddress } from '../catalogue/mapping'
 import { canLinkTo, editorExtensions } from './editorExtensions'
-import { useLoadAttachment } from './loadAttachment'
+import { useLoadAttachment } from './useLoadAttachment'
 
 interface Props {
   /** The HTML to start from, as Vikunja stores it; later changes to it are ignored. */
