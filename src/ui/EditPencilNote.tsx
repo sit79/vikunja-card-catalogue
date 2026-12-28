@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
-import { uncross } from '../catalogue/mapping'
 import type { LoadAttachment } from '../catalogue/store'
 import type { Card, PencilNote } from '../catalogue/types'
+import { uncross } from '../catalogue/vikunjaHtml'
 import { TypewriterCard } from './TypewriterCard'
 import { TypewriterEditor } from './TypewriterEditor'
 

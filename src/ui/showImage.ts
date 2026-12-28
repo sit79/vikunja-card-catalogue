@@ -1,5 +1,5 @@
-import { vikunjaAttachment } from '../catalogue/mapping'
 import type { LoadAttachment } from '../catalogue/store'
+import { vikunjaAttachment } from '../catalogue/vikunjaHtml'
 
 /**
  * Shows the image at this address in `img`. A Vikunja attachment needs the login, so it is

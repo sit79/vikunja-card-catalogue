@@ -263,7 +263,7 @@ Decided and built on 2026-12-27.
 - **Stack:** React + Vite + TypeScript, built as a static single-page app; TipTap (official React bindings) for the typewriter; Vitest + Testing Library + MSW for tests.
 - **Four test seams.** Tests never touch the real instance.
   1. The main one is the whole app against an in-memory fake Vikunja that speaks `/api/v2` (via MSW) and rejects any deletion or Markdown write.
-  2. The pure catalogue mapping (call numbers, short forms, stamps, checklist ticking), tested with input/output tables.
+  2. The pure rules, tested with input/output tables: the catalogue mapping (`mapping.ts`: call numbers, short forms, stamps) and Vikunja's HTML (`vikunjaHtml.ts`: checklist ticking, crossing out, making it safe to show).
   3. `deploy/smoke-test/run.sh` checks the image and the example proxy over HTTP, with a stand-in for Vikunja, for what the app's own tests can't see. CI runs it.
   4. `scripts/version-from-git.sh`, which says which tags count as a version, runs in throwaway git repositories (`src/versionFromGit.test.ts`).
 - **The catalogue is a plain module, without React** (decided 2026-12-28): it owns its state, its actions read that state when they run, and a React hook only subscribes to it. It is split by concept: state, changes, opening, filing, typewriter, pencil notes.

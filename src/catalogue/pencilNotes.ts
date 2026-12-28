@@ -3,9 +3,10 @@ import type { VikunjaClient } from '../vikunja/client'
 import type { Comment } from '../vikunja/types'
 import { slip, type Changes, type SlipTexts } from './changes'
 import { ChangedMeanwhileError, trying, unlessItFails } from './failures'
-import { crossOut, editedPencilNote, isCrossedOut, isEmptyPencilNote, toPencilNote, uncross } from './mapping'
+import { toPencilNote } from './mapping'
 import { onView, withBuckets, withComment, withTask } from './state'
 import type { Card, PencilNote } from './types'
+import { crossOut, editedPencilNote, isCrossedOut, isEmptyPencilNote, uncross } from './vikunjaHtml'
 
 export function createPencilNotes(client: VikunjaClient, { ready, update, changeCard, reading }: Changes) {
   const loadPencilNotes = async (cardId: number) => {

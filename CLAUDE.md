@@ -23,6 +23,7 @@ The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted
 
 - `src/vikunja/`: the thin Vikunja client (Vikunja's words, no catalogue logic). The access token lives only in memory.
 - `src/catalogue/mapping.ts`: pure rules from `docs/decisions.md` (input → output), tested with tables in `mapping.test.ts`.
+- `src/catalogue/vikunjaHtml.ts`: everything that reads, edits or shows the HTML Vikunja stores: checklists, mentions, image addresses, crossing out, reply quotes, its plain text, and making it safe to show. Tested with tables in `vikunjaHtml.test.ts`.
 - `src/catalogue/failures.ts`: what went wrong with a call, in the error slip's words, and what is missing from a change of several calls when one fails. A call whose reason goes on a slip is made with `trying`, which says what it was trying to do; without it, as when logging out, the slip gives Vikunja's own words.
 - `src/catalogue/state.ts`: the state's types and its pure transitions, such as what is on view and what finding leads to.
 - `src/catalogue/changes.ts`: the current state, sending a change to Vikunja, and the slips with their timers. The other parts read and change the state through it. An answer from Vikunja goes through its `whenAnswered`, which ignores it once the catalogue is closed and notices when the session has ended.
