@@ -61,6 +61,23 @@ describe('retyping the title', () => {
     ])
   })
 
+  test('once it is saved, the typewriter doesn’t work again before it is put away', async () => {
+    const user = await openRetype()
+    await user.type(title(), ' Soon.')
+    const seen: string[] = []
+    const look = () => {
+      const button = screen.queryByRole<HTMLButtonElement>('button', { name: 'Save card' })
+      const now = !button ? 'put away' : button.disabled ? 'waits' : 'works'
+      if (now !== seen.at(-1)) seen.push(now)
+    }
+    const observer = new MutationObserver(look)
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true })
+    await user.click(save())
+    await waitFor(() => expect(card()).toHaveAccessibleName('Card #1'))
+    observer.disconnect()
+    expect(seen.slice(seen.indexOf('waits'))).toEqual(['waits', 'put away'])
+  })
+
   test('the emoji at the start of the title is hidden and kept', async () => {
     const id = fake.task(TITLE).id
     fake.task(TITLE).title = `🏠 ${TITLE}`

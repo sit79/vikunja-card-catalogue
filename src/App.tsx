@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { noWithdrawalCabinet, useCatalogue, type WithdrawalCabinetSetting } from './catalogue/store'
+import { noWithdrawalCabinet, type WithdrawalCabinetSetting } from './catalogue/store'
+import { useCatalogue } from './catalogue/useCatalogue'
 import { CabinetView } from './ui/CabinetView'
 import { LoginCard } from './ui/LoginCard'
 import { NotLoaded } from './ui/NotLoaded'

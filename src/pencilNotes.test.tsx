@@ -367,3 +367,13 @@ test('when the pencil notes couldn’t be read, adding one reads them again', as
   expect(await screen.findByRole('list', { name: 'Pencil notes' })).toBeInTheDocument()
   await showsPencilNotes(3)
 })
+
+test('when the session has ended by the time a card is turned, the login card comes', async () => {
+  render(<App />)
+  const user = await logIn()
+  fake.expireAccessTokens()
+  fake.expireSession()
+
+  await user.click(screen.getByRole('button', { name: 'Turn' }))
+  expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
+})

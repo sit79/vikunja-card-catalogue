@@ -108,6 +108,23 @@ describe('setting the priority', () => {
     expect(screen.queryByText('Priority set to Medium.')).not.toBeInTheDocument()
   })
 
+  test('a slip that takes the place of another shows for its own 2.8 seconds', async () => {
+    render(<App />)
+    const user = await logIn()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+
+    await user.selectOptions(priority(), 'Medium')
+    await screen.findByText('Priority set to Medium.')
+    act(() => { vi.advanceTimersByTime(2000) })
+    await user.selectOptions(priority(), 'High')
+    await screen.findByText('Priority set to High.')
+
+    act(() => { vi.advanceTimersByTime(1500) })
+    expect(screen.getByText('Priority set to High.')).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(1400) })
+    expect(screen.queryByText('Priority set to High.')).not.toBeInTheDocument()
+  })
+
   test('choosing a priority keeps the card on view (turning comes later; that ticket extends this test)', async () => {
     render(<App />)
     const user = await logIn()

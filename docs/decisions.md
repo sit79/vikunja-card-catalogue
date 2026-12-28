@@ -266,6 +266,10 @@ Decided and built on 2026-12-27.
   2. The pure catalogue mapping (call numbers, short forms, stamps, checklist ticking), tested with input/output tables.
   3. `deploy/smoke-test/run.sh` checks the image and the example proxy over HTTP, with a stand-in for Vikunja, for what the app's own tests can't see. CI runs it.
   4. `scripts/version-from-git.sh`, which says which tags count as a version, runs in throwaway git repositories (`src/versionFromGit.test.ts`).
+- **The catalogue is a plain module, without React** (decided 2026-12-28): it owns its state, its actions read that state when they run, and a React hook only subscribes to it. It is split by concept: state, changes, opening, filing, typewriter, pencil notes.
+  - **It is no fifth test seam.** It could be tested directly, but that is only for a race that the whole app can't show.
+  - **The hook keeps the state in React's own state, not with `useSyncExternalStore`** as first planned: that draws an answer from Vikunja at once, before what a component does on it. After a save, the typewriter worked again for a moment before it was put away.
+  - **A find is worked out once:** `find` returns the id of the card that comes on view, or null if there is none, so the view knows which way the card leaves. The Find sheet's count, for every letter typed, stays its own.
 - **The layout** is checked by `npm run look` in a real browser, because the app's tests run without one. CI runs its tour, which fails when the parts of the front aren't where they belong; how it looks is for a person to judge from the screenshots.
 - **Every client call has a row in `src/failures.test.tsx`** that says what the user sees when it fails.
 - **Linter:** `oxlint`, type-aware, run by CI, with four rules only: the two about unhandled promises, and React's two about hooks (`react/rules-of-hooks` and `react/exhaustive-deps`).

@@ -1,4 +1,4 @@
-import type { CatalogueReady } from '../catalogue/store'
+import type { CatalogueReady } from '../catalogue/state'
 import { CabinetSwitch } from './CabinetSwitch'
 import { KNOB_NAME } from './Knob'
 import { Sheet, type SheetRef } from './Sheet'

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { Slip } from '../catalogue/store'
+import type { Slip } from '../catalogue/state'
 import { useVisiblePart } from './useVisiblePart'
 
 /**

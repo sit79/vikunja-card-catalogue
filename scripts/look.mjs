@@ -667,7 +667,7 @@ async function look(steps, layout) {
       return page.evaluate(() => window.slideOver())
     }
     const gone = async (slip) => {
-      // As long as an error slip shows (`ERROR_MS` in the store).
+      // As long as an error slip shows (`ERROR_MS` in `changes.ts`).
       await page.clock.fastForward(6000)
       await slip.waitFor({ state: 'detached' })
     }
