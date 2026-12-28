@@ -155,7 +155,7 @@ describe('the focus stays where the user is working', () => {
     await user.keyboard('!')
     await press(user, () => button(end))
     await waitFor(() => expect(card()).toHaveAccessibleName('Card #1'))
-    expect(card()).toHaveFocus()
+    await waitFor(() => expect(card()).toHaveFocus())
   })
 
   test('typing a new card in an empty drawer: the focus goes to the new card', async () => {
@@ -164,7 +164,7 @@ describe('the focus stays where the user is working', () => {
     await press(user, () => button('Type a new card'))
     await user.keyboard('Buy a lamp.{Enter}')
     await waitFor(() => expect(card()).toHaveAccessibleName('Card #3'))
-    expect(card()).toHaveFocus()
+    await waitFor(() => expect(card()).toHaveFocus())
   })
 
   test('editing a pencil note: the focus goes to the back of the card', async () => {
