@@ -33,9 +33,10 @@ export interface Catalogue {
   lookUp(related: RelatedCard): void
   /**
    * Finds cards in the open cabinet, among those already read, and shows only them; a single one is
-   * brought on view with the whole cabinet around it. Does nothing if there is none.
+   * brought on view with the whole cabinet around it. Returns the id of the card that comes on view;
+   * null, and nothing changes, if there is none.
    */
-  find(query: FindQuery): void
+  find(query: FindQuery): number | null
   /** Shows all cards again after finding some; the card on view stays. */
   showAll(): void
   /**
@@ -106,7 +107,13 @@ export function createCatalogue(
   const { current, subscribe, close, ready, update, changeCard, reading } = changes
   const { open, ...opening } = createOpening(client, withdrawalCabinet, changes)
 
-  const find = (query: FindQuery) => update((s) => afterFinding(s, query) ?? s)
+  const find = (query: FindQuery) => {
+    const state = ready()
+    const after = state && afterFinding(state, query)
+    if (!after) return null
+    update(() => after)
+    return after.cardId
+  }
 
   const showAll = () => update(withAllShown)
 

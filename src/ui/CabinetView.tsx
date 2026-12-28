@@ -1,6 +1,6 @@
 import { failureReason } from '../catalogue/failures'
 import { cardCount, foundLine } from '../catalogue/mapping'
-import { afterFinding, filingCabinets, onView, shownDrawers, type CatalogueReady, type Slip } from '../catalogue/state'
+import { filingCabinets, onView, shownDrawers, type CatalogueReady, type Slip } from '../catalogue/state'
 import { ERROR_MS, slip, type Catalogue } from '../catalogue/store'
 import type { Card, Drawer, FindQuery, PencilNote, RelatedCard } from '../catalogue/types'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -152,10 +152,9 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
     if (timesFound) cardOnView(stack.current)?.focus({ preventScroll: true })
   }, [timesFound])
   const find = (query: FindQuery) => {
-    const cardId = afterFinding(state, query)?.cardId
-    if (cardId) goingTo(cardId)
+    const cardId = catalogue.find(query)
+    if (cardId !== null) goingTo(cardId)
     setTimesFound((n) => n + 1)
-    catalogue.find(query)
   }
   const showAll = () => {
     setTimesFound((n) => n + 1)
