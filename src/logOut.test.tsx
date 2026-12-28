@@ -10,6 +10,7 @@ const loginCard = () => screen.findByRole('button', { name: 'Log in' })
 describe('when Vikunja can’t end the session', () => {
   test.each([
     ['the network is down', 'network' as const, 'Not logged out: Vikunja can’t be reached. You are still logged in.'],
+    ['it isn’t allowed', 403, 'Not logged out: Vikunja said: failed by the fake Vikunja (403). You are still logged in.'],
     ['the server fails', 500, /^Not logged out: Vikunja said: .*You are still logged in\.$/],
   ])('%s: the catalogue stays open and says so; Log out works once Vikunja answers', async (_, how, says) => {
     const first = render(<App />)

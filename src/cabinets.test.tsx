@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { App } from './App'
 import { fake } from './test/fakeVikunja'
@@ -130,15 +130,18 @@ describe('refiling to another cabinet', () => {
     expect(fake.writes.map((w) => w.method)).toEqual(['PATCH', 'PUT'])
   })
 
-  test('if the drawer can’t be changed after the cabinet, the slip says where the card is', async () => {
-    fake.fail('PUT', /\/buckets\/\d+\/tasks$/, 500)
+  test.each([
+    [500, 'Vikunja said: failed by the fake Vikunja (500)'],
+    [403, 'you don’t have permission to change this card'],
+  ])('if the drawer can’t be changed after the cabinet (%i), the slip says where the card is', async (status, reason) => {
+    fake.fail('PUT', /\/buckets\/\d+\/tasks$/, status)
     render(<App withdrawalCabinet={withDropped} />)
     const user = await logIn()
     await openDrawer(user, 'Open')
 
     await user.click(group('Refile to a drawer in “Garden”').getByRole('button', { name: 'Shed' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/^Refiled to Garden › Beds, but not into Shed: Vikunja said: /)
+    expect(await screen.findByRole('alert')).toHaveTextContent(`Refiled to Garden › Beds, but not into Shed: ${reason}.`)
     expect(fake.whereIs('Replace the silicone seal.')).toMatchObject({ project: 'Garden', bucket: 'Beds' })
     expect(card()).toHaveTextContent('Oil the cutting boards.')
   })
@@ -241,6 +244,36 @@ describe('withdrawing', () => {
     expect(card()).toHaveTextContent('Fix the balcony lamp.')
     expect(fake.whereIs('Fix the balcony lamp.')).toMatchObject({ project: 'Board', bucket: 'Inbox' })
   })
+})
+
+describe('when a card changes cabinet but not everything else works', () => {
+  test('the slip names both the drawer it isn’t in and the drawers that couldn’t be read again', async () => {
+    render(<App withdrawalCabinet={withDropped} />)
+    const user = await logIn()
+    await openCabinet(user, 'Dropped', 'Dropped ideas')
+    fake.fail('PUT', /\/buckets\/\d+\/tasks$/, 412)
+    fake.fail('GET', /\/buckets\/tasks$/, 'network')
+
+    await user.click(group('Restore to a drawer in “Board”').getByRole('button', { name: 'Open' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Restored to Board › Inbox, but not into Open: the drawer is full; the drawers couldn’t be read again: Vikunja can’t be reached.')
+    expect(fake.whereIs('Learn to juggle three balls.')).toMatchObject({ project: 'Board', bucket: 'Inbox' })
+  })
+})
+
+test('when the session ends halfway through a change, the login card comes instead of a slip', async () => {
+  render(<App withdrawalCabinet={withDropped} />)
+  const user = await logIn()
+  await openCabinet(user, 'Dropped', 'Dropped ideas')
+  fake.delay('PUT', /\/buckets\/\d+\/tasks$/)
+  await user.click(group('Restore to a drawer in “Board”').getByRole('button', { name: 'Open' }))
+  await waitFor(() => expect(fake.writes.map((w) => w.method)).toEqual(['PATCH', 'PUT']))
+  fake.expireAccessTokens()
+  fake.expireSession()
+  fake.release()
+
+  expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
 describe('restoring a done card', () => {

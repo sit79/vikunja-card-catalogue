@@ -159,6 +159,20 @@ describe('adding a pencil note', () => {
     await showsPencilNotes(3)
   })
 
+  test('when the session ends before the card is read again, the login card comes', async () => {
+    fake.delay('GET', /^\/tasks\/\d+$/)
+    const user = await atTheLampsBack()
+    await user.type(field(), 'ask Bob{Enter}')
+    await waitFor(() => expect(stored(LAMP)).toHaveLength(3))
+    // On the front, no pencil notes are read, which would notice the end of the session as well.
+    await user.click(screen.getByRole('button', { name: 'Front' }))
+    fake.expireAccessTokens()
+    fake.expireSession()
+    fake.release()
+
+    expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
+  })
+
   test('typed text survives turning the card', async () => {
     const user = await atTheLampsBack()
     await user.type(field(), 'ask Bob')
@@ -320,6 +334,24 @@ describe('crossing out a pencil note', () => {
     expect(button('Cross out')).toBeEnabled()
     expect(within(pencilNoteWith('measure')).getByText('socket').closest('s')).toBeNull()
   })
+})
+
+test('when the pencil notes may not be read, the back says so and doesn’t speak of changing the card', async () => {
+  render(<App />)
+  const user = await logIn()
+  fake.fail('GET', /\/comments$/, 403)
+  await user.click(screen.getByRole('button', { name: 'Turn' }))
+
+  expect(await screen.findByText('The pencil notes couldn’t be read: you don’t have permission to open this card.')).toBeInTheDocument()
+})
+
+test('when a pencil note may not be read before it is crossed out, the slip speaks of opening it', async () => {
+  fake.fail('GET', /\/comments\/\d+$/, 403)
+  const user = await atTheLampsBack()
+  await user.click(within(pencilNoteWith('measure')).getByRole('button', { name: 'Cross out' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Pencil note not crossed out: you don’t have permission to open this pencil note.')
+  expect(fake.writes).toEqual([])
 })
 
 test('when the pencil notes couldn’t be read, adding one reads them again', async () => {

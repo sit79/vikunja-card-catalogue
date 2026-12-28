@@ -261,6 +261,36 @@ describe('when Vikunja refuses', () => {
     expect(fake.labelsOn(NEW)).toEqual(['Garden'])
   })
 
+  test('neither refiling it nor putting its label on is allowed: the slip names both, and speaks of the card', async () => {
+    fake.fail('PUT', /\/buckets\/\d+\/tasks$/, 403)
+    fake.fail('POST', TASK_LABELS, 403)
+    const user = await typeWithLabel()
+    fake.views.find((v) => v.project_id === board && v.view_kind === 'kanban')!.default_bucket_id = fake.buckets.find((b) => b.title === 'Open')!.id
+    await user.click(save())
+
+    const reason = 'you don’t have permission to change this card'
+    expect(await screen.findByRole('alert')).toHaveTextContent(`but not refiled to Inbox: ${reason}; “Garden” not put on: ${reason}.`)
+    expect(fake.whereIs(NEW)).toMatchObject({ bucket: 'Open' })
+    expect(fake.labelsOn(NEW)).toEqual([])
+  })
+
+  test('the drawers may not be read again: the slip speaks of opening the cabinet, not of changing it', async () => {
+    const user = await typeWithLabel()
+    fake.fail('GET', DRAWERS, 403)
+    await user.click(save())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Card #3 typed, but the drawers couldn’t be read again: you don’t have permission to open this cabinet.')
+  })
+
+  test('the labels may not be read: the slip speaks of them, and nothing is saved', async () => {
+    const user = await typeWithLabel()
+    fake.fail('GET', /^\/labels$/, 403)
+    await user.click(save())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Card not typed: you don’t have permission to read the labels.')
+    expect(fake.writes).toEqual([])
+  })
+
   test('the drawers can’t be read a second time: the card is shown as first read', async () => {
     const user = await typeWithLabel()
     fake.delay('POST', TASK_LABELS)
@@ -272,6 +302,21 @@ describe('when Vikunja refuses', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Card #3 typed and filed in Inbox, but the drawers couldn’t be read again: Vikunja can’t be reached.')
     expect(card()).toHaveAccessibleName('Card #3')
     expect(drawer('Inbox')).toHaveTextContent('2 cards')
+  })
+
+  test('the drawers can’t be read a second time after it was refiled: the first reading would show it in the wrong drawer, so the card on view stays', async () => {
+    const user = await openBlank()
+    await user.type(title(), NEW)
+    fake.views.find((v) => v.project_id === board && v.view_kind === 'kanban')!.default_bucket_id = fake.buckets.find((b) => b.title === 'Open')!.id
+    fake.delay('PUT', /\/buckets\/\d+\/tasks$/)
+    await user.click(save())
+    await waitFor(() => expect(fake.writes).toHaveLength(2))
+    fake.fail('GET', DRAWERS, 'network')
+    fake.release()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Card #3 typed, but the drawers couldn’t be read again: Vikunja can’t be reached.')
+    expect(card()).toHaveAccessibleName('Card #2')
+    expect(fake.whereIs(NEW)).toMatchObject({ bucket: 'Inbox' })
   })
 
   test('while Vikunja is saving it, nothing can be pressed', async () => {

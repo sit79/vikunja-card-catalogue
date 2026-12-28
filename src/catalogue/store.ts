@@ -1,8 +1,9 @@
 /** The catalogue store: app state and actions on top of the Vikunja client and the mapping. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { SessionEndedError, VikunjaError, type TaskChanges, type VikunjaClient } from '../vikunja/client'
+import { VikunjaError, type TaskChanges, type VikunjaClient } from '../vikunja/client'
 import type { AttachmentRef, Bucket, Comment, Label, Task } from '../vikunja/types'
-import { CardNotFoundError, cardAfterRefile, ChangedMeanwhileError, checklist, crossOut, editedPencilNote, failureReason, finder, holdsFields, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, labelChange, labelNamed, NoSuchLabelError, PRIORITY_NAMES, retypedFields, startOfFind, toCardLabel, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, wouldOverwrite, type Retyped, type TypedLabel } from './mapping'
+import { CardNotFoundError, ChangedMeanwhileError, failureReason, halfDone, NoSuchLabelError, trying, unlessItFails } from './failures'
+import { cardAfterRefile, checklist, crossOut, editedPencilNote, finder, holdsFields, isCabinet, isCrossedOut, isEmptyPencilNote, kanbanView, labelChange, labelNamed, PRIORITY_NAMES, retypedFields, startOfFind, toCardLabel, toDrawer, toggleChecklistItem as withItemToggled, toPencilNote, uncross, wouldOverwrite, type Retyped, type TypedLabel } from './mapping'
 import type { Cabinet, CabinetWithDrawers, Card, CardLabel, Drawer, FindQuery, PencilNote, Place, RelatedCard } from './types'
 
 export interface CatalogueReady {
@@ -42,12 +43,11 @@ export interface Slip {
   text: string
 }
 
-/** What the slip says when Vikunja accepts a change and when it doesn't; `changed` is what was changed, a card if left out. */
+/** What the slip says when Vikunja accepts a change and when it doesn't. */
 interface SlipTexts {
   /** Left out when every accepted change brings a slip of its own. */
   confirmation?: string
   failure: string
-  changed?: 'pencil note' | 'cabinet'
 }
 
 export const CONFIRMATION_MS = 2800
@@ -278,6 +278,8 @@ interface Accepted {
 
 let slipCount = 0
 export const slip = (kind: Slip['kind'], text: string): Slip => ({ id: ++slipCount, kind, text })
+/** The error slip for a change that is only half done; none if nothing is missing from it. */
+const halfDoneSlip = (text: string | null) => (text === null ? undefined : slip('error', text))
 
 export function useCatalogue(
   client: VikunjaClient,
@@ -309,14 +311,7 @@ export function useCatalogue(
       const [buckets, drawerLists] = await Promise.all([
         cabinet ? client.bucketsWithTasks(cabinet.id, cabinet.view.id) : [],
         // A cabinet whose drawers can't be listed is simply not offered in the File panel, or keeps the ones known from before.
-        Promise.all(
-          cabinets.map((c) =>
-            client.buckets(c.id, c.view.id).catch((error: unknown) => {
-              if (error instanceof SessionEndedError) throw error
-              return null
-            }),
-          ),
-        ),
+        Promise.all(cabinets.map((c) => unlessItFails(() => client.buckets(c.id, c.view.id)))),
       ])
       const cabinetDrawers = Object.fromEntries(cabinets.flatMap((c, i) => {
         const buckets = drawerLists[i]
@@ -386,13 +381,13 @@ export function useCatalogue(
     if (state.status !== 'ready' || state.saving || !state.drawers) return
     update((s) => ({ ...s, saving: true, readingAgain: true }))
     const done = { saving: false, readingAgain: false }
-    readEverything(state.cabinet?.id).then(
+    trying('open this cabinet', readEverything(state.cabinet?.id)).then(
       (read) => {
         if (live.current) update((s) => ({ ...withReadAgain(s, read), ...done }))
       },
       (error: unknown) => {
         if (!live.current || onSessionEnded(error)) return
-        update((s) => ({ ...s, ...done, slip: slip('error', `Drawers not read again: ${failureReason(error, 'cabinet', 'open')}.`) }))
+        update((s) => ({ ...s, ...done, slip: slip('error', `Drawers not read again: ${failureReason(error)}.`) }))
       },
     )
   }, [onSessionEnded, readEverything, state, update])
@@ -404,8 +399,8 @@ export function useCatalogue(
       if (!cabinet || cabinet.id === state.cabinet?.id) return
       leaveFor(
         cabinet,
-        async () => ({ cabinet, buckets: await client.bucketsWithTasks(cabinet.id, cabinet.view.id) }),
-        (error) => `Cabinet “${cabinet.name}” not opened: ${failureReason(error, 'cabinet', 'open')}.`,
+        async () => ({ cabinet, buckets: await trying('open this cabinet', client.bucketsWithTasks(cabinet.id, cabinet.view.id)) }),
+        (error) => `Cabinet “${cabinet.name}” not opened: ${failureReason(error)}.`,
       )
     },
     [client, leaveFor, state],
@@ -445,7 +440,7 @@ export function useCatalogue(
         if (!found) throw new CardNotFoundError()
         return found
       }
-      leaveFor(expected ?? here, find, (error) => `Card ${related.name} not looked up: ${failureReason(error, 'card', 'look up')}.`, related.id)
+      leaveFor(expected ?? here, () => trying('look up this card', find()), (error) => `Card ${related.name} not looked up: ${failureReason(error)}.`, related.id)
     },
     [client, leaveFor, state, update],
   )
@@ -502,7 +497,7 @@ export function useCatalogue(
         },
         (error: unknown) => {
           if (!live.current || onSessionEnded(error)) return false
-          update((s) => ({ ...s, saving: false, slip: slip('error', `${slips.failure}: ${failureReason(error, slips.changed)}.`) }))
+          update((s) => ({ ...s, saving: false, slip: slip('error', `${slips.failure}: ${failureReason(error)}.`) }))
           return false
         },
       )
@@ -525,7 +520,7 @@ export function useCatalogue(
   const saveCard = useCallback(
     (changes: TaskChanges, slips: SlipTexts) =>
       changeCard(async (card) => {
-        const saved = await client.patchTask(card.id, changes)
+        const saved = await trying('change this card', client.patchTask(card.id, changes))
         return { apply: (s) => (s.buckets ? withBuckets(s, withTask(s.buckets, saved)) : s) }
       }, slips),
     [changeCard, client],
@@ -555,46 +550,34 @@ export function useCatalogue(
       const target = drawer ?? landing
       void changeCard(
         async (card) => {
-          let partialSlip: Slip | undefined
+          const progress = halfDone()
+          let filedIn = target
           if (to.id === cabinet.id) {
-            await client.moveToBucket(cabinet.id, cabinet.view.id, target.id, card.id)
+            await trying('change this card', client.moveToBucket(cabinet.id, cabinet.view.id, target.id, card.id))
           } else {
-            await client.patchTask(card.id, { project_id: to.id })
-            if (target.id !== landing.id) {
-              try {
-                await client.moveToBucket(to.id, to.view.id, target.id, card.id)
-              } catch (error) {
-                if (onSessionEnded(error)) throw error
-                partialSlip = slip('error', `${verb} to ${placeName(landing)}, but not into ${target.name}: ${failureReason(error)}.`)
-              }
-            }
+            await trying('change this card', client.patchTask(card.id, { project_id: to.id }))
+            const move = () => trying('change this card', client.moveToBucket(to.id, to.view.id, target.id, card.id))
+            if (target.id !== landing.id && !(await progress.attempt(`not into ${target.name}`, move))) filedIn = landing
           }
-          const outcome = `${verb} to ${placeName(partialSlip ? landing : target)}`
           // The next one shown, or, after the last found card in the drawer, the one that lies behind it once all are shown again.
           const next = cardAfterRefile(from.cards, card.id) ?? cardAfterRefile(state.drawers?.find((d) => d.id === from.id)?.cards ?? [], card.id)
           // Read the drawers again so that counts, order and done are Vikunja's.
-          let buckets: Bucket[]
-          try {
-            buckets = await client.bucketsWithTasks(cabinet.id, cabinet.view.id)
-          } catch (error) {
-            if (onSessionEnded(error)) throw error
-            return { apply: (s) => s, slip: slip('error', `${outcome}, but the drawers couldn’t be read again: ${failureReason(error)}.`) }
-          }
+          const read = await progress.attempt('the drawers couldn’t be read again', () => trying('open this cabinet', client.bucketsWithTasks(cabinet.id, cabinet.view.id)))
           return {
             apply: (s) => {
-              if (s.cabinet?.id !== cabinet.id) return s
+              if (!read || s.cabinet?.id !== cabinet.id) return s
               // Bring the next card forward only if the refiled card is still on view; if the user moved
               // on meanwhile (another card or drawer), they stay where they went.
               const stillOnIt = s.drawerId === from.id && s.cardId === card.id
-              return { ...withBuckets(s, buckets), cardId: stillOnIt ? next : s.cardId }
+              return { ...withBuckets(s, read.answer), cardId: stillOnIt ? next : s.cardId }
             },
-            slip: partialSlip,
+            slip: halfDoneSlip(progress.slipText(`${verb} to ${placeName(filedIn)}`)),
           }
         },
         { confirmation: `${verb} to ${placeName(target)}.`, failure },
       )
     },
-    [changeCard, client, onSessionEnded, state],
+    [changeCard, client, state],
   )
 
   const refile = useCallback(
@@ -639,10 +622,10 @@ export function useCatalogue(
   /** The label to put on a card, as Vikunja has it now; created only if the user asked for a new one and there is none with that name yet. */
   const labelToPutOn = useCallback(
     async (typed: TypedLabel): Promise<{ label: Label; created: boolean }> => {
-      const labels = await client.labels()
+      const labels = await trying('read the labels', client.labels())
       const found = typed.id === null ? labelNamed(labels, typed.name, (l) => l.title) : labels.find((l) => l.id === typed.id)
       if (found) return { label: found, created: false }
-      if (typed.id === null && typed.isNew) return { label: await client.createLabel(typed.name), created: true }
+      if (typed.id === null && typed.isNew) return { label: await trying('add a label', client.createLabel(typed.name)), created: true }
       throw new NoSuchLabelError(typed.name)
     },
     [client],
@@ -666,12 +649,12 @@ export function useCatalogue(
           // The view may have been opened long ago: a change made elsewhere since then isn't overwritten.
           // The title and description are compared with what the view opened with, because the card on view is
           // read again when only some of the calls worked. Labels are compared with that card: they show what is left.
-          const now = await client.task(card.id)
+          const now = await trying('open this card', client.task(card.id))
           const overwrites =
             wouldOverwrite(changes.title, typed.opened.title, now.title) ||
             wouldOverwrite(changes.description, typed.opened.description, now.description ?? '') ||
             (label !== null && !hasLabels(now, card))
-          if (overwrites) throw new ChangedMeanwhileError()
+          if (overwrites) throw new ChangedMeanwhileError('card')
 
           // Up to three calls. The label goes first, so that the title and description stay unsaved, and
           // typed, until everything else is done. `task` is the card as Vikunja has it after each call.
@@ -681,51 +664,47 @@ export function useCatalogue(
           if (label?.takeOff) {
             const { id, name } = label.takeOff
             steps.push({ done: `“${name}” taken off`, missing: `“${name}” not taken off`, send: async () => {
-              await client.removeLabelFromTask(card.id, id)
+              await trying('change this card', client.removeLabelFromTask(card.id, id))
               return { ...task, labels: [] }
             } })
           }
           if (putOn) {
             const { id, title } = putOn.label
             steps.push({ done: `“${title}” put on`, missing: `“${title}” not put on`, send: async () => {
-              await client.addLabelToTask(card.id, id)
+              await trying('change this card', client.addLabelToTask(card.id, id))
               return { ...task, labels: [putOn.label] }
             } })
           }
           if (fieldsChanged) {
             const fields = Object.keys(changes).join(' and ')
-            steps.push({ done: `${fields} retyped`, missing: `${fields} not retyped`, send: () => client.patchTask(card.id, changes) })
+            steps.push({ done: `${fields} retyped`, missing: `${fields} not retyped`, send: () => trying('change this card', client.patchTask(card.id, changes)) })
           }
           const done = putOn?.created ? [`New label “${putOn.label.title}” created`] : []
-          let partialSlip: Slip | undefined
-          let onlyFieldsMissing = false
+          const progress = halfDone()
+          let notDone: typeof steps = []
           for (const [i, step] of steps.entries()) {
-            try {
-              task = await step.send()
-              done.push(step.done)
-            } catch (error) {
-              if (done.length === 0 || onSessionEnded(error)) throw error
-              const missing = steps.slice(i).map((s) => s.missing)
-              onlyFieldsMissing = fieldsChanged && missing.length === 1
-              partialSlip = slip('error', `${done.join(', ')}, but ${missing.join(', ')}: ${failureReason(error)}.`)
+            // As long as nothing is done, a failure is one of the whole change.
+            const sent = done.length ? await progress.attempt(steps.slice(i).map((s) => s.missing).join(', '), step.send) : { answer: await step.send() }
+            if (!sent) {
+              notDone = steps.slice(i)
               break
             }
+            task = sent.answer
+            done.push(step.done)
           }
           // Label calls don't return the card: read it again for its dates. If that fails, the label is saved all the same.
-          if (partialSlip || !fieldsChanged) {
-            task = await client.task(card.id).catch((error: unknown) => {
-              if (onSessionEnded(error)) throw error
-              return task
-            })
-          }
+          if (notDone.length || !fieldsChanged) task = (await unlessItFails(() => client.task(card.id))) ?? task
           // Vikunja took the title and description after all; only its reply was lost.
-          if (onlyFieldsMissing && holdsFields(task, changes)) partialSlip = undefined
-          return { apply: (s) => (s.buckets ? withBuckets(s, withTask(s.buckets, task)) : s), slip: partialSlip }
+          const onlyReplyLost = fieldsChanged && notDone.length === 1 && holdsFields(task, changes)
+          return {
+            apply: (s) => (s.buckets ? withBuckets(s, withTask(s.buckets, task)) : s),
+            slip: onlyReplyLost ? undefined : halfDoneSlip(progress.slipText(done.join(', '))),
+          }
         },
         { confirmation: 'Retyped.', failure: 'Card not retyped' },
       )
     },
-    [changeCard, client, labelToPutOn, onSessionEnded, state, update],
+    [changeCard, client, labelToPutOn, state, update],
   )
 
   const typeNewCard = useCallback(
@@ -742,27 +721,17 @@ export function useCatalogue(
           // The label first: if it can't be had, nothing is saved yet and the card can stay in the typewriter.
           const label = labelChange([], typed.label)?.putOn
           const putOn = label ? await labelToPutOn(label) : null
-          let task: Task
-          try {
-            task = await client.createTask(cabinet.id, { title: typed.title.trim(), ...(typed.description ? { description: typed.description } : {}) })
-          } catch (error) {
-            if (!putOn?.created || onSessionEnded(error)) throw error
-            return { apply: (s) => s, slip: slip('error', `New label “${putOn.label.title}” created, but card not typed: ${failureReason(error, 'cabinet')}.`) }
-          }
+          const progress = halfDone()
+          const create = () =>
+            trying('change this cabinet', client.createTask(cabinet.id, { title: typed.title.trim(), ...(typed.description ? { description: typed.description } : {}) }))
+          const created = putOn?.created ? await progress.attempt('card not typed', create) : { answer: await create() }
+          if (!created) return { apply: (s) => s, slip: halfDoneSlip(progress.slipText(`New label “${putOn!.label.title}” created`)) }
+          const task = created.answer
           exists = true
 
           // From here on the card is in Vikunja: whatever fails is named in the slip, and the rest still goes ahead.
-          const problems: string[] = []
-          const attempt = async <T,>(missing: string, send: () => Promise<T>, changed?: SlipTexts['changed']): Promise<T | null> => {
-            try {
-              return await send()
-            } catch (error) {
-              if (onSessionEnded(error)) throw error
-              problems.push(`${missing}: ${failureReason(error, changed)}`)
-              return null
-            }
-          }
-          const readDrawers = () => attempt('the drawers couldn’t be read again', () => client.bucketsWithTasks(cabinet.id, cabinet.view.id), 'cabinet')
+          const readDrawers = async () =>
+            (await progress.attempt('the drawers couldn’t be read again', () => trying('open this cabinet', client.bucketsWithTasks(cabinet.id, cabinet.view.id))))?.answer ?? null
           const holdsCard = (b: Bucket) => b.tasks?.some((t) => t.id === task.id) ?? false
 
           // Vikunja's reply doesn't say which drawer the card is in, so the drawers do.
@@ -770,12 +739,9 @@ export function useCatalogue(
           let buckets = first
           const target = first?.find((b) => b.id === cabinet.view.default_bucket_id)
           const elsewhere = target && !holdsCard(target)
-          let refiled = false
-          if (elsewhere) await attempt(`not refiled to ${target.title}`, async () => {
-            await client.moveToBucket(cabinet.id, cabinet.view.id, target.id, task.id)
-            refiled = true
-          })
-          if (putOn) await attempt(`“${putOn.label.title}” not put on`, () => client.addLabelToTask(task.id, putOn.label.id))
+          const move = (to: Bucket) => trying('change this card', client.moveToBucket(cabinet.id, cabinet.view.id, to.id, task.id))
+          const refiled = elsewhere && (await progress.attempt(`not refiled to ${target.title}`, () => move(target))) !== null
+          if (putOn) await progress.attempt(`“${putOn.label.title}” not put on`, () => trying('change this card', client.addLabelToTask(task.id, putOn.label.id)))
           // If they can't be read a second time, the first reading still shows the card, unless it was refiled since.
           if (first && (elsewhere || putOn)) buckets = (await readDrawers()) ?? (refiled ? null : first)
 
@@ -786,14 +752,14 @@ export function useCatalogue(
               if (s.cabinet?.id !== cabinet.id) return s
               return buckets && drawer ? { ...withBuckets(s, buckets), drawerId: drawer.id, cardId: task.id, found: null } : withAllShown(s)
             },
-            slip: problems.length ? slip('error', `${outcome}, but ${problems.join('; ')}.`) : slip('confirmation', `${outcome}.`),
+            slip: halfDoneSlip(progress.slipText(outcome)) ?? slip('confirmation', `${outcome}.`),
           }
         },
-        { failure: 'Card not typed', changed: 'cabinet' },
+        { failure: 'Card not typed' },
       )
       return exists
     },
-    [change, client, labelToPutOn, onSessionEnded, state, update],
+    [change, client, labelToPutOn, state, update],
   )
 
   /** A read for the screen to show: if it fails because the session ended, the user is sent to log in. */
@@ -812,7 +778,7 @@ export function useCatalogue(
 
   const userId = state.status === 'ready' ? state.userId : 0
   const loadPencilNotes = useCallback(
-    async (cardId: number) => (await reading(client.comments(cardId))).map((c) => toPencilNote(c, userId)),
+    async (cardId: number) => (await reading(trying('open this card', client.comments(cardId)))).map((c) => toPencilNote(c, userId)),
     [client, reading, userId],
   )
 
@@ -821,11 +787,8 @@ export function useCatalogue(
     (send: (card: Card) => Promise<Comment>, slips: SlipTexts) =>
       changeCard(async (card) => {
         const comment = await send(card)
-        const task = await client.task(card.id).catch((error: unknown) => {
-          // The pencil note is saved all the same; the card's dates catch up when the drawers are next read.
-          if (onSessionEnded(error)) throw error
-          return null
-        })
+        // If this fails, the pencil note is saved all the same; the card's dates catch up when the drawers are next read.
+        const task = await unlessItFails(() => client.task(card.id))
         return {
           apply: (s) => ({
             ...(s.buckets ? withBuckets(s, withComment(task ? withTask(s.buckets, task) : s.buckets, card.id, comment)) : s),
@@ -833,13 +796,13 @@ export function useCatalogue(
           }),
         }
       }, slips),
-    [changeCard, client, onSessionEnded],
+    [changeCard, client],
   )
 
   const cardNumber = state.status === 'ready' ? onView(state).card?.number : undefined
   const addPencilNote = useCallback(
     (html: string) =>
-      savePencilNote((card) => client.addComment(card.id, html), {
+      savePencilNote((card) => trying('change this card', client.addComment(card.id, html)), {
         confirmation: `Pencil note added to card #${cardNumber}.`,
         failure: 'Pencil note not added',
       }),
@@ -851,10 +814,9 @@ export function useCatalogue(
       const crossed = isCrossedOut(note.html)
       void savePencilNote(async (card) => {
         // As Vikunja has it now: it may have been edited since the back was turned.
-        const { comment } = await client.comment(card.id, note.id)
-        return client.updateComment(card.id, note.id, crossed ? uncross(comment) : crossOut(comment))
+        const { comment } = await trying('open this pencil note', client.comment(card.id, note.id))
+        return trying('change this pencil note', client.updateComment(card.id, note.id, crossed ? uncross(comment) : crossOut(comment)))
       }, {
-        changed: 'pencil note',
         confirmation: crossed ? 'Pencil note uncrossed.' : 'Pencil note crossed out.',
         failure: crossed ? 'Pencil note not uncrossed' : 'Pencil note not crossed out',
       })
@@ -871,11 +833,10 @@ export function useCatalogue(
       }
       return savePencilNote(async (card) => {
         // A change made elsewhere since the back was turned isn't overwritten.
-        const { comment } = await client.comment(card.id, note.id)
-        if (comment !== note.html) throw new ChangedMeanwhileError()
-        return client.updateComment(card.id, note.id, editedPencilNote(comment, typed))
+        const { comment } = await trying('open this pencil note', client.comment(card.id, note.id))
+        if (comment !== note.html) throw new ChangedMeanwhileError('pencil note')
+        return trying('change this pencil note', client.updateComment(card.id, note.id, editedPencilNote(comment, typed)))
       }, {
-        changed: 'pencil note',
         confirmation: 'Pencil note edited.',
         failure: 'Pencil note not edited',
       })

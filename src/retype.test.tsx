@@ -366,6 +366,16 @@ describe('when Vikunja refuses', () => {
     expect(fake.tasks[0].title).toBe(`${TITLE} Soon.`)
   })
 
+  test('the card may not be read before it is saved: the slip speaks of opening it, and nothing is sent', async () => {
+    fake.fail('GET', /^\/tasks\/\d+$/, 403)
+    const user = await openRetype()
+    await user.type(title(), ' Soon.')
+    await user.click(save())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Card not retyped: you don’t have permission to open this card.')
+    expect(fake.writes).toEqual([])
+  })
+
   test('a description changed elsewhere since the drawer was read is not overwritten', async () => {
     const user = await openRetype()
     fake.tasks[0].description = '<p>Changed in Vikunja.</p>'

@@ -5,7 +5,7 @@
  */
 import type { AttachmentRef, Bucket, Comment, Label, Project, ProjectView, Task } from '../vikunja/types'
 import type { Cabinet, CabinetWithDrawers, Card, CardLabel, DateStamp, Drawer, FindQuery, PencilNote, Place, Priority, RelatedCard } from './types'
-import { ErrorCode, VikunjaError, type TaskChanges } from '../vikunja/client'
+import type { TaskChanges } from '../vikunja/client'
 
 /** The project's kanban view: the one the catalogue shows as drawers. */
 export function kanbanView(project: Project): ProjectView | undefined {
@@ -420,49 +420,6 @@ export function linkAddress(typed: string): string {
 /** Where an image in a description really is: Vikunja's editor stores an attached one's address in `data-src`, with `src="#"`. */
 export function imageAddress(dataSrc: string | null, src: string | null): string {
   return dataSrc ?? src ?? ''
-}
-
-/** The card (or the pencil note) was changed in Vikunja since the catalogue read it, so saving would overwrite that change. */
-export class ChangedMeanwhileError extends Error {
-  constructor() {
-    super('It was changed in Vikunja meanwhile.')
-    this.name = 'ChangedMeanwhileError'
-  }
-}
-
-/** A related card is in none of the user's cabinets' drawers (any more), such as one in a project archived since. */
-export class CardNotFoundError extends Error {
-  constructor() {
-    super('The card is in no drawer.')
-    this.name = 'CardNotFoundError'
-  }
-}
-
-/** Vikunja has no label with the name typed (any more), and the user didn't ask for a new one. */
-export class NoSuchLabelError extends Error {
-  readonly label: string
-  constructor(label: string) {
-    super(`There is no label ${label}.`)
-    this.name = 'NoSuchLabelError'
-    this.label = label
-  }
-}
-
-/** Why Vikunja refused a change to a card (or a pencil note, or a cabinet that a new card goes into), or to open a cabinet or look up a card, or couldn't be reached, in words for the error slip. */
-export function failureReason(error: unknown, changed: 'card' | 'pencil note' | 'cabinet' = 'card', action: 'change' | 'open' | 'look up' = 'change'): string {
-  if (error instanceof VikunjaError) {
-    if (error.code === ErrorCode.LabelDoesNotExist) return 'Vikunja no longer has this label'
-    if (error.status === 403) return `you don’t have permission to ${action} this ${changed}`
-    if (error.status === 412) return 'the drawer is full'
-    if (error.status === 404) return `Vikunja no longer has this ${changed}`
-    return `Vikunja said: ${error.message}`
-  }
-  if (error instanceof ChangedMeanwhileError) return `the ${changed} was changed in Vikunja meanwhile; copy your text and reload the page`
-  if (error instanceof CardNotFoundError) return 'it isn’t in any drawer the catalogue can open'
-  if (error instanceof NoSuchLabelError) return `there is no label “${error.label}”; pick “New label: ${error.label}” to add it, or empty the field`
-  // fetch rejects with a TypeError when the network or the server can't be reached.
-  if (error instanceof TypeError) return 'Vikunja can’t be reached'
-  return 'something went wrong'
 }
 
 /**

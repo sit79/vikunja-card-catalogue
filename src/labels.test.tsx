@@ -220,6 +220,21 @@ describe('when Vikunja refuses', () => {
     expect(card()).toHaveTextContent('HOME 1 R')
   })
 
+  test.each([
+    ['GET', 'read the labels'],
+    ['POST', 'add a label'],
+  ])('a new label that %s /labels refuses: the slip says what isn’t allowed, and nothing is changed', async (method, attempt) => {
+    const user = await openRetype(BOARDS)
+    await user.type(field(), 'Kitchen')
+    await user.click(await within(labels()).findByRole('option', { name: 'New label: Kitchen' }))
+    fake.fail(method, /^\/labels$/, 403)
+    await user.click(save())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(`Card not retyped: you don’t have permission to ${attempt}.`)
+    expect(fake.labels.some((l) => l.title === 'Kitchen')).toBe(false)
+    expect(fake.labelsOn(BOARDS)).toEqual([])
+  })
+
   test('taken off but the other not put on: the slip says so, and saving again does the rest', async () => {
     fake.fail('POST', TASK_LABELS, 'network')
     const user = await openRetype(SEAL)
