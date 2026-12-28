@@ -154,9 +154,9 @@ describe('withdrawing', () => {
   test.each([
     ['a card that isn’t done has no Completed date stamp once it is withdrawn', 'Open', 'Replace the silicone seal.', ['Received', 'Last changed']],
     ['a done card keeps its Completed date stamp', 'Done', 'Descale the kettle.', ['Received', 'Last changed', 'Completed']],
-  ])('%s', async (_, drawer, title, stamps) => {
+  ])('%s', async (_, drawerName, title, stamps) => {
     const user = await openCatalogue({ withdrawalCabinet: withDropped })
-    await openDrawer(user, drawer)
+    await openDrawer(user, drawerName)
     await user.click(panel().getByRole('button', { name: 'Withdraw to “Dropped”' }))
     await screen.findByText('Withdrawn to Dropped.')
     expect(fake.task(title).done_at).not.toMatch(/^0001-/)

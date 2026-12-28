@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { fake } from './test/fakeVikunja'
-import { card, openCatalogue } from './test/driver'
+import { card, openCatalogue, tabs } from './test/driver'
 
 const SEAL = 'Replace the silicone seal around the bathtub.'
 const BOARDS = 'Oil the wooden cutting boards.'
@@ -18,7 +18,7 @@ const writes = () => fake.writes.map(({ method, path, body }) => ({ method, path
 /** Logs in and puts the card with this title in the typewriter. */
 async function openRetype(title: string) {
   const user = await openCatalogue()
-  const tab = screen.getByRole('button', { name: new RegExp(title.slice(0, 15)) })
+  const tab = tabs().getByRole('button', { name: new RegExp(title.slice(0, 15)) })
   await user.click(tab)
   await user.click(screen.getByRole('button', { name: 'Retype title & description' }))
   return user

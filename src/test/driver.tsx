@@ -3,11 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { App } from '../App'
 import type { WithdrawalCabinetSetting } from '../catalogue/store'
 
-// How the tests open the catalogue and find what is in it, in the glossary's words. When the markup changes, only this file does.
+// How the tests open the catalogue and find what is in it, in the glossary's words.
+// `scripts/look.mjs` goes through the real app without it, and has lookups of its own.
 
 const DRAWERS = ['navigation', { name: 'Drawers' }] as const
 
-/** Opens the app, logs in and waits until the catalogue is read. A test of what happens before that renders the app itself. */
+/** Opens the app, logs in and waits until the catalogue is read. A test of what happens before that, or of a reload, renders the app itself. */
 export async function openCatalogue({ withdrawalCabinet }: { withdrawalCabinet?: WithdrawalCabinetSetting } = {}) {
   render(<App withdrawalCabinet={withdrawalCabinet} />)
   const user = await logIn()

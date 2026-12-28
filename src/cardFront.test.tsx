@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import { fake } from './test/fakeVikunja'
 import { card, drawers, openCatalogue, tabs } from './test/driver'
 
-
 const taskItem = (text: string, checked: boolean) =>
   `<li data-checked="${checked}" data-task-id="x${text.length}" data-type="taskItem"><label><input type="checkbox"${checked ? ' checked="checked"' : ''}><span></span></label><div><p>${text}</p></div></li>`
 
