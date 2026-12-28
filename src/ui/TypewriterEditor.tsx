@@ -2,8 +2,8 @@ import type { Editor } from '@tiptap/core'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { linkAddress } from '../catalogue/mapping'
-import type { LoadAttachment } from '../catalogue/store'
 import { canLinkTo, editorExtensions } from './editorExtensions'
+import { useLoadAttachment } from './useLoadAttachment'
 
 interface Props {
   /** The HTML to start from, as Vikunja stores it; later changes to it are ignored. */
@@ -12,7 +12,6 @@ interface Props {
   onChange(html: string | null): void
   /** The id of the editor's label. */
   labelledBy: string
-  loadAttachment: LoadAttachment
   /** Starts with the cursor at the end of the text. */
   autoFocus?: boolean
   /** A change is on its way to Vikunja: the editor waits. */
@@ -23,7 +22,8 @@ interface Props {
 const withoutBlankEnd = (html: string) => html.replace(/(<p><\/p>)+$/, '')
 
 /** The rich-text editor for Vikunja's HTML: a row of typewriter keys above the typed text. */
-export function TypewriterEditor({ html, onChange, labelledBy, loadAttachment, autoFocus = false, saving }: Props) {
+export function TypewriterEditor({ html, onChange, labelledBy, autoFocus = false, saving }: Props) {
+  const loadAttachment = useLoadAttachment()
   const [extensions] = useState(() => editorExtensions(loadAttachment))
   // The HTML at the start as the editor itself writes it, which can differ from the stored HTML in ways nobody typed.
   const atStart = useRef<string | null>(null)

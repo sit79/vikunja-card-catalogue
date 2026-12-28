@@ -1,6 +1,5 @@
 import { useId, useRef, useState } from 'react'
 import { titleParts, type Retyped, type TypedLabel } from '../catalogue/mapping'
-import type { LoadAttachment } from '../catalogue/store'
 import type { Card, CardLabel } from '../catalogue/types'
 import { LabelLine } from './LabelLine'
 import { TypewriterCard } from './TypewriterCard'
@@ -9,7 +8,6 @@ import { TypewriterEditor } from './TypewriterEditor'
 interface Props {
   /** The card to retype; null for a new card, which starts blank. */
   card: Card | null
-  loadAttachment: LoadAttachment
   /** Reads the labels to suggest. */
   loadLabels(): Promise<CardLabel[]>
   /** Saves what was typed; resolves to whether the card is saved and can leave the typewriter. */
@@ -21,7 +19,7 @@ interface Props {
 }
 
 /** The Retype view: the card in the typewriter, with its title, description and label to change, or a blank one to type a new card. */
-export function RetypeCard({ card, loadAttachment, loadLabels, onSave, onClose, saving }: Props) {
+export function RetypeCard({ card, loadLabels, onSave, onClose, saving }: Props) {
   const id = useId()
   const titleField = useRef<HTMLInputElement>(null)
   // Kept from the start: `card` is replaced when it is read again after a save that worked only in part.
@@ -52,7 +50,7 @@ export function RetypeCard({ card, loadAttachment, loadLabels, onSave, onClose, 
       <span id={`${id}-description`} className="retype-label">
         Description
       </span>
-      <TypewriterEditor html={card?.description ?? ''} onChange={setDescription} labelledBy={`${id}-description`} loadAttachment={loadAttachment} saving={saving} />
+      <TypewriterEditor html={card?.description ?? ''} onChange={setDescription} labelledBy={`${id}-description`} saving={saving} />
       <p className="retype-hint">A line starting with “- [ ] ” becomes a checkbox.</p>
       <LabelLine card={card} label={label} onChange={setLabel} loadLabels={loadLabels} saving={saving} />
     </TypewriterCard>

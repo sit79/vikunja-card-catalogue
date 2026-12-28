@@ -14,7 +14,7 @@ For reviewing a change. These are the judgement calls that no tool makes; each h
 ## Showing Vikunja's HTML
 
 - **Kept means shown.** Whatever `editorExtensions.ts` keeps also shows on the front, on the back and in a reply's quote. A new element or attribute gets a test in each. (Mentions, issue #41.)
-- **One reading.** A rule for reading the HTML, such as which item is the third or where an image's address is, has one function in `mapping.ts` that every view uses. Two readings of the same HTML end up disagreeing. (Issues #6 and #11.)
+- **One reading.** A rule for reading the HTML, such as which item is the third or where an image's address is, has one function in `src/catalogue/vikunjaHtml.ts` that every view uses. Other files ask it, or take an element's name from it, instead of writing a selector of their own. Two readings of the same HTML end up disagreeing. (Issues #6 and #11.)
 - **Any client's HTML.** Other clients store the same content with fewer elements than Vikunja's editor does. A rule that reads stored HTML gets a test with the barest form Vikunja keeps. (Checklists without boxes, pull request #63.)
 
 ## Tests and the fake

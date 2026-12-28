@@ -15,8 +15,8 @@ import { Fragment } from '@tiptap/pm/model'
 import { Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { canJoin } from '@tiptap/pm/transform'
 import StarterKit from '@tiptap/starter-kit'
-import { imageAddress } from '../catalogue/mapping'
 import type { LoadAttachment } from '../catalogue/store'
+import { imageAddress, MENTION } from '../catalogue/vikunjaHtml'
 import { showImage } from './showImage'
 
 const newItemId = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0')
@@ -128,8 +128,8 @@ const Mention = Node.create({
   inline: true,
   atom: true,
   addAttributes: () => ({ 'data-id': kept, 'data-label': kept, 'data-mention-suggestion-char': kept }),
-  parseHTML: () => [{ tag: 'mention-user' }],
-  renderHTML: ({ HTMLAttributes }) => ['mention-user', mergeAttributes(HTMLAttributes)],
+  parseHTML: () => [{ tag: MENTION }],
+  renderHTML: ({ HTMLAttributes }) => [MENTION, mergeAttributes(HTMLAttributes)],
 })
 
 const COLOUR = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]+)$/i
