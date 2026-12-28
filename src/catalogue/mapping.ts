@@ -35,19 +35,19 @@ export function toDrawer(
     cards: (bucket.tasks ?? []).map((t) => {
       const description = t.description ?? ''
       return {
-      id: t.id,
-      number: t.index,
-      title: t.title,
-      callNumber: callNumber(t),
-      stamp: { word, date: stampDate(word, t) },
-      dateStamps: dateStamps(t),
-      imprint: imprint(cabinet.name, bucket.title, t.created, description),
-      description,
-      seeAlso: seeAlso(t, cabinets, withdrawalCabinetId),
-      labels: (t.labels ?? []).map(toCardLabel),
-      hasPencilNotes: Boolean(t.comments?.length),
-      priority: priorityInfo(t.priority),
-      withdrawn: inWithdrawalCabinet,
+        id: t.id,
+        number: t.index,
+        title: t.title,
+        callNumber: callNumber(t),
+        stamp: { word, date: stampDate(word, t) },
+        dateStamps: dateStamps(t),
+        imprint: imprint(cabinet.name, bucket.title, t.created, description),
+        description,
+        seeAlso: seeAlso(t, cabinets, withdrawalCabinetId),
+        labels: (t.labels ?? []).map(toCardLabel),
+        hasPencilNotes: Boolean(t.comments?.length),
+        priority: priorityInfo(t.priority),
+        withdrawn: inWithdrawalCabinet,
       }
     }),
   }

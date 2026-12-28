@@ -268,7 +268,8 @@ Decided and built on 2026-12-27.
   4. `scripts/version-from-git.sh`, which says which tags count as a version, runs in throwaway git repositories (`src/versionFromGit.test.ts`).
 - **The layout** is checked by `npm run look` in a real browser, because the app's tests run without one. CI runs its tour, which fails when the parts of the front aren't where they belong; how it looks is for a person to judge from the screenshots.
 - **Every client call has a row in `src/failures.test.tsx`** that says what the user sees when it fails.
-- **Linter:** only the two rules about unhandled promises (`oxlint`, type-aware), run by CI.
+- **Linter:** `oxlint`, type-aware, run by CI, with four rules only: the two about unhandled promises, and React's two about hooks (`react/rules-of-hooks` and `react/exhaustive-deps`).
+- **No formatter.** Prettier at a width of 120 would have turned 991 lines into 3,374 across 63 files, to fix one block whose indentation had slipped. That block was corrected by hand.
 
 ## Open questions
 
