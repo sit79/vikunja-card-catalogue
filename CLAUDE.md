@@ -12,7 +12,7 @@ The Vikunja Card Catalogue: a playful second frontend for the user's self-hosted
 - `npm run check`: the tests, the lint and the build with its typecheck, side by side; prints only what failed. Use it before a commit.
 - `scripts/red-once.sh <file> <sed expression> <test file>`: breaks a rule in a scratch copy, to see that its test goes red.
 - `npm run typecheck`: TypeScript, no output files.
-- `npm run lint`: finds promises whose failure nobody handles. Write `void` before a call only if it can't reject.
+- `npm run lint`: finds promises whose failure nobody handles, hooks called conditionally and hook dependencies left out. Write `void` before a call only if it can't reject. There is no formatter, on purpose.
 - `npm run build`: typecheck and build the static app into `dist/`.
 - `npm run dev`: dev server. With `VIKUNJA_URL=http://host:port npm run dev` it passes `/api/v2` to that Vikunja, so login works on the same origin.
 - `npm run look`: goes through the app in headless Chrome against the fake Vikunja, in both layouts, and saves screenshots; look at them after a change to the UI, as the script only sees what it measures. Run it outside the sandbox (it opens a port and starts Chrome), and on its own, as it measures movement. The head of `scripts/look.mjs` has the options: one layout, your own steps (give their full path), and `--serve-lan` to try the app with invented cards on a real iPhone.
