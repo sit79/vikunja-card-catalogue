@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
-import type { LoadAttachment } from '../catalogue/store'
 import { checklistItemAt, sanitiseDescription } from '../catalogue/vikunjaHtml'
 import { hasSelectedText } from './hasSelectedText'
+import { useLoadAttachment } from './loadAttachment'
 import { showImage } from './showImage'
 
 /** A finger that stays down longer than this (ms) is a long press, not a tap. */
@@ -9,7 +9,6 @@ const LONG_PRESS = 500
 
 interface Props {
   html: string
-  loadAttachment: LoadAttachment
   /** Ticks or unticks a checklist item, by its position among all items and its text; without it the boxes are read-only. */
   onToggleItem?(index: number, text: string): void
   /** A change is on its way to Vikunja: the boxes wait. */
@@ -18,7 +17,8 @@ interface Props {
 }
 
 /** A card's description (or a pencil note), with its formatting, checklists and images. */
-export function Description({ html, loadAttachment, onToggleItem, saving = false, className = 'description' }: Props) {
+export function Description({ html, onToggleItem, saving = false, className = 'description' }: Props) {
+  const loadAttachment = useLoadAttachment()
   const safe = useMemo(() => sanitiseDescription(html), [html])
   const box = useRef<HTMLDivElement>(null)
   /** When the finger went down; null for the mouse. */

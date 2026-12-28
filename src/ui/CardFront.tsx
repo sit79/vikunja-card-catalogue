@@ -1,7 +1,6 @@
 import { useId } from 'react'
 import { PRIORITY_NAMES, titleParts } from '../catalogue/mapping'
 import type { Card, RelatedCard } from '../catalogue/types'
-import type { LoadAttachment } from '../catalogue/store'
 import { Description } from './Description'
 import { PencilAsterisk } from './PencilAsterisk'
 import { SeeAlso } from './SeeAlso'
@@ -10,7 +9,6 @@ import { useCardGestures, type Swiping } from './useCardGestures'
 
 interface Props {
   card: Card
-  loadAttachment: LoadAttachment
   /** Uncovers the next or previous card, and goes to it. */
   swiping: Swiping
   onLookUp(related: RelatedCard): void
@@ -24,7 +22,7 @@ interface Props {
  * The front of a catalogue card. The card is a frame that holds the signal clip, the drawer's stamp
  * and the rod hole; the typed text scrolls inside it when it is long, under a DO NOW stamp that stays in view.
  */
-export function CardFront({ card, loadAttachment, swiping, onLookUp, onSetPriority, onToggleItem, saving }: Props) {
+export function CardFront({ card, swiping, onLookUp, onSetPriority, onToggleItem, saving }: Props) {
   const gestures = useCardGestures(swiping)
   // Not made from the card: while it leaves, it can already be back on view.
   const priorityId = useId()
@@ -64,7 +62,7 @@ export function CardFront({ card, loadAttachment, swiping, onLookUp, onSetPriori
         )}
         <p className="card-title">{titleParts(card.title).words}</p>
         <p className="imprint">{card.imprint}</p>
-        <Description html={card.description} loadAttachment={loadAttachment} onToggleItem={onToggleItem} saving={saving} />
+        <Description html={card.description} onToggleItem={onToggleItem} saving={saving} />
       </div>
       <div data-testid="stamp" className={card.withdrawn ? 'stamp stamp-withdrawn' : 'stamp'}>
         <span>{card.stamp.word}</span>

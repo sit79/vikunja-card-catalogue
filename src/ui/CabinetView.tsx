@@ -13,6 +13,7 @@ import { CardTabs } from './CardTabs'
 import { FilePanel, FilingActions, OtherActions } from './FilePanel'
 import { FindSheet } from './FindSheet'
 import { Knob } from './Knob'
+import { LoadAttachmentContext } from './loadAttachment'
 import { NotLoaded } from './NotLoaded'
 import { RetypeCard } from './RetypeCard'
 import { Pile, usePile, type Place } from './Pile'
@@ -211,7 +212,6 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
       return (
         <CardFront
           card={card}
-          loadAttachment={catalogue.loadAttachment}
           swiping={onView ? swiping : NOT_SWIPING}
           onLookUp={lookUp}
           onSetPriority={catalogue.setPriority}
@@ -224,7 +224,6 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
       <CardBack
         card={card}
         loadPencilNotes={catalogue.loadPencilNotes}
-        loadAttachment={catalogue.loadAttachment}
         swiping={onView ? swiping : NOT_SWIPING}
         draft={drafts[card.id] ?? NO_DRAFT}
         onDraft={(draft) => setDrafts((all) => ({ ...all, [card.id]: draft }))}
@@ -277,7 +276,6 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
                   <RetypeCard
                     key="new"
                     card={null}
-                    loadAttachment={catalogue.loadAttachment}
                     loadLabels={catalogue.loadLabels}
                     onSave={catalogue.typeNewCard}
                     onClose={() => onTypewriter(null)}
@@ -287,7 +285,6 @@ function OpenCabinet({ state, catalogue, phone, inTypewriter, onTypewriter, knob
                   <RetypeCard
                     key={card.id}
                     card={card}
-                    loadAttachment={catalogue.loadAttachment}
                     loadLabels={catalogue.loadLabels}
                     onSave={catalogue.retype}
                     onClose={() => onTypewriter(null)}
@@ -406,7 +403,11 @@ export function CabinetView({ catalogue, onLogout, version }: Props) {
       {state.status === 'loading' && <p className="status" role="status">Opening the catalogue…</p>}
       {state.status === 'failed' && <NotLoaded onTryAgain={catalogue.tryAgain} />}
       {ready && !ready.cabinet && <p className="status">You have no cabinets yet: no Vikunja project with a kanban view.</p>}
-      {ready?.cabinet && <OpenCabinet state={ready} catalogue={catalogue} phone={phone} inTypewriter={inTypewriter} onTypewriter={setInTypewriter} knob={knob} sheetRef={setSheetElement} />}
+      {ready?.cabinet && (
+        <LoadAttachmentContext value={catalogue.loadAttachment}>
+          <OpenCabinet state={ready} catalogue={catalogue} phone={phone} inTypewriter={inTypewriter} onTypewriter={setInTypewriter} knob={knob} sheetRef={setSheetElement} />
+        </LoadAttachmentContext>
+      )}
       {phone && !typing && !(ready && onView(ready).drawer) && <div className="knob-alone">{knob}</div>}
       {!phone && <VersionLine version={version} />}
       {cabinetSheet.open && (

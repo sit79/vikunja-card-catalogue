@@ -1,5 +1,4 @@
 import { useId, useState } from 'react'
-import type { LoadAttachment } from '../catalogue/store'
 import type { Card, PencilNote } from '../catalogue/types'
 import { uncross } from '../catalogue/vikunjaHtml'
 import { TypewriterCard } from './TypewriterCard'
@@ -8,7 +7,6 @@ import { TypewriterEditor } from './TypewriterEditor'
 interface Props {
   card: Card
   note: PencilNote
-  loadAttachment: LoadAttachment
   /** Saves what was typed (null: nothing); resolves to whether the pencil note now says so. */
   onSave(note: PencilNote, typed: string | null): Promise<boolean>
   /** Takes the pencil note out of the typewriter, dropping what wasn't saved. */
@@ -18,7 +16,7 @@ interface Props {
 }
 
 /** One of the user's own pencil notes in the typewriter, in the same editor as the Retype view. */
-export function EditPencilNote({ card, note, loadAttachment, onSave, onClose, saving }: Props) {
+export function EditPencilNote({ card, note, onSave, onClose, saving }: Props) {
   const labelId = useId()
   const [typed, setTyped] = useState<string | null>(null)
 
@@ -32,7 +30,7 @@ export function EditPencilNote({ card, note, loadAttachment, onSave, onClose, sa
         Pencil note
       </span>
       {/* A crossed-out pencil note is edited without its line; saving puts it back. */}
-      <TypewriterEditor html={uncross(note.html)} autoFocus onChange={setTyped} labelledBy={labelId} loadAttachment={loadAttachment} saving={saving} />
+      <TypewriterEditor html={uncross(note.html)} autoFocus onChange={setTyped} labelledBy={labelId} saving={saving} />
     </TypewriterCard>
   )
 }
