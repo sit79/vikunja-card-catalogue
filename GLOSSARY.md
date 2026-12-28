@@ -128,5 +128,5 @@ _Avoid_: refresh (that renews the login), reload (that starts the app afresh)
 ## Feedback
 
 **Slip**:
-A paper slip that says what just happened. A confirmation slip says a change was saved to Vikunja; an error slip says a change did not happen, and why.
+A paper slip that says what just happened. A confirmation slip says a change was saved to Vikunja; an error slip says that a change, or part of it, did not happen, and why.
 _Avoid_: toast, notification

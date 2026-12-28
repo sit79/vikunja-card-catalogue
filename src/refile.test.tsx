@@ -203,6 +203,20 @@ describe('when the drawers can’t be read again after a refile', () => {
     expect(fake.task('Replace the silicone seal.').bucket_id).toBe(fake.buckets.find((b) => b.title === 'Inbox')!.id)
     expect(panel().getByRole('button', { name: 'Doing' })).toBeEnabled()
   })
+
+  test.each([
+    [403, 'you don’t have permission to open this cabinet'],
+    [404, 'Vikunja no longer has this cabinet'],
+  ])('refused with %i, the slip speaks of the cabinet, not of the card', async (status, reason) => {
+    render(<App />)
+    const user = await logIn()
+    await openDrawer(user, 'Open')
+    fake.fail('GET', /\/buckets\/tasks$/, status)
+
+    await user.click(panel().getByRole('button', { name: 'Inbox' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(`Refiled to Inbox, but the drawers couldn’t be read again: ${reason}.`)
+  })
 })
 
 describe('when Vikunja refuses a refile', () => {

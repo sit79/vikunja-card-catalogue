@@ -337,6 +337,13 @@ describe('until Vikunja has answered, or when it doesn’t', () => {
     await readAgain()
   })
 
+  test('refused, the slip speaks of opening the cabinet', async () => {
+    await openAt()
+    fake.fail('GET', /\/buckets\/tasks$/, 403)
+    pull(card())
+    expect(await screen.findByRole('alert')).toHaveTextContent('Drawers not read again: you don’t have permission to open this cabinet.')
+  })
+
   test('another cabinet whose drawers can’t be listed stays in the File sheet', async () => {
     const user = await openAt()
     const garden = fake.projects.find((p) => p.title === 'Garden')!

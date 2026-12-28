@@ -424,9 +424,11 @@ export function imageAddress(dataSrc: string | null, src: string | null): string
 
 /** The card (or the pencil note) was changed in Vikunja since the catalogue read it, so saving would overwrite that change. */
 export class ChangedMeanwhileError extends Error {
-  constructor() {
-    super('It was changed in Vikunja meanwhile.')
+  readonly what: 'card' | 'pencil note'
+  constructor(what: 'card' | 'pencil note') {
+    super(`The ${what} was changed in Vikunja meanwhile.`)
     this.name = 'ChangedMeanwhileError'
+    this.what = what
   }
 }
 
@@ -448,16 +450,54 @@ export class NoSuchLabelError extends Error {
   }
 }
 
-/** Why Vikunja refused a change to a card (or a pencil note, or a cabinet that a new card goes into), or to open a cabinet or look up a card, or couldn't be reached, in words for the error slip. */
-export function failureReason(error: unknown, changed: 'card' | 'pencil note' | 'cabinet' = 'card', action: 'change' | 'open' | 'look up' = 'change'): string {
-  if (error instanceof VikunjaError) {
-    if (error.code === ErrorCode.LabelDoesNotExist) return 'Vikunja no longer has this label'
-    if (error.status === 403) return `you don’t have permission to ${action} this ${changed}`
-    if (error.status === 412) return 'the drawer is full'
-    if (error.status === 404) return `Vikunja no longer has this ${changed}`
-    return `Vikunja said: ${error.message}`
+/** What a call to Vikunja was trying to do, in the slip's words, and what Vikunja no longer has when it answers 404 (null: its own words say it better). */
+const ATTEMPTS = {
+  'open this card': 'this card',
+  'change this card': 'this card',
+  'look up this card': 'this card',
+  'open this pencil note': 'this pencil note',
+  'change this pencil note': 'this pencil note',
+  'open this cabinet': 'this cabinet',
+  'change this cabinet': 'this cabinet',
+  'read the labels': null,
+  'add a label': null,
+} as const
+export type Attempt = keyof typeof ATTEMPTS
+
+/** Vikunja refused a call, with what the call was trying to do. */
+export class RefusedError extends Error {
+  readonly attempt: Attempt
+  readonly refusal: VikunjaError
+  constructor(attempt: Attempt, refusal: VikunjaError) {
+    super(refusal.message)
+    this.name = 'RefusedError'
+    this.attempt = attempt
+    this.refusal = refusal
   }
-  if (error instanceof ChangedMeanwhileError) return `the ${changed} was changed in Vikunja meanwhile; copy your text and reload the page`
+}
+
+/** Waits for a call to Vikunja; if Vikunja refuses it, the error says what it was trying to do, for `failureReason`. */
+export async function trying<T>(attempt: Attempt, call: Promise<T>): Promise<T> {
+  try {
+    return await call
+  } catch (error) {
+    throw error instanceof VikunjaError ? new RefusedError(attempt, error) : error
+  }
+}
+
+/** Why something didn't work, in words for the error slip. What a refused call was about is known only if it was made with `trying`; otherwise Vikunja's own words are given. */
+export function failureReason(error: unknown): string {
+  if (error instanceof RefusedError) {
+    const { attempt, refusal } = error
+    const missing = ATTEMPTS[attempt]
+    if (refusal.code === ErrorCode.LabelDoesNotExist) return 'Vikunja no longer has this label'
+    if (refusal.status === 403) return `you don’t have permission to ${attempt}`
+    if (refusal.status === 412) return 'the drawer is full'
+    if (refusal.status === 404 && missing) return `Vikunja no longer has ${missing}`
+    return failureReason(refusal)
+  }
+  if (error instanceof VikunjaError) return `Vikunja said: ${error.message}`
+  if (error instanceof ChangedMeanwhileError) return `the ${error.what} was changed in Vikunja meanwhile; copy your text and reload the page`
   if (error instanceof CardNotFoundError) return 'it isn’t in any drawer the catalogue can open'
   if (error instanceof NoSuchLabelError) return `there is no label “${error.label}”; pick “New label: ${error.label}” to add it, or empty the field`
   // fetch rejects with a TypeError when the network or the server can't be reached.

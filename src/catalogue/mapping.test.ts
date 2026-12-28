@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { Project, ViewKind } from '../vikunja/types'
-import { callNumber, checklist, completeChecklistItem, imprint, isCabinet, priorityInfo, shortForm, stampDate, stampWord, seeAlso, tabTitle, titleCutter, titleParts, toDrawer, toggleChecklistItem, vikunjaAttachment, failureReason, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, wouldOverwrite, holdsFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine, finder, startOfFind, foundLine, priorityAndAbove, labelsOn } from './mapping'
-import { VikunjaError } from '../vikunja/client'
+import { callNumber, checklist, completeChecklistItem, imprint, isCabinet, priorityInfo, shortForm, stampDate, stampWord, seeAlso, tabTitle, titleCutter, titleParts, toDrawer, toggleChecklistItem, vikunjaAttachment, failureReason, trying, fileTargets, cardAfterRefile, withdrawalCabinetFor, dateStamps, isLongPencilNote, continuationCards, toPencilNote, crossOut, uncross, isCrossedOut, replyQuote, typedPencilNote, editedPencilNote, isEmptyPencilNote, retypedFields, wouldOverwrite, holdsFields, labelChange, labelSuggestions, linkAddress, imageAddress, ChangedMeanwhileError, NoSuchLabelError, versionLine, finder, startOfFind, foundLine, priorityAndAbove, labelsOn, type Attempt } from './mapping'
+import { SessionEndedError, VikunjaError } from '../vikunja/client'
 import type { Card, Drawer, FindQuery } from './types'
 
 function project(overrides: { id?: number; archived?: boolean; kinds?: ViewKind[] | null; parent?: number }): Project {
@@ -309,29 +309,52 @@ describe('priorityInfo', () => {
 })
 
 describe('failureReason', () => {
+  /** The error of a call that was trying to do this. */
+  const refused = (attempt: Attempt, error: unknown) => trying(attempt, Promise.reject(error)).catch((e: unknown) => e)
+
   test.each([
-    ['no permission', new VikunjaError(403, 4002, 'Forbidden'), 'you don’t have permission to change this card'],
-    ['a full drawer', new VikunjaError(412, 10004, 'The bucket limit was exceeded'), 'the drawer is full'],
-    ['the card is gone', new VikunjaError(404, 2002, 'The task does not exist.'), 'Vikunja no longer has this card'],
-    ['any other refusal gives Vikunja’s own words', new VikunjaError(400, 2001, 'Invalid task data'), 'Vikunja said: Invalid task data'],
     ['the network is down', new TypeError('Failed to fetch'), 'Vikunja can’t be reached'],
-    ['the card was changed elsewhere', new ChangedMeanwhileError(), 'the card was changed in Vikunja meanwhile; copy your text and reload the page'],
-    ['the label is gone', new VikunjaError(404, 8002, 'The label does not exist.'), 'Vikunja no longer has this label'],
+    ['the card was changed elsewhere', new ChangedMeanwhileError('card'), 'the card was changed in Vikunja meanwhile; copy your text and reload the page'],
+    ['the pencil note was changed elsewhere', new ChangedMeanwhileError('pencil note'), 'the pencil note was changed in Vikunja meanwhile; copy your text and reload the page'],
     ['a name typed that is no label', new NoSuchLabelError('Gardn'), 'there is no label “Gardn”; pick “New label: Gardn” to add it, or empty the field'],
+    ['a refused call that doesn’t say what it was trying', new VikunjaError(403, 0, 'Forbidden'), 'Vikunja said: Forbidden'],
     ['anything else', new Error('boom'), 'something went wrong'],
   ])('%s', (_name, error, expected) => {
     expect(failureReason(error)).toBe(expected)
   })
 
-  test.each([
-    ['no permission', new VikunjaError(403, 0, 'Forbidden'), 'you don’t have permission to change this cabinet'],
-    ['the cabinet is gone', new VikunjaError(404, 3001, 'The project does not exist.'), 'Vikunja no longer has this cabinet'],
-  ])('a new card refused: %s', (_name, error, expected) => {
-    expect(failureReason(error, 'cabinet')).toBe(expected)
+  test.each<[Attempt, number, string]>([
+    ['open this card', 403, 'you don’t have permission to open this card'],
+    ['open this card', 404, 'Vikunja no longer has this card'],
+    ['change this card', 403, 'you don’t have permission to change this card'],
+    ['change this card', 404, 'Vikunja no longer has this card'],
+    ['open this pencil note', 403, 'you don’t have permission to open this pencil note'],
+    ['open this pencil note', 404, 'Vikunja no longer has this pencil note'],
+    ['change this pencil note', 403, 'you don’t have permission to change this pencil note'],
+    ['change this pencil note', 404, 'Vikunja no longer has this pencil note'],
+    ['open this cabinet', 403, 'you don’t have permission to open this cabinet'],
+    ['open this cabinet', 404, 'Vikunja no longer has this cabinet'],
+    ['change this cabinet', 403, 'you don’t have permission to change this cabinet'],
+    ['change this cabinet', 404, 'Vikunja no longer has this cabinet'],
+    ['look up this card', 403, 'you don’t have permission to look up this card'],
+    ['look up this card', 404, 'Vikunja no longer has this card'],
+    ['read the labels', 403, 'you don’t have permission to read the labels'],
+    ['read the labels', 404, 'Vikunja said: its own words'],
+    ['add a label', 403, 'you don’t have permission to add a label'],
+    ['add a label', 404, 'Vikunja said: its own words'],
+    ['change this card', 412, 'the drawer is full'],
+    ['change this card', 400, 'Vikunja said: its own words'],
+  ])('trying to %s, refused with %i', async (attempt, status, expected) => {
+    expect(failureReason(await refused(attempt, new VikunjaError(status, 0, 'its own words')))).toBe(expected)
   })
 
-  test('a cabinet that may not be opened', () => {
-    expect(failureReason(new VikunjaError(403, 3004, 'Forbidden'), 'cabinet', 'open')).toBe('you don’t have permission to open this cabinet')
+  test('the label is gone, not the card it was to be put on', async () => {
+    expect(failureReason(await refused('change this card', new VikunjaError(404, 8002, 'The label does not exist.')))).toBe('Vikunja no longer has this label')
+  })
+
+  test('a failure that is no refusal, such as an ended session, stays what it is', async () => {
+    const ended = new SessionEndedError()
+    expect(await refused('open this card', ended)).toBe(ended)
   })
 })
 

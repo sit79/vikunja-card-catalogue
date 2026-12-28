@@ -243,6 +243,15 @@ describe('when Vikunja refuses', () => {
     expect(stored()).toBe(CHANGED)
   })
 
+  test('if it may not be read before it is saved, the slip speaks of opening it, and nothing is sent', async () => {
+    fake.fail('GET', /\/comments\/\d+$/, 403)
+    const user = await changeTheNote()
+    await user.click(save())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pencil note not edited: you don’t have permission to open this pencil note.')
+    expect(fake.writes).toEqual([])
+  })
+
   test('a pencil note changed elsewhere since the back was turned is not overwritten', async () => {
     const user = await changeTheNote()
     fake.task(LAMP).comments[0].comment = '<p>Changed in Vikunja.</p>'
